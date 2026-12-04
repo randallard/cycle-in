@@ -27,7 +27,7 @@ be able to play"* one section of it continuously, from a cycle-in task, *"each d
 link to a progress video"*, *"alternatively just add a note instead of a link"*, and *"the timestamp
 or range should be collected by default for every possible task"*.
 
-### C1. Loop one step of a show (branching-video): Accepted 2026-11-22
+### C1. Loop one step of a show (branching-video): Built 2026-12-04, branching-video #78 (its ADR-0039)
 *As a cello learner, I want to loop one section of my accompaniment so I can practise it without
 interruption.*
 - Opening `player.html?config=…&loop=1#<nodeId>` plays that step from its start. When the step's
