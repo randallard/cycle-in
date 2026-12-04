@@ -46,7 +46,7 @@ looping, so practice starts in one tap.*
 - The time-option shows which step it loops. Changing the step is an event in the log, like other
   edits, not a rewrite.
 
-### C3. Every visit records its time: Accepted 2026-11-22 (the base the others build on)
+### C3. Every visit records its time: Built on branch `c3-visits` ([ADR-0022](adr/0022-a-visit-is-derived-from-the-events-already-logged.md)), waiting for Ryan's check
 *As anyone cycling skills, I want each visit's time recorded without my doing anything, so my
 history shows when I practised even when I didn't write anything down.*
 - Starting or opening any time-option, imported or not, records the visit's time automatically.

@@ -26,7 +26,13 @@ export type CycleEvent = EventBase &
     | { kind: "item-unarchived"; itemId: string }
     | { kind: "item-held"; itemId: string }
     | { kind: "item-released"; itemId: string }
-    | { kind: "item-started"; itemId: string }
+    | {
+        kind: "item-started";
+        itemId: string;
+        /** "opened": recorded by opening the item's page, not by pressing
+         * Start (ADR-0022). Absent means an explicit start. */
+        via?: "opened";
+      }
     /** `effectiveDate` ("YYYY-MM-DD") supports retroactive marking; defaults
      * to the local day of `at`. */
     | { kind: "item-done"; itemId: string; effectiveDate?: string }
