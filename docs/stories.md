@@ -46,7 +46,7 @@ looping, so practice starts in one tap.*
 - The time-option shows which step it loops. Changing the step is an event in the log, like other
   edits, not a rewrite.
 
-### C3. Every visit records its time: Built on branch `c3-visits` ([ADR-0022](adr/0022-a-visit-is-derived-from-the-events-already-logged.md)), waiting for Ryan's check
+### C3. Every visit records its time: Done 2026-12-04, #53 ([ADR-0022](adr/0022-a-visit-is-derived-from-the-events-already-logged.md))
 *As anyone cycling skills, I want each visit's time recorded without my doing anything, so my
 history shows when I practised even when I didn't write anything down.*
 - Starting or opening any time-option, imported or not, records the visit's time automatically.
@@ -55,7 +55,7 @@ history shows when I practised even when I didn't write anything down.*
 - Nothing about recording a visit asks a question or blocks the flow.
 - It's stored as events, so it syncs and merges like everything else (union by event id).
 
-### C4. A check-in's link is optional: Accepted 2026-11-22
+### C4. A check-in's link is optional: Built 2026-12-04 on branch `c4-optional-checkin-link`
 *As a cello learner, I want to check in with a link to a progress video, a note, both, or nothing,
 so writing something down is never the barrier.*
 - The check-in form submits with any combination: link only, note only, both, or neither. Neither
