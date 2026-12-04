@@ -27,7 +27,7 @@ be able to play"* one section of it continuously, from a cycle-in task, *"each d
 link to a progress video"*, *"alternatively just add a note instead of a link"*, and *"the timestamp
 or range should be collected by default for every possible task"*.
 
-### C1. Loop one step of a show (branching-video): Built 2026-12-04, branching-video #78 (its ADR-0039)
+### C1. Loop one step of a show (branching-video): Done 2026-12-04, branching-video #78 (its ADR-0039)
 *As a cello learner, I want to loop one section of my accompaniment so I can practise it without
 interruption.*
 - Opening `player.html?config=…&loop=1#<nodeId>` plays that step from its start. When the step's
@@ -55,7 +55,7 @@ history shows when I practised even when I didn't write anything down.*
 - Nothing about recording a visit asks a question or blocks the flow.
 - It's stored as events, so it syncs and merges like everything else (union by event id).
 
-### C4. A check-in's link is optional: Built 2026-12-04 on branch `c4-optional-checkin-link`
+### C4. A check-in's link is optional: Done 2026-12-04, #55
 *As a cello learner, I want to check in with a link to a progress video, a note, both, or nothing,
 so writing something down is never the barrier.*
 - The check-in form submits with any combination: link only, note only, both, or neither. Neither
