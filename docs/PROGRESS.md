@@ -6,7 +6,7 @@ _Last updated: 2026-12-04_
 
 **Standards:** last compliance review 2026-11-01: compliant apart from currency, 1 gap, fixed on `compliance-2026-11-01` (ADRs 1018/1019 and their skill text inherited); a second, ADR-0004's Status, withdrawn: the repo's partial-supersession convention already covers it ([note](compliance/2026-11-01.md))
 
-**2026-12-04 (6): C4 and C1 merged.** C4 is #55 (`52316a9`). In branching-video, C1 is #78 (`faa4890`) and the fix for cuts within one video is #80 (`eeb058d`). **Next:** C2 (a looping step as a task), which opens a C1 loop link from a time-option. See `stories.md`.
+**2026-12-04 (6): C4 and C1 merged.** C4 is #55 (`52316a9`). In branching-video, C1 is #78 (`faa4890`) and the fix for cuts within one video is #80 (`eeb058d`). The repo's "Allow auto-merge" setting is now on (Ryan, 2026-12-04; the option ADR-1023 leaves to the repo), so Renovate's routine PRs merge as soon as their required checks pass, and `gh pr merge --auto` queues a merge. **Next:** C2 (a looping step as a task), which opens a C1 loop link from a time-option. See `stories.md`.
 
 **2026-12-04 (5): end of day.** C4 is on #55, green and waiting to merge. In branching-video, C1 (#78) was checked on real YouTube: it loops, and turning the loop off restores normal routing. That check found a bug from before C1, where cuts within one video stalled. It's fixed on branching-video #80 (ADR-0040). C2 opens a C1 loop link, so it doesn't depend on #80, but it's worth merging #80 first so a looped step's neighbours play properly. **Next:** merge #55; once branching-video's #78 merges, C2 (a looping step as a task).
 
