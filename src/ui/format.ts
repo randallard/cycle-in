@@ -1,6 +1,10 @@
 /** Small formatting helpers shared by the board (app.ts) and the history
  * view (history.ts). */
 
+import { isWebLink } from "../core/checkin";
+
+export { isWebLink };
+
 export const esc = (s: string): string =>
   s.replace(
     /[&<>"']/g,
@@ -21,13 +25,6 @@ export function fmtMin(total: number): string {
 export function fmtClock(totalSeconds: number): string {
   const s = Math.max(0, Math.floor(totalSeconds));
   return `${String(Math.floor(s / 60))}:${String(s % 60).padStart(2, "0")}`;
-}
-
-/** Whether a user-supplied link is a web address we're willing to render as a
- * clickable anchor. Callers check this *before* emitting an `<a>`, so an
- * unusable link is shown as inert text rather than a link that goes nowhere. */
-export function isWebLink(url: string): boolean {
-  return /^https?:\/\//i.test(url);
 }
 
 /** Only http(s) URLs are safe to place in an href — blocks `javascript:` and

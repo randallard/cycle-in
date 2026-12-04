@@ -13,6 +13,7 @@ import { dayKey, fromDayKey } from "../core/time";
 import type { BvStep, Cadence, ItemState, State } from "../core/types";
 import { CADENCE_KINDS, isCadenceKind } from "../core/types";
 import type { EventStore } from "../shell/storage";
+import { checkinFields } from "../core/checkin";
 import { catColor, esc, fmtClock, fmtMin, isWebLink, safeHref } from "./format";
 import type { HistoryModel } from "./history";
 import { chartSvg, historyHtml, historyModel, tooltipHtml } from "./history";
@@ -632,7 +633,9 @@ export async function startApp(
             : isWebLink(l.link)
               ? ` <a href="${esc(safeHref(l.link))}" target="_blank" rel="noopener noreferrer">link ↗</a>`
               : ` <span class="deadlink" title="${esc(l.link)}">link (not a web address)</span>`;
-        return `<li><span class="when mono">${esc(l.effectiveDay)}</span> ${step} <span class="what">${bits}</span>${link}</li>`;
+        // A bare check-in (C4) carries nothing but its time, so say what it is.
+        const what = bits === "" && link === "" ? "check-in" : bits;
+        return `<li><span class="when mono">${esc(l.effectiveDay)}</span> ${step} <span class="what">${what}</span>${link}</li>`;
       })
       .join("");
     return `<ul class="detlog">${rows}</ul>`;
@@ -648,13 +651,13 @@ export async function startApp(
         : "attaches to this time-option";
     return `
       <form class="inline-form" data-form="checkin" data-item="${esc(item.id)}">
-        <label>link <input type="url" name="link" required pattern="https?://.*"
-          title="a web address starting with http:// or https://" placeholder="https://…" /></label>
+        <label>link <input type="url" name="link" pattern="https?://.*"
+          title="optional: a web address starting with http:// or https://" placeholder="https://… (optional)" /></label>
         <label>note <input type="text" name="notes" maxlength="200" /></label>
         <label>minutes <input type="number" name="minutes" min="1" max="1440" /></label>
         <button class="do" type="submit">Save check-in</button>
         <button class="do" type="button" data-action="close-forms">Cancel</button>
-        <span class="checkin-hint micro">${target}</span>
+        <span class="checkin-hint micro">${target} · a link, a note, both or neither</span>
       </form>`;
   }
 
@@ -1255,17 +1258,21 @@ export async function startApp(
     } else if (kind === "checkin") {
       const itemId = form.dataset["item"];
       const item = itemId !== undefined ? state.items[itemId] : undefined;
-      const link = str("link");
-      if (item === undefined || link === "") return;
-      // `type="url"` happily accepts `javascript:`/`data:`/`mailto:`, so the
-      // http(s)-only rule is enforced here too. The form stays open (and its
-      // typed-in values with it) so the link can be fixed.
-      if (!isWebLink(link)) {
+      if (item === undefined) return;
+      // Story C4: any combination submits, and neither is a bare check-in. A
+      // link, when given, must still be http(s): `type="url"` happily accepts
+      // `javascript:`/`data:`/`mailto:`. On a refusal the form stays open (and
+      // its typed-in values with it) so the link can be fixed.
+      const minutes = num("minutes");
+      const checkin = checkinFields({
+        link: str("link"),
+        notes: str("notes"),
+        ...(minutes !== undefined ? { minutes } : {}),
+      });
+      if (!checkin.ok) {
         sayInPlace("a check-in link needs to start with http:// or https://");
         return;
       }
-      const minutes = num("minutes");
-      const notes = str("notes") !== "" ? str("notes") : undefined;
       const nodeId = item.currentNodeId;
       closeForms();
       void dispatch({
@@ -1274,13 +1281,11 @@ export async function startApp(
         category: item.category,
         itemId: item.id,
         effectiveDate: dayKey(now),
-        link,
+        ...checkin.fields,
         ...(nodeId !== undefined ? { nodeId } : {}),
-        ...(minutes !== undefined ? { minutes } : {}),
         ...(item.subCategory !== undefined
           ? { subCategory: item.subCategory }
           : {}),
-        ...(notes !== undefined ? { notes } : {}),
       });
       say("check-in saved");
     }
