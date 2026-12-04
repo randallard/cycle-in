@@ -8,8 +8,11 @@ import { dayKey } from "./time";
  * by (at, id), applies retractions, then folds — so the result depends only on
  * the set of events, never on arrival order. Unknown kinds are counted and
  * skipped, never an error (an older reducer must not corrupt newer data). */
-export function reduce(events: readonly CycleEvent[]): State {
-  // Dedupe by id (sync merges are unions; the same event may arrive twice).
+/** The events that count: deduplicated by id (sync merges are unions; the same
+ * event may arrive twice), with retracted events and the retractions themselves
+ * removed, sorted by (at, id). Shared by `reduce` and `deriveVisits`, so both
+ * read the same set. */
+export function liveEvents(events: readonly CycleEvent[]): CycleEvent[] {
   const byId = new Map<string, CycleEvent>();
   for (const e of events) {
     if (!byId.has(e.id)) byId.set(e.id, e);
@@ -22,9 +25,17 @@ export function reduce(events: readonly CycleEvent[]): State {
     if (e.kind === "event-retracted") retracted.add(e.targetEventId);
   }
 
-  const ordered = [...byId.values()]
+  return [...byId.values()]
     .filter((e) => !retracted.has(e.id) && e.kind !== "event-retracted")
     .sort(compareEvents);
+}
+
+/** Fold an event *set* into state (ADR-0003). Deduplicates by event id, sorts
+ * by (at, id), applies retractions, then folds — so the result depends only on
+ * the set of events, never on arrival order. Unknown kinds are counted and
+ * skipped, never an error (an older reducer must not corrupt newer data). */
+export function reduce(events: readonly CycleEvent[]): State {
+  const ordered = liveEvents(events);
 
   const state = emptyState();
   const impressionsSeen = new Set<string>();

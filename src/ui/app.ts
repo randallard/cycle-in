@@ -6,6 +6,8 @@ import { isPeriod, minutesByCategory } from "../core/rollup";
 import type { SelectionEntry } from "../core/select";
 import { selectOptions } from "../core/select";
 import { stepProgress } from "../core/steps";
+import type { Visit } from "../core/visits";
+import { deriveVisits, visitedToday } from "../core/visits";
 import type { Period } from "../core/rollup";
 import { dayKey, fromDayKey } from "../core/time";
 import type { BvStep, Cadence, ItemState, State } from "../core/types";
@@ -90,6 +92,18 @@ export async function startApp(
     }
     state = reduce(events);
     render();
+  }
+
+  /** Opening an item's page is a visit (story C3, ADR-0022): record a start,
+   * tagged as opened, the first time it's opened on a given day. `opening`
+   * stops a second render from recording again before the first write lands. */
+  const opening = new Set<string>();
+  function recordOpened(itemId: string, now: Date): void {
+    const item = state.items[itemId];
+    if (item === undefined || item.archived || opening.has(itemId)) return;
+    if (visitedToday(deriveVisits(events).get(itemId), now)) return;
+    opening.add(itemId);
+    void dispatch({ kind: "item-started", itemId, via: "opened" }).finally(() => opening.delete(itemId));
   }
 
   function say(status: string, isError = false): void {
@@ -402,6 +416,7 @@ export async function startApp(
     }
     const detailId = itemRoute();
     if (detailId !== undefined) {
+      recordOpened(detailId, now);
       renderItemDetail(detailId);
       return;
     }
@@ -563,6 +578,24 @@ export async function startApp(
       </section>`;
   }
 
+  /** An item's visits, newest first: the day, then a time range when the
+   * visit's end was seen, or its start time alone (story C3). */
+  function visitList(visits: readonly Visit[]): string {
+    if (visits.length === 0) return `<p class="empty">No visits yet.</p>`;
+    const hm = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    const rows = [...visits]
+      .reverse()
+      .map((v) => {
+        const from = hm(v.start);
+        const to = v.end === undefined ? from : hm(v.end);
+        const when = to === from ? from : `${from}–${to}`;
+        const how = v.opened ? ` <span class="chip">opened</span>` : "";
+        return `<li><span class="when mono">${esc(dayKey(new Date(v.start)))}</span> <span class="what">${esc(when)}</span>${how}</li>`;
+      })
+      .join("");
+    return `<ul class="detlog visits">${rows}</ul>`;
+  }
+
   /** This item's logged time / check-ins, newest day first. A check-in (an
    * entry carrying a `nodeId`) is labelled with the step it documents. */
   function itemLogList(item: ItemState): string {
@@ -694,6 +727,10 @@ export async function startApp(
           </header>
           ${ui.checkinItem === item.id ? checkinForm(item) : ""}
           ${itemLogList(item)}
+        </section>
+        <section class="panel">
+          <header><h2>visits</h2><span class="sub">recorded when you open, start or finish it</span></header>
+          ${visitList(deriveVisits(events).get(item.id) ?? [])}
         </section>
       </div>`;
   }

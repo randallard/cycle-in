@@ -1,10 +1,14 @@
 # Progress & Status
 
-_Last updated: 2026-11-22_
+_Last updated: 2026-12-04_
 
 ## Status / next
 
 **Standards:** last compliance review 2026-11-01: compliant apart from currency, 1 gap, fixed on `compliance-2026-11-01` (ADRs 1018/1019 and their skill text inherited); a second, ADR-0004's Status, withdrawn: the repo's partial-supersession convention already covers it ([note](compliance/2026-11-01.md))
+
+**2026-12-04: C3 checked in the app, and PR'd** ([journal](journal/2026-12-04-1-c3-checked-in-the-app.md)). First checkout on tenx; `main` fast-forwarded to GitHub's (10 Renovate merges). On `c3-visits`, rebased onto it: lint, `tsc -b`, 130 unit, 12 e2e, casts and docs hygiene all pass. In the dev server: opening an item records one visit (OPENED), reopening and reloading keep it at one, and Done closes it (11:46 AM–11:47 AM). The WIP is folded into one commit. **Next:** merge the C3 PR; then C4 (a check-in's link becomes optional).
+
+**2026-11-22 (3): C3 built, every visit records its time** ([journal](journal/2026-11-22-2-c3-every-visit-records-its-time.md), [ADR-0022](adr/0022-a-visit-is-derived-from-the-events-already-logged.md)). Visits are derived from the events already logged (no new kind; `item-started` gains `via: "opened"`), opening an item's page records one once a day, and the item page lists them. 130 unit tests (4 new properties), 12 e2e.
 
 **2026-11-22 (2): stories accepted (all of C and B, Ryan 2026-11-22)** ([`stories.md`](stories.md)): Epic C, the cello loop (C1 loop a step, in branching-video; C2 a looping step as a task; C3 every visit records its time; C4 a check-in's link is optional, since today it's required; C5 history shows link, note or time), and Epic B, a backlog, concerns and due dates (B1 a not-started stage; B2 concerns as goals that lead to research, shows and repos, linked both ways; B3 due dates; B4 reminders, after ADR-0005; B5 moving the `work/personal-backlog` list over), and Epic D, concern repos that people can read, fork and take on into their own cycle-in (a *recipe* is shared, never an export; forking cycle-in starts clean because progress lives in the browser, and CI will keep export files out of repos). **Next:** build C3 (every visit records its time) on its own branch.
 
