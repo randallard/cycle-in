@@ -1,10 +1,12 @@
 # Progress & Status
 
-_Last updated: 2026-11-22_
+_Last updated: 2026-12-04_
 
 ## Status / next
 
 **Standards:** last compliance review 2026-11-01: compliant apart from currency, 1 gap, fixed on `compliance-2026-11-01` (ADRs 1018/1019 and their skill text inherited); a second, ADR-0004's Status, withdrawn: the repo's partial-supersession convention already covers it ([note](compliance/2026-11-01.md))
+
+**2026-12-04 (3): advisories cleared** ([journal](journal/2026-12-04-3-advisories-cross-spawn-minimatch-tar.md)): cross-spawn (critical), minimatch, glob and tar, all in dev tooling. tar moves to 8.x, a third bounded cross-major override. These advisories turned `main` and the C3 PR red. **Next:** merge this PR, then rebase C3 (#53) onto it.
 
 **2026-11-22 (2): stories accepted (all of C and B, Ryan 2026-11-22)** ([`stories.md`](stories.md)): Epic C, the cello loop (C1 loop a step, in branching-video; C2 a looping step as a task; C3 every visit records its time; C4 a check-in's link is optional, since today it's required; C5 history shows link, note or time), and Epic B, a backlog, concerns and due dates (B1 a not-started stage; B2 concerns as goals that lead to research, shows and repos, linked both ways; B3 due dates; B4 reminders, after ADR-0005; B5 moving the `work/personal-backlog` list over), and Epic D, concern repos that people can read, fork and take on into their own cycle-in (a *recipe* is shared, never an export; forking cycle-in starts clean because progress lives in the browser, and CI will keep export files out of repos). **Next:** build C3 (every visit records its time) on its own branch.
 
