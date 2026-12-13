@@ -2,7 +2,8 @@ import { parseBundle, serializeBundle } from "../core/bundle";
 import { parseBvConfig } from "../core/bvimport";
 import type { CycleEvent } from "../core/events";
 import { reduce } from "../core/reduce";
-import { isPeriod, minutesByCategory } from "../core/rollup";
+import { isPeriod, minutesByCategory, minutesByCategoryTree } from "../core/rollup";
+import { ancestors, categoryName, childrenOf, type CategoryLabel } from "../core/categories";
 import type { SelectionEntry } from "../core/select";
 import { selectOptions } from "../core/select";
 import { stepProgress } from "../core/steps";
@@ -23,10 +24,16 @@ import { checkinFields, checkinShows } from "../core/checkin";
 import { loopLink, startLink } from "../core/loop";
 import { DEFAULT_CONFIG } from "../core/config";
 import type { Planned, Walk, WalkAction } from "../core/quickstart";
-import { parseTime, plan, startWalk, walk, youtubeId } from "../core/quickstart";
-import { quickstartHtml } from "./quickstart";
+import { MAX_CATEGORY, beginWalk, parseTime, plan, walk, youtubeId } from "../core/quickstart";
+import type { BackgroundHow } from "../core/quickstart";
+import { exampleByKey } from "../core/photosearch";
+import { PHOTOS_FORMAT, formatOf } from "../core/photobundle";
+import { searchPhotos } from "../shell/openverse";
+import { SEARCH_START, quickstartHtml } from "./quickstart";
+import type { BgSearch } from "./quickstart";
 import { cadenceLabel, catColor, checkinHtml, esc, fmtClock, fmtDay, fmtMin, wasHtml } from "./format";
 import type { HistKind, HistoryModel } from "./history";
+import type { Backdrop } from "./backdrop";
 import { chartSvg, historyHtml, historyModel, tooltipHtml } from "./history";
 import type { PickerState } from "./picker";
 import {
@@ -87,6 +94,9 @@ interface UiState {
   quickError: string;
   /** What the walkthrough wrote, for its last screen. */
   quickAdded?: Planned;
+  /** Story M3: the background step's photo search, and whether a photo is being added. */
+  bgSearch: BgSearch;
+  bgAdding: boolean;
 }
 
 /** Set once the QuickStart has been finished or put away, so an empty cycle-in doesn't open on it
@@ -158,7 +168,8 @@ function partsOf(data: FormData, rows: number): { name: string; time?: { hour: n
 
 export async function startApp(
   store: EventStore,
-  root: HTMLElement
+  root: HTMLElement,
+  backdrop?: Backdrop
 ): Promise<void> {
   const events: CycleEvent[] = [...(await store.all())];
   let state: State = reduce(events);
@@ -171,10 +182,14 @@ export async function startApp(
     histKind: "all",
     quickRows: 1,
     quickError: "",
+    bgSearch: SEARCH_START,
+    bgAdding: false,
   };
+  /** Story M3: the walkthrough opens on choosing a background, unless this device has a photo. */
+  const firstStep = (): Walk => beginWalk(backdrop === undefined || backdrop.has());
   // Story O1: an empty cycle-in opens on the welcome, until it has been answered once.
   if (Object.keys(state.items).length === 0 && state.logEntries.length === 0 && !quickstartSeen()) {
-    ui.quick = startWalk;
+    ui.quick = firstStep();
   }
   let histModel: HistoryModel | undefined;
 
@@ -250,7 +265,35 @@ export async function startApp(
       if (!it.archived) cats.add(it.category);
     }
     for (const l of s.logEntries) cats.add(l.category);
+    // Story B2: an effort can exist with nothing logged or added under it yet.
+    for (const [n, i] of Object.entries(s.categories.byName)) {
+      cats.add(n);
+      if (i.parent !== undefined) cats.add(i.parent);
+    }
     return [...cats].sort();
+  }
+
+  /** Story B2 (ADR-0025): a category's label, parent and name, on its focus page. */
+  function arrangeForm(cat: string, cats: readonly string[]): string {
+    const info = state.categories.byName[cat] ?? {};
+    const below = new Set(cats.filter((c) => ancestors(state.categories, c).includes(cat)));
+    const parents = cats.filter((c) => c !== cat && !below.has(c));
+    const opt = (value: string, text: string, selected: boolean): string =>
+      `<option value="${esc(value)}"${selected ? " selected" : ""}>${esc(text)}</option>`;
+    return `
+      <form class="inline-form arrange" data-form="arrange" data-cat="${esc(cat)}" aria-label="Arrange ${esc(cat)}">
+        <label>Label <select name="label">
+          ${opt("", "none", info.label === undefined)}
+          ${opt("skill", "skill: something I practise", info.label === "skill")}
+          ${opt("effort", "effort: something I work on", info.label === "effort")}
+        </select></label>
+        <label>Put under <select name="parent">
+          ${opt("", "nothing (top level)", info.parent === undefined)}
+          ${parents.map((c) => opt(c, c, info.parent === c)).join("")}
+        </select></label>
+        <label>Name <input type="text" name="name" maxlength="${String(MAX_CATEGORY)}" value="${esc(cat)}" required /></label>
+        <button class="do" type="submit">Save</button>
+      </form>`;
   }
 
   function focusCategory(): string | undefined {
@@ -476,9 +519,24 @@ export async function startApp(
     cats: readonly string[],
     now: Date
   ): string {
-    const day = minutesByCategory(state.logEntries, "day", now)[cat] ?? 0;
-    const week = minutesByCategory(state.logEntries, "week", now)[cat] ?? 0;
-    const month = minutesByCategory(state.logEntries, "month", now)[cat] ?? 0;
+    // Story B2: totals include everything under this category.
+    const tree = (p: Period): number => minutesByCategoryTree(state.logEntries, state.categories, p, now)[cat] ?? 0;
+    const day = tree("day");
+    const week = tree("week");
+    const month = tree("month");
+    const info = state.categories.byName[cat];
+    const kids = childrenOf(state.categories, cat);
+    const labelChip = info?.label !== undefined ? `<span class="chip kind">${info.label}</span>` : "";
+    const under =
+      info?.parent !== undefined
+        ? `<small class="under">under <a href="#focus/${encodeURIComponent(info.parent)}">${esc(info.parent)}</a></small>`
+        : "";
+    const ownDay = minutesByCategory(state.logEntries, "day", now)[cat] ?? 0;
+    const includes =
+      kids.length > 0
+        ? `<p class="includes">Includes ${kids.map((k) => `<a href="#focus/${encodeURIComponent(k)}">${esc(k)}</a>`).join(", ")}. ${esc(cat)} on its own: ${fmtMin(ownDay)} today.</p>`
+        : "";
+    const arrange = focusCategory() === cat ? arrangeForm(cat, cats) : "";
     const rows = entries
       .map((e) => {
         const subCat =
@@ -507,6 +565,7 @@ export async function startApp(
         <header>
           <span class="dot" style="background:${catColor(cat, cats)}"></span>
           <h2>${esc(cat)}</h2>
+          ${labelChip}${under}
           <a href="#focus/${encodeURIComponent(cat)}">focus →</a>
         </header>
         <ul class="stats mono" aria-label="${esc(cat)} minutes">
@@ -514,8 +573,10 @@ export async function startApp(
           <li><span class="v">${fmtMin(week)}</span><span class="k micro">week</span></li>
           <li><span class="v">${fmtMin(month)}</span><span class="k micro">month</span></li>
         </ul>
+        ${includes}
         ${list}
         ${logForm}
+        ${arrange}
       </section>`;
   }
 
@@ -662,6 +723,9 @@ export async function startApp(
             <a href="#history">History</a>
             <button data-action="open-quickstart">QuickStart</button>
             <button data-action="open-add">Add item…</button>
+            <button data-action="open-background">Background…</button>
+            <button data-action="peek" class="peek-btn" title="See the whole photo until your next tap">Peek</button>
+            <button data-action="next-photo" class="next-photo-btn">Next photo</button>
             <button data-action="import-video">Import video…</button>
             <button data-action="export">Export events</button>
             <button data-action="import">Import bundle…</button>
@@ -690,7 +754,14 @@ export async function startApp(
 
   function renderQuickstart(w: Walk): void {
     const planned = w.step === "done" ? (ui.quickAdded ?? { items: [], loops: [] }) : plan(w.answers, DEFAULT_CONFIG.playerBase, () => "preview");
-    root.innerHTML = quickstartHtml(w, { rows: ui.quickRows, error: ui.quickError, planned });
+    root.innerHTML = quickstartHtml(w, {
+      rows: ui.quickRows,
+      error: ui.quickError,
+      planned,
+      base: import.meta.env.BASE_URL,
+      search: ui.bgSearch,
+      adding: ui.bgAdding,
+    });
     // Each step's first field, or else its first button, takes the focus, so the keyboard (and a
     // screen reader) starts on the question.
     root.querySelector<HTMLElement>(".qs-card input, .qs-card button.primary")?.focus();
@@ -730,6 +801,31 @@ export async function startApp(
     }
     ui.quick = next;
     render();
+  }
+
+  /** Story M3: add the chosen background, then go on; a failure stays on the step, said. */
+  async function addBackground(how: BackgroundHow, run: (b: Backdrop) => Promise<string | undefined>): Promise<void> {
+    if (backdrop === undefined || ui.bgAdding) return;
+    ui.bgAdding = true;
+    ui.quickError = "";
+    render();
+    const fail = await run(backdrop);
+    ui.bgAdding = false;
+    if (fail !== undefined) {
+      ui.quickError = fail;
+      render();
+      return;
+    }
+    answer({ type: "bg-chosen", how }, "");
+  }
+
+  async function searchBackground(query: string): Promise<void> {
+    ui.bgSearch = { query, hits: [], state: "busy" };
+    render();
+    const r = await searchPhotos(query);
+    if (ui.bgSearch.query !== query) return; // a newer search has started
+    ui.bgSearch = "hits" in r ? { query, hits: r.hits, state: "done" } : { query, hits: [], state: "failed", error: r.fail };
+    if (ui.quick?.step === "bg-search") render();
   }
 
   function renderPicker(p: PickerState): void {
@@ -1226,7 +1322,23 @@ export async function startApp(
 
   async function doImport(file: File): Promise<void> {
     try {
-      const incoming = parseBundle(await file.text());
+      const text = await file.text();
+      // Story M4: photos have a file of their own; the one Import button takes either.
+      let json: unknown;
+      try {
+        json = JSON.parse(text);
+      } catch {
+        json = undefined;
+      }
+      if (formatOf(json) === PHOTOS_FORMAT) {
+        if (backdrop === undefined) say("This copy of cycle-in can't show photos, so it can't import them.", true);
+        else {
+          say("");
+          backdrop.importPhotos(text);
+        }
+        return;
+      }
+      const incoming = parseBundle(text);
       const known = new Set(events.map((e) => e.id));
       let added = 0;
       for (const e of incoming) {
@@ -1251,6 +1363,13 @@ export async function startApp(
     const target = (e.target as HTMLElement).closest<HTMLElement>("[data-action]");
     if (!target) return;
     const action = target.dataset["action"] ?? "";
+    // Story M1: the photo behind the app lives outside #app, in its own module.
+    if (action === "open-background" || action === "peek" || action === "next-photo") {
+      if (action === "peek") backdrop?.peek();
+      else if (action === "next-photo") backdrop?.next();
+      else backdrop?.open();
+      return;
+    }
     const itemId = target.dataset["item"];
     const cat = target.dataset["cat"];
     const now = new Date();
@@ -1495,9 +1614,10 @@ export async function startApp(
         break;
       case "open-quickstart":
         closeForms();
-        ui.quick = startWalk;
+        ui.quick = firstStep();
         ui.quickRows = 1;
         ui.quickError = "";
+        ui.bgSearch = SEARCH_START;
         delete ui.quickAdded;
         render();
         break;
@@ -1518,6 +1638,14 @@ export async function startApp(
           ui.quickRows = Math.min(ui.quickRows + 1, 6);
           render();
         } else if (verb === "whole") answer({ type: "range" }, "");
+        else if (head === "bg" && (arg === "example" || arg === "search")) answer({ type: "background", how: arg }, "");
+        else if (head === "example" && arg !== undefined) {
+          const ex = exampleByKey(arg);
+          if (ex !== undefined) void addBackground("example", (b) => b.addExample(ex, import.meta.env.BASE_URL));
+        } else if (head === "hit" && arg !== undefined) {
+          const hit = ui.bgSearch.hits[Number(arg)];
+          if (hit !== undefined) void addBackground("search", (b) => b.addHit(hit));
+        }
         else if (head === "often" && arg !== undefined && isCadenceKind(arg)) answer({ type: "often", often: arg }, "");
         else if (head === "what" && (arg === "task" || arg === "video" || arg === "none")) answer({ type: "what", kind: arg }, "");
         else if (head === "shape") answer({ type: "shape", inParts: arg === "parts" }, "");
@@ -1591,6 +1719,12 @@ export async function startApp(
       render();
       return;
     }
+    if (input.dataset["qsUpload"] !== undefined) {
+      const pf = input.files?.[0];
+      input.value = "";
+      if (pf) void addBackground("upload", (b) => b.addFile(pf));
+      return;
+    }
     if (input.id === "video-file") {
       const vf = input.files?.[0];
       input.value = ""; // let the same file be re-picked later
@@ -1640,7 +1774,16 @@ export async function startApp(
 
     if (kind === "qs") {
       const step = ui.quick?.step;
-      if (step === "skill") answer({ type: "skill", name: str("skill") }, "Type the skill, or choose Not right now.");
+      if (step === "bg-search") {
+        const q = str("q").trim();
+        if (q === "") {
+          ui.quickError = "Type a word or two to search for.";
+          render();
+        } else {
+          ui.quickError = "";
+          void searchBackground(q);
+        }
+      } else if (step === "skill") answer({ type: "skill", name: str("skill") }, "Type the skill, or choose Not right now.");
       else if (step === "task") answer({ type: "task", name: str("task") }, "Type the task in a few words.");
       else if (step === "task-parts") {
         const parts = partsOf(data, ui.quickRows);
@@ -1662,6 +1805,36 @@ export async function startApp(
           render();
         } else answer({ type: "range", start, end }, "The end has to come after the start.");
       }
+      return;
+    }
+
+    if (kind === "arrange") {
+      const cat = form.dataset["cat"];
+      if (cat === undefined) return;
+      const info = state.categories.byName[cat] ?? {};
+      const labelRaw = str("label");
+      const label: CategoryLabel | undefined =
+        labelRaw === "skill" || labelRaw === "effort" ? labelRaw : undefined;
+      const parent = str("parent") === "" ? undefined : str("parent");
+      const name = categoryName(str("name"));
+      if (name === undefined) {
+        ui.status = `A name can't be empty, and is at most ${String(MAX_CATEGORY)} characters.`;
+        ui.statusError = true;
+        render();
+        return;
+      }
+      const out: EventInput[] = [];
+      if (label !== info.label)
+        out.push({ kind: "category-labeled", category: cat, ...(label !== undefined ? { label } : {}) });
+      if (parent !== info.parent)
+        out.push({ kind: "category-placed", category: cat, ...(parent !== undefined ? { parent } : {}) });
+      if (name !== cat) out.push({ kind: "category-renamed", from: cat, to: name });
+      if (out.length === 0) return;
+      const merging = name !== cat && categoriesOf(state).includes(name);
+      ui.status = merging ? `${cat} is now part of ${name}` : `saved ${name}`;
+      ui.statusError = false;
+      if (name !== cat) location.hash = `#focus/${encodeURIComponent(name)}`;
+      void dispatch(...out);
       return;
     }
 

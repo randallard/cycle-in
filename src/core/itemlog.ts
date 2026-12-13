@@ -122,6 +122,9 @@ export function itemHistory(events: readonly CycleEvent[], state: State): ItemRo
       case "loop-step-cleared":
       case "log-corrected":
       case "event-retracted":
+      case "category-placed": // B2 (ADR-0025): these three say things about a category, not an item
+      case "category-labeled":
+      case "category-renamed":
         break;
       default:
         break; // a kind from a newer version: preserved in the log, not listed

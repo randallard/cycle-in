@@ -107,3 +107,15 @@ test("an imported show's steps, with a loop set and the loop form open", async (
   await expect(page.locator('form[data-form="loop"]')).toBeVisible();
   await expectNoViolations(page);
 });
+
+// Story B2 (ADR-0025): a category's focus page with its label, parent and name form.
+test("a category's focus page, labeled an effort with another under it", async ({ page }) => {
+  await page.goto("./");
+  await addItem(page, "Scales");
+  await page.goto("./#focus/music");
+  const arrange = page.getByRole("form", { name: "Arrange music" });
+  await arrange.getByLabel("Label").selectOption("effort");
+  await arrange.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator("section.panel header .chip.kind")).toHaveText("effort");
+  await expectNoViolations(page);
+});

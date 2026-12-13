@@ -21,6 +21,178 @@ code today. When they're built, these definitions go into the user guide.
   `checkinForm`).
 - **loop**: playing one step of a show again and again until stopped.
 
+## Epic M: what moves me, a photo behind the app
+Ryan, 2026-12-13, **top priority**: *"I want a store of images for "what moves me" - these are for
+the background of the cycle-in app"*, and *"the priority is still being able to see the app but
+incorporate motivating or feel good images"*. The prototype is `prototypes/d-backgrounds.html`
+(five styles over the real home screen; Ryan's photos sit beside it in `prototypes/_bg/`, which git
+ignores through `.git/info/exclude` and never commits). From it Ryan chose **frosted panels** and
+**window**, per device.
+
+**Where the photos live.** In the browser's IndexedDB, next to the event log, not in the repo: the
+repo is public, and so is anything in it. IndexedDB holds hundreds of megabytes (localStorage's
+5 MB limit doesn't apply), and a phone photo resized to 2000 pixels on its long side is about
+250 KB. Photos stay on the device they were added on until M4 or M5 carries them across. The ADR
+for M1 records this.
+
+**Order:** M1 → M2 → M3 → M4, before R1. M5 waits on a decision.
+
+### M1. A photo behind the app, styled per device: Built 2026-12-13 on branch `m-what-moves-me` ([ADR-0031](adr/0031-photos-live-in-their-own-indexeddb-database.md), [ADR-0032](adr/0032-frosted-panels-are-as-clear-as-the-photo-allows-at-aa.md), both Proposed)
+*As someone who wants the app to lift my mood, I want one of my own photos behind it, while
+everything on it stays easy to read.*
+- **Add a photo by upload or by link.** Ryan, 2026-12-13: *"adding photos can be an upload or just
+  a photo link like the Discord photo links or Instagram or just a web URL"*.
+  - **Upload:** from a phone's gallery or a computer's files.
+  - **Link:** paste any web address of an image. cycle-in fetches it and **keeps its own copy**, so
+    it still shows offline and after the link stops working. This needs the image's host to let
+    other sites read it (CORS). Discord's image links do (checked 2026-12-13:
+    `access-control-allow-origin: *`), and they **expire about a day after they're copied** (the
+    `ex=` in the link), so keeping a copy is what makes them usable at all.
+  - **A host that won't share** (no CORS): the photo can still show straight from its link, but it
+    can't be resized or kept, and cycle-in says it may stop working, with "save it and upload" as
+    the way to keep it.
+  - **A page rather than an image** (an Instagram post, a Google Photos share): those links point at
+    a page, and the page won't let another site read it, so cycle-in says so and suggests saving the
+    photo from the app and uploading it. Confirm both hosts' behaviour when building.
+  - Either way, the photo is resized on the device to at most 2000 pixels on its long side before
+    it's stored, and its source link (if any) is kept with it.
+- **Style, chosen per device** (it's a setting of this browser, not an event): **frosted panels**
+  (the photo sharp, panels frosted glass) or **window** (the app on its own background, the photo in
+  a frame: a band across the top on a phone, a column on the left on a computer), or **none**.
+- **The subject:** when adding a photo, tap where the subject is. The crop centres on that point
+  (`object-position`), so a tall phone photo on a wide screen keeps the horse's face, not its
+  forehead. A photo whose shape is the wrong way round for the screen may show whole, with a blurred
+  copy filling the sides.
+- **Peek** moves the app aside so the whole photo shows, until the next tap.
+- Text contrast stays at WCAG AA in both themes and both styles, over light and dark photos (the
+  axe check runs with a photo behind).
+- Photos can be removed. Removing the last one leaves the app as it is today.
+
+### M2. A different photo each time, but not with every click: Built 2026-12-13 on branch `m-what-moves-me`
+*As someone who opens the app through the day, I want a new photo when I open it and each new day,
+and the same one while I'm using it.*
+- Ryan, 2026-12-13: *"the photo should change daily and per load - but not per click"*.
+- A photo is chosen when the app opens, and again when the date changes while it's open. Moving
+  around inside the app (focus pages, History, forms) keeps it.
+- It never repeats the last photo shown when there's more than one.
+- A small **next photo** control on the home page shows another on request.
+
+### M3. "Let's pick a background" opens the QuickStart: Built 2026-12-13 on branch `m-what-moves-me`
+*As someone new, I want to start by choosing something that keeps me going, and to skip it if I
+like.*
+- The first QuickStart step: *"Let's pick a fun background: something that moves you, keeps you
+  going, or just puts you in a good mood."* Choices: **upload your own**, **pick an example**,
+  **search for one**, and **skip**, all of equal weight.
+- **No QR code** (dropped by Ryan, 2026-12-13). A QR code on a computer was to send people whose
+  photos are on their phone to start there instead, but nothing would have joined the two devices.
+  Instead, on a computer you choose one background to start with, and bring photos over from the
+  phone later through export and import (M4). Ryan: *"we don't want them to wait too long before
+  they get used to the export import anyway"*.
+- **Examples:** 4–6 public-domain (CC0) photos in the repo, with their licence and source recorded:
+  a wide calm landscape, an animal, a sunrise or sky, something warm and homey, water, a garden.
+  Each has its subject near the middle so both a phone and a computer crop it well, is at least
+  1920 pixels on its long side, and is quiet where the top bar sits. Ryan picked **14** on 2026-12-13,
+  listed with their credits in [`example-backgrounds.md`](example-backgrounds.md). None is shown
+  unless picked.
+- **Search** uses Openverse (Creative Commons and public-domain images, no key needed, so nothing
+  secret sits in the public site). Anonymous use is rate-limited, which is fine for choosing a few
+  stand-ins until your own photos replace them. The photo's credit is kept with it and shown on peek.
+  Openverse indexes only a 960-pixel preview of StockSnap photos (most of its CC0 results), which is
+  too small for a computer background, so search either prefers results with larger files or says
+  that a photo will look soft on a big screen.
+
+### M4. Photos have their own export, a limit of 35, and import asks about the style: Built 2026-12-13 on branch `m-what-moves-me`
+*As someone who moves between a phone and a computer, I want my photos to come across, and to be
+asked how this device should show them.*
+- **Photos are backed up apart from the data** (Ryan, 2026-12-13: *"people aren't going to need to
+  change their backgrounds as often as we want to backup data"*). Today's export of the event log
+  is unchanged, so its bundle needs no new version and older copies of cycle-in still read it.
+  The photos get a second file of their own, a *cycle-in photos* export: each photo resized, with
+  its subject point and credit. The one Import button tells the two files apart.
+- **The photos export is offered when the photos change**: right after one is added, removed or
+  given a new subject, the status line offers *"Your photos changed. Back them up?"* It's never on
+  the data's schedule (K1), and it doesn't ask again until they change again.
+- On import, photos merge like events: one already here isn't added twice. Importing never takes a
+  device past the limit; what doesn't fit is said, not silently dropped.
+- **At most 35 photos** (Ryan, 2026-12-13). At about 250 KB each (the 13 examples average 252 KB,
+  the largest 407 KB), and a third more once written into a file as text, a full set is about
+  12 MB, and 19 MB in the worst case. That's under Gmail's 25 MB attachment limit, but close to
+  the 20 MB some providers allow, so the export says the file's size, and if it's over 20 MB
+  suggests the folder option (K1). With one a day (M2), 35 photos is five weeks before one repeats.
+  At the limit, adding says *"You have 35 photos. Remove one to add another."* A photo shown from a
+  link, with no copy kept, counts too.
+- **The style stays per device.** The photos file records the exporting device's style only so
+  import can ask: *"Your other device shows photos as frosted panels; this one uses window. Keep
+  window, or switch?"* If this device has never chosen, the prompt offers both and none.
+- The export and import flow is made smooth enough to use routinely between a phone and a computer
+  (Ryan: *"I really want people to be able to go back and forth between devices"*).
+
+### M5. Keep photos (and maybe everything) in step through a private repo: Proposed 2026-12-13
+Ryan, 2026-12-13: *"I would rather put my photos there and have them available on all my devices
+after one setup and then automatically synced when I make changes"*.
+- **GitHub Pages won't keep them private.** A personal account publishes Pages only from a public
+  repo, or from a private repo on a paid plan with the *site itself* still public. A site only
+  readers of the repo can see needs an organization on GitHub Enterprise Cloud.
+- **What would work:** a private repo, and a fine-grained GitHub token per device, scoped to that one
+  repo. cycle-in reads and writes the photos (and could sync the event log the same way) through
+  GitHub's API from the browser. Setup is once per device; a QR code could carry the setup to a
+  phone, though it would then carry the token.
+- It would be the first credential cycle-in holds, which R2 set aside ("no token for now"). Taking
+  it needs its own ADR, and a decision on whether the phone or the computer is the primary device:
+  everyday use leans to the phone; the research flow (Epic R) is easier on a computer.
+
+## Epic K: keep it safe, backups
+Ryan, 2026-12-13: *"right after they make any progress they should choose a backup strategy and we
+should have one we strongly recommend"*, and *"the schedule is most important"*. Everything in
+cycle-in lives in one browser on one device, so a lost phone or a cleared browser loses it all.
+The recommended way is **email it to yourself**; the same email is how you move to another device
+(open it there and import). Photos are backed up apart from this (M4).
+
+**What a web page can do.** It can't send email by itself. The device's share sheet takes the
+backup file into a ready-to-send email in two or three taps on Android, iPhone, Macs, and Chrome on
+Windows. Where there's no file sharing (Chrome on Linux, for one), it downloads the file and opens
+a blank email to yourself, and the file is attached by hand: an email link can't carry an
+attachment. Reminders show only while cycle-in is open (ADR-0005's foreground reminders); nothing
+arrives on its own until K3. Each backup holds the whole event log, which only grows, so **the
+newest backup is all a restore needs**.
+
+### K1. Choose a backup plan after your first progress: Accepted 2026-12-13, after M4
+*As someone just getting going, I want to be asked how to keep my progress safe as soon as there's
+something to lose, with a clear best choice and a schedule that suits me.*
+- **When it asks:** the first time there's something to lose: the QuickStart adds items, or the
+  first Done or logged time. Not before.
+- **How:** *email it to yourself* (recommended), *save it to a folder you sync* (Google Drive,
+  iCloud Files: the share sheet, or a download on a computer), or *not now*, which asks again later.
+- **The plan**, chosen once, changeable later; it only ever asks when something has changed since
+  the last backup:
+  - **Once a day (recommended, the default):** the first time cycle-in is opened each day.
+  - **Twice a day:** once in the morning and once from the evening on.
+  - **Every 10 changes** (Dones, logged time, edits).
+  - **Weekly.**
+- The ask is a line on the board, never a pop-up that blocks: *"4 changes since your last backup ·
+  Back up now"*. **Back up now** is always there, whatever the plan.
+- Every backup email has the same subject, *"cycle-in backup"* and the date, so a filter can match
+  it (K2).
+- When the last backup was, and the plan, are this device's settings, not events in the log.
+
+### K2. Help filing backups in your email: Accepted 2026-12-13, with K1
+*As someone backing up by email, I want the backups out of my inbox and old ones cleared away,
+without doing it by hand.*
+- A short how-to, linked from K1's choice, for making a folder and a filter on the fixed subject:
+  Gmail (a filter that skips the inbox and adds a label), Outlook (a rule), iCloud Mail (a rule).
+- Clearing old ones after about a week, where the provider can: Outlook's Sweep can delete messages
+  in a folder older than 10 days. Gmail can't on its own: a short Apps Script on a daily trigger,
+  given to copy in. iCloud Mail has no age-based delete.
+- It says plainly that clearing old ones is optional: the newest backup is all a restore needs, and
+  a week of them only guards against one bad backup (one sent from a device with nothing on it).
+
+### K3. Backups that need no tap: Proposed 2026-12-13, later
+*As someone who forgets, I want backups to happen without my doing anything.*
+- A paid service that keeps backups for people (Ryan, 2026-12-13: *"in the future we can add a
+  premium service to store backups for people"*), or W7's sending service on Ryan's home box.
+- Either is the first thing cycle-in runs on a server: accounts, payment, and people's data held
+  by someone else. It needs its own ADRs before any work.
+
 ## Epic C: practise a section of a show on a loop (cello)
 Ryan, 2026-11-21: *"I'm practicing cello and I have a video that is the accompaniment and I want to
 be able to play"* one section of it continuously, from a cycle-in task, *"each day I can attach a
@@ -96,7 +268,7 @@ rotation, so I can research it and decide later.*
   when it was decided.
 - The not-started list is its own view, separate from archived items.
 
-### B2. Efforts: categories that can be parents, and carry a label: Accepted 2026-11-22, reshaped 2026-12-13
+### B2. Efforts: categories that can be parents, and carry a label: Built 2026-12-13, #74 ([ADR-0025](adr/0025-efforts-are-category-names-with-a-parent-and-a-label.md))
 *As Ryan, I want to keep efforts (things I work on, like musicianship or staying limber) above the
 skills and tasks that serve them, change how they're arranged as they grow, and see the time each
 one gets, so I can tell whether an effort is being covered.*
@@ -138,7 +310,7 @@ one gets, so I can tell whether an effort is being covered.*
     it's the name (following renames through the alias). The link always points at **the reader's own
     cycle-in** (Ryan, 2026-11-22: *"the linking between repos would only be to their own user's
     cycle-in web, with maybe a reference to the original"*). Making other repos *use* it is Epic D.
-- Needs a short ADR (the events, and the compromise over a tree) before code.
+- The events and the compromise are [ADR-0025](adr/0025-efforts-are-category-names-with-a-parent-and-a-label.md).
 
 ### B2a. Turn an effort's chosen items into small daily steps, with Haiku: Accepted 2026-12-13, after R1 and O4
 *As Ryan, I want the items I picked while researching an effort broken into achievable parts that I

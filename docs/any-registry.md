@@ -16,10 +16,12 @@ TypeScript syntax tree, so comments and strings don't count), and CI runs it.
 | `src/core/bvimport.ts` | 4 |
 | `src/core/reduce.ts` | 1 |
 | `src/shell/storage.ts` | 1 |
+| `src/shell/photos.ts` | 1 |
 | `src/ui/app.ts` | 6 |
 | `src/core/bundle.test.ts` | 2 |
 | `src/core/core.test.ts` | 2 |
 | `src/core/loop.test.ts` | 1 |
+| `src/core/categories.test.ts` | 1 |
 
 There are no `any`s.
 
@@ -36,6 +38,7 @@ There are no `any`s.
 | `src/core/bvimport.ts`, `parseBvConfig` | `raw as Record<string, unknown>` | Same guard and the same field discipline. |
 | `src/core/reduce.ts`, `reduce` (default case) | `e as { kind: string }` | Statically unreachable: every known kind is handled, so `e` is `never` here. At runtime it's an event from a newer version, whose `kind` the bundle parser and the store validated as a string. |
 | `src/shell/storage.ts`, `all` | `rows as CycleEvent[]` | The store's only writer is `append`, which stores `CycleEvent`s verbatim. Unknown kinds from newer versions are the reducer's job. |
+| `src/shell/photos.ts`, `all` | `rows as StoredPhoto[]` | The photo store's only writer is `put`, which stores `StoredPhoto`s verbatim (ADR-0031). |
 | `src/ui/app.ts`, root `click` | `e.target as HTMLElement` | A listener on the app root: targets inside it are elements. `closest` null-checks the match. |
 | `src/ui/app.ts`, root `change` | `e.target as HTMLInputElement` | `change` fires only on form controls, and every control under root is an `<input>` or `<select>` (no `<textarea>`). `dataset`, `id` and `value` exist on both; `files` is read only after `id` has identified a file input. |
 | `src/ui/app.ts`, root `submit` | `e.target as HTMLFormElement` | `submit` fires only on `<form>` elements. |
@@ -46,6 +49,7 @@ There are no `any`s.
 | `src/core/bundle.test.ts`, "carries the envelope fields" | `JSON.parse(…) as Record<string, unknown>` | `JSON.parse` returns `any`. The test reads named keys and asserts their values, so a wrong shape fails the `expect`. |
 | `src/core/core.test.ts`, "tolerates a pre-widening bvSource" | `{ slug, nodeId } as unknown as BvSource` | The shape from before `steps` existed, which the type no longer allows. The test is that the reducer still tolerates it. |
 | `src/core/loop.test.ts`, "skips a malformed payload" | `{ …, kind: "loop-step-set", nodeId: 7 } as unknown as CycleEvent` | A payload of the wrong shape, as another device or an old bundle could carry; import only checks the envelope. The test is that the reducer skips it. |
+| `src/core/categories.test.ts`, "skips names that are blank or too long" | `category: 7 as unknown as string` | A payload of the wrong shape, as an import could carry; import only checks the envelope. The test is that the table skips it (ADR-0025). |
 | `src/core/core.test.ts`, "unknown event kinds are counted" | `{ …, kind: "from-the-future" } as unknown as CycleEvent` | An event kind from a newer version, deliberately outside the union. The test is that it's counted, not fatal. |
 
 ## Removed rather than registered (2026-10-31)

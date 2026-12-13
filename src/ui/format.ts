@@ -3,6 +3,7 @@
 
 import type { CheckinShows } from "../core/checkin";
 import { isWebLink } from "../core/checkin";
+import type { Credit } from "../core/photosearch";
 import { dueDate, leadDays } from "../core/cadence";
 import { fromDayKey } from "../core/time";
 import type { Cadence } from "../core/types";
@@ -81,6 +82,17 @@ export function checkinHtml(shows: CheckinShows): string {
       return `<span class="citime mono" title="a check-in with no link or note">${esc(when)}</span>`;
     }
   }
+}
+
+/** A photo's credit (story M3), as StockSnap words it: "Photo by someone on a site", each part
+ * linked where it has an address, then its licence. Shown on peek and under search results. */
+export function creditHtml(c: Credit): string {
+  const a = (href: string | undefined, text: string): string =>
+    href !== undefined && isWebLink(href)
+      ? `<a href="${esc(safeHref(href))}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>`
+      : esc(text);
+  const by = c.by !== undefined ? ` by ${a(c.byUrl, c.by)}` : "";
+  return `${a(c.pageUrl, c.title ?? "Photo")}${by} on ${a(c.siteUrl, c.site)} · ${a(c.licenceUrl, c.licence)}`;
 }
 
 /** A day key as a short date: "Dec 13". */

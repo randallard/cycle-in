@@ -4,6 +4,7 @@ import type { LogEntryState, State } from "./types";
 import { emptyState } from "./types";
 import { dayKey } from "./time";
 import { isWebLink } from "./checkin";
+import { buildCategories, currentName, type CategoryEvent } from "./categories";
 
 /** Fold an event *set* into state (ADR-0003). Deduplicates by event id, sorts
  * by (at, id), applies retractions, then folds — so the result depends only on
@@ -46,6 +47,7 @@ export function reduce(events: readonly CycleEvent[]): State {
   /** Story T2: ids of entries a correction has marked removed (the last `removed` patch wins). */
   const removed = new Set<string>();
   const unknownKinds = new Set<string>();
+  const categoryEvents: CategoryEvent[] = [];
 
   for (const e of ordered) {
     switch (e.kind) {
@@ -235,6 +237,11 @@ export function reduce(events: readonly CycleEvent[]): State {
         if (it) delete it.loop;
         break;
       }
+      case "category-placed":
+      case "category-labeled":
+      case "category-renamed":
+        categoryEvents.push(e);
+        break;
       case "event-retracted":
         break; // filtered out above; case kept for switch exhaustiveness
       default: {
@@ -251,6 +258,12 @@ export function reduce(events: readonly CycleEvent[]): State {
   const all = [...entriesById.values()];
   state.logEntries = all.filter((x) => !removed.has(x.id));
   state.removedEntries = all.filter((x) => removed.has(x.id));
+  // Renames are aliases: everything reads an old category name as the current one (ADR-0025).
+  state.categories = buildCategories(categoryEvents);
+  if (Object.keys(state.categories.alias).length > 0) {
+    for (const it of Object.values(state.items)) it.category = currentName(state.categories, it.category);
+    for (const l of [...state.logEntries, ...state.removedEntries]) l.category = currentName(state.categories, l.category);
+  }
   state.unknownEventKinds = [...unknownKinds].sort();
   return state;
 }

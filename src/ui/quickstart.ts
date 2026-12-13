@@ -3,7 +3,30 @@
  * The app turns both into `walk` actions. */
 import type { Answers, Part, Planned, Walk } from "../core/quickstart";
 import { MAX_CATEGORY, MAX_NAME } from "../core/quickstart";
-import { esc } from "./format";
+import type { Hit } from "../core/photosearch";
+import { EXAMPLES, MAX_QUERY, isSoft } from "../core/photosearch";
+import { creditHtml, esc } from "./format";
+
+/** Story M3's photo search, as the shell last left it. */
+export interface BgSearch {
+  readonly query: string;
+  readonly hits: readonly Hit[];
+  readonly state: "idle" | "busy" | "done" | "failed";
+  readonly error?: string;
+}
+
+export const SEARCH_START: BgSearch = { query: "", hits: [], state: "idle" };
+
+export interface QuickOpts {
+  readonly rows: number;
+  readonly error: string;
+  readonly planned: Planned;
+  /** Where the app is served from (Vite's BASE_URL), for the example photos. */
+  readonly base: string;
+  readonly search: BgSearch;
+  /** A background is being added; its choices wait. */
+  readonly adding: boolean;
+}
 
 const OFTEN: readonly [string, string][] = [
   ["daily", "Every day"],
@@ -47,11 +70,72 @@ function partRows(a: Answers, rows: number): string {
   return out.join("");
 }
 
-function body(w: Walk, rows: number): string {
-  const a = w.answers;
-  switch (w.step) {
-    case "welcome":
+function searchResults(search: BgSearch, adding: boolean): string {
+  switch (search.state) {
+    case "idle":
+      return "";
+    case "busy":
+      return `<p class="qs-hint" role="status">Searching…</p>`;
+    case "failed":
+      return `<p class="status error" role="alert">${esc(search.error ?? "The search didn't work. Try again in a minute.")}</p>`;
+    case "done":
+      if (search.hits.length === 0) return `<p class="qs-hint" role="status">No photos found for that. Try other words.</p>`;
       return `
+        <p class="qs-hint" role="status">${String(search.hits.length)} photos. Ones marked “soft” are small and may look blurry on a big screen.</p>
+        <ul class="qs-photos">${search.hits
+          .map(
+            (h, i) => `
+          <li><button type="button" class="qs-photo" data-action="qs" data-qs="hit:${String(i)}" ${adding ? "disabled" : ""}
+              aria-label="Use ${esc(h.credit.title ?? "this photo")}${h.credit.by !== undefined ? ` by ${esc(h.credit.by)}` : ""}${isSoft(h) ? " (soft on a big screen)" : ""}">
+              <img src="${esc(h.thumbnail)}" alt="" loading="lazy" referrerpolicy="no-referrer" /></button>
+            <small>${creditHtml(h.credit)}${isSoft(h) ? ` · <b>soft</b>` : ""}</small></li>`
+          )
+          .join("")}</ul>`;
+  }
+}
+
+function body(w: Walk, o: QuickOpts): string {
+  const a = w.answers;
+  const rows = o.rows;
+  const wait = o.adding ? "disabled" : "";
+  switch (w.step) {
+    case "background":
+      return `
+        <h2>Welcome to cycle-in</h2>
+        <p>Let's pick a fun background: something that moves you, keeps you going, or just puts you in a good mood.</p>
+        ${a.background !== undefined ? `<p class="qs-hint">You've picked one. Pick another, or go on.</p>` : ""}
+        <p class="qs-actions qs-even">
+          <label class="do qs-upload">Upload your own<input type="file" accept="image/*" data-qs-upload ${wait} /></label>
+          ${btn("bg:example", "Pick an example")}${btn("bg:search", "Search for one")}${btn("skip", a.background !== undefined ? "Go on" : "Skip")}
+        </p>
+        ${o.adding ? `<p class="qs-hint" role="status">Adding the photo…</p>` : ""}`;
+    case "bg-examples":
+      return `
+        <h2>Pick an example</h2>
+        <p class="qs-hint">Free photos anyone may use. Add your own any time from Background… on the top bar.</p>
+        ${o.adding ? `<p class="qs-hint" role="status">Adding the photo…</p>` : ""}
+        <ul class="qs-photos">${EXAMPLES.map(
+          (ex) => `
+          <li><button type="button" class="qs-photo" data-action="qs" data-qs="example:${esc(ex.key)}" ${wait}>
+            <img src="${esc(o.base)}backgrounds/thumbs/${esc(ex.key)}.jpg" alt="${esc(ex.alt)}" loading="lazy" /></button></li>`
+        ).join("")}</ul>`;
+    case "bg-search":
+      return `
+        <h2>Search for a photo</h2>
+        <p class="qs-hint">Searches Openverse for photos free for anyone to use (CC0 and public domain).</p>
+        <form data-form="qs" class="qs-form qs-search" role="search">
+          <label>Search for <input type="search" name="q" maxlength="${String(MAX_QUERY)}" value="${esc(o.search.query)}"
+            placeholder="e.g. sunrise, puppy, lake" autocomplete="off" /></label>
+          <p class="qs-actions"><button class="do primary" type="submit" ${o.search.state === "busy" ? "disabled" : ""}>Search</button></p>
+        </form>
+        ${o.adding ? `<p class="qs-hint" role="status">Adding the photo…</p>` : searchResults(o.search, o.adding)}`;
+    case "welcome":
+      // After the background step, which already said welcome, it goes straight to the question.
+      return w.back.length > 0
+        ? `
+        <h2>Want help getting started?</h2>
+        <p class="qs-actions">${btn("walk", "Walk me through it", true)}${btn("skip", "I'll find my way")}</p>`
+        : `
         <h2>Welcome to cycle-in</h2>
         <p>Want help getting started?</p>
         <p class="qs-actions">${btn("walk", "Walk me through it", true)}${btn("skip", "I'll find my way")}</p>`;
@@ -130,7 +214,7 @@ export function planLines(p: Planned): string[] {
   });
 }
 
-export function quickstartHtml(w: Walk, opts: { rows: number; error: string; planned: Planned }): string {
+export function quickstartHtml(w: Walk, opts: QuickOpts): string {
   let inner: string;
   if (w.step === "review") {
     const lines = planLines(opts.planned);
@@ -149,7 +233,7 @@ export function quickstartHtml(w: Walk, opts: { rows: number; error: string; pla
       <p class="qs-hint">cycle-in doesn't send reminders yet, so open it to see what's due.</p>
       <p class="qs-actions">${btn("finish", "Go to my list", true)}</p>`;
   } else {
-    inner = body(w, opts.rows);
+    inner = body(w, opts);
   }
   const err = opts.error !== "" ? `<p class="status error" role="alert">${esc(opts.error)}</p>` : "";
   const back = w.back.length > 0 && w.step !== "done" ? btn("back", "← Back") : "";

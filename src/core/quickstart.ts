@@ -22,7 +22,11 @@ export interface VideoAnswer {
   end?: number;
 }
 
+/** How a background was chosen at the first step (story M3); absent until one is. */
+export type BackgroundHow = "upload" | "example" | "search";
+
 export interface Answers {
+  background?: BackgroundHow;
   skill?: string;
   skillOften: Often;
   kind?: "task" | "video" | "none";
@@ -34,6 +38,9 @@ export interface Answers {
 }
 
 export type Step =
+  | "background"
+  | "bg-examples"
+  | "bg-search"
   | "welcome"
   | "skill"
   | "skill-often"
@@ -58,6 +65,10 @@ export interface Walk {
 export type WalkAction =
   | { type: "walk" }
   | { type: "skip" }
+  /** Story M3: open the examples or the search. */
+  | { type: "background"; how: "example" | "search" }
+  /** Story M3: a background was added (by the shell); the walkthrough goes on. */
+  | { type: "bg-chosen"; how: BackgroundHow }
   | { type: "skill"; name: string }
   | { type: "no-skill" }
   | { type: "often"; often: Often }
@@ -79,6 +90,12 @@ export const startWalk: Walk = {
   answers: { skillOften: "daily", taskOften: "daily", inParts: false, parts: [] },
   back: [],
 };
+
+/** Where the walkthrough starts: story M3's background step first, unless this device already has a
+ * photo, when it starts at the welcome. */
+export function beginWalk(hasPhoto: boolean): Walk {
+  return hasPhoto ? startWalk : { ...startWalk, step: "background" };
+}
 
 /** Steps the walkthrough can't leave by answering: it has finished or been put away. */
 export function finished(w: Walk): boolean {
@@ -115,6 +132,15 @@ export function walk(w: Walk, a: WalkAction): Walk {
   }
   const ans = w.answers;
   switch (w.step) {
+    case "background":
+      if (a.type === "background") return go(w, a.how === "example" ? "bg-examples" : "bg-search");
+      if (a.type === "bg-chosen") return go(w, "welcome", { ...ans, background: a.how });
+      // Skip goes on to the welcome; it doesn't close the walkthrough.
+      if (a.type === "skip") return go(w, "welcome");
+      return w;
+    case "bg-examples":
+    case "bg-search":
+      return a.type === "bg-chosen" ? go(w, "welcome", { ...ans, background: a.how }) : w;
     case "welcome":
       if (a.type === "walk") return go(w, "skill");
       if (a.type === "skip") return { ...w, step: "closed" };
