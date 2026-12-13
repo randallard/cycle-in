@@ -247,6 +247,15 @@ Full detail: ADR-0006 through 0013, and 0015. The rules that matter day to day:
   advisory stays within the resolved major, unless no fix exists on that line; then a bounded
   cross-major override, measured against every gate, is preferred to an ignore (glob and
   minimatch, 2026-10-31).
+- **Fixing an advisory doesn't mean skipping the age gate**
+  ([ADR-1025](../../../docs/adr/1025-security-fixes-wait-out-the-age-gate-by-default.md)). If a fixed
+  version is a day old, refresh the lockfile, or add a bounded override if a parent's range blocks
+  it. If not, wait. Go early only when we're exposed (it ships, or handles untrusted input or
+  secrets in CI) **and** it's urgent (in CISA's KEV, or SSVC `Automatable: yes` with `Technical
+  Impact: total`). Then exempt that exact version, after reading its diff, and remove the exemption
+  the next day.
+- Run `pnpm audit --fix` only with `--no-add-release-age-exclusions`. Without it, pnpm can exempt
+  young versions from the gate by itself.
 
 ## HTTP APIs
 
