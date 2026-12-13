@@ -6,6 +6,12 @@
 export interface Cadence {
   kind: "daily" | "weekly" | "monthly" | "one-off";
   atTime?: { hour: number; minute: number };
+  /** A one-off's due date, a day key ("YYYY-MM-DD") (story B3, ADR-0026). Ignored on any other
+   * kind: read it only through `dueDate` in `cadence.ts`. */
+  due?: string;
+  /** How many days before `due` this one-off comes to the top of the board (ADR-0027). Absent means
+   * the configured default (`dueSoonDays`). Read it only through `leadDays` in `cadence.ts`. */
+  leadDays?: number;
 }
 
 /** Every cadence kind, in display order. */
