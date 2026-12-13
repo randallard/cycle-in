@@ -75,6 +75,10 @@ export type CycleEvent = EventBase &
           notes: string;
           link: string;
           effectiveDate: string;
+          /** Story T2 (ADR-0029): `true` removes the entry (it stays listed, struck through, and
+           * counts in no sum); `false` puts it back. A correction, not a retraction, so it can be
+           * put back. */
+          removed: boolean;
         }>;
       }
     | { kind: "event-retracted"; targetEventId: string }

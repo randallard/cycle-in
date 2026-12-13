@@ -3,6 +3,7 @@
 
 import type { CheckinShows } from "../core/checkin";
 import { isWebLink } from "../core/checkin";
+import { fromDayKey } from "../core/time";
 
 export { isWebLink };
 
@@ -78,4 +79,14 @@ export function checkinHtml(shows: CheckinShows): string {
       return `<span class="citime mono" title="a check-in with no link or note">${esc(when)}</span>`;
     }
   }
+}
+
+/** A day key as a short date: "Dec 13". */
+export function fmtDay(key: string): string {
+  return fromDayKey(key).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+/** Story T2 (ADR-0029): the quiet trail after a corrected value, " (was 3h00)", or "". */
+export function wasHtml(was: string | undefined): string {
+  return was !== undefined ? `<span class="was"> (was ${esc(was)})</span>` : "";
 }

@@ -5,7 +5,7 @@ import { fromDayKey } from "../core/time";
 import type { CheckinShows, VisitSpan } from "../core/checkin";
 import { checkinShows } from "../core/checkin";
 import type { LogEntryState, State } from "../core/types";
-import { catColor, checkinHtml, esc, fmtMin } from "./format";
+import { catColor, checkinHtml, esc, fmtDay, fmtMin, wasHtml } from "./format";
 
 /** The history view: minutes over the last N days/weeks/months/years as
  * stacked columns, switchable between all categories, one category by
@@ -24,9 +24,15 @@ const RANGE: Record<Period, { count: number; label: string }> = {
 };
 
 interface TableRow {
+  entryId: string;
   day: string;
   /** The time-option the entry was logged against, when it still exists. */
   item?: string;
+  /** Its id, for the link to its page (story T2), archived and finished items included. */
+  itemId?: string;
+  /** Story T2 (ADR-0029): removed (listed struck through, with Put back), and the trail. */
+  removed: boolean;
+  was?: { minutes?: number; effectiveDay?: string; category?: string };
   /** Its step, for a check-in on a branching-video step ("step 2 · Bowing"). */
   step?: string;
   /** What the entry is: its link, note, both, or its time (story C5). */
@@ -62,7 +68,9 @@ export function historyModel(
   now: Date,
   weekStartsOn: Weekday = 1,
   /** Each item's visits (`deriveVisits`), so a bare check-in can show the range it closed. */
-  visits: ReadonlyMap<string, readonly VisitSpan[]> = new Map()
+  visits: ReadonlyMap<string, readonly VisitSpan[]> = new Map(),
+  /** Story T2: list every entry in the range, not only the 15 most recent. */
+  showAll = false
 ): HistoryModel {
   const tags = [
     ...new Set(state.logEntries.flatMap((e) => e.tags ?? [])),
@@ -111,13 +119,19 @@ export function historyModel(
       groupBy(e) !== undefined
   );
 
-  const rows = [...inRange]
+  // Story T2 (ADR-0029): removed entries are listed too (struck through), but never summed.
+  const removedIds = new Set(state.removedEntries.map((e) => e.id));
+  const removedInRange = state.removedEntries.filter(
+    (e) => keys.has(periodKey(period, fromDayKey(e.effectiveDay), weekStartsOn)) && groupBy(e) !== undefined
+  );
+  const listed = [...inRange, ...removedInRange];
+  const rows = listed
     .sort((a, b) =>
       a.effectiveDay !== b.effectiveDay
         ? a.effectiveDay < b.effectiveDay ? 1 : -1
         : a.at < b.at ? 1 : -1
     )
-    .slice(0, 15)
+    .slice(0, showAll ? undefined : 15)
     .map((e): TableRow => {
       const item = e.itemId !== undefined ? state.items[e.itemId] : undefined;
       const stepIndex =
@@ -127,6 +141,10 @@ export function historyModel(
       const step = item?.bvSource?.steps[stepIndex];
       const shows = checkinShows(e, (e.itemId !== undefined ? visits.get(e.itemId) : undefined) ?? []);
       return {
+        entryId: e.id,
+        removed: removedIds.has(e.id),
+        ...(e.was !== undefined ? { was: e.was } : {}),
+        ...(e.itemId !== undefined && item !== undefined ? { itemId: e.itemId } : {}),
         day: e.effectiveDay,
         category: e.category,
         tags: e.tags ?? [],
@@ -149,7 +167,7 @@ export function historyModel(
     cats: [...cats],
     tags,
     rows,
-    totalEntries: inRange.length,
+    totalEntries: listed.length,
   };
 }
 
@@ -360,29 +378,33 @@ function byTagHtml(m: HistoryModel): string {
 function tableHtml(m: HistoryModel): string {
   const rows = m.rows
     .map((r) => {
-      const d = fromDayKey(r.day);
-      const dateStr = d.toLocaleDateString(undefined, {
-        month: "short",
-        day: "numeric",
-      });
+      const dateStr = fmtDay(r.day);
+      const name =
+        r.item !== undefined && r.itemId !== undefined
+          ? `<a class="itemlink" href="#item/${encodeURIComponent(r.itemId)}"><b>${esc(r.item)}</b></a> `
+          : "";
+      const min = r.minutes !== undefined ? fmtMin(r.minutes) : "—";
+      const time = r.removed
+        ? `<s>${esc(min)}</s> <span class="chip">removed</span> <button class="do small" data-action="put-back" data-entry="${esc(r.entryId)}" aria-label="Put back ${esc(r.item ?? r.category)}'s ${esc(min)} on ${esc(dateStr)}">Put back</button>`
+        : `${esc(min)}${wasHtml(r.was?.minutes !== undefined ? fmtMin(r.was.minutes) : undefined)}`;
       const tags =
         r.tags.length > 0
           ? `<span class="tags">${r.tags.map((t) => `<span class="chip tag">${esc(t)}</span>`).join("")}</span>`
           : "—";
       return `
-        <tr>
-          <td class="mono">${esc(dateStr)}</td>
-          <td class="what">${r.item !== undefined ? `<b>${esc(r.item)}</b> ` : ""}${r.step !== undefined ? `<span class="chip step">${esc(r.step)}</span> ` : ""}${checkinHtml(r.shows)}</td>
-          <td><span class="dot" style="background:${catColor(r.category, m.cats)}"></span>${esc(r.category)}</td>
+        <tr${r.removed ? ` class="removed"` : ""}>
+          <td class="mono">${esc(dateStr)}${wasHtml(r.was?.effectiveDay !== undefined ? fmtDay(r.was.effectiveDay) : undefined)}</td>
+          <td class="what">${name}${r.step !== undefined ? `<span class="chip step">${esc(r.step)}</span> ` : ""}${checkinHtml(r.shows)}</td>
+          <td><span class="dot" style="background:${catColor(r.category, m.cats)}"></span>${esc(r.category)}${wasHtml(r.was?.category)}</td>
           <td>${r.subCategory !== undefined ? esc(r.subCategory) : "—"}</td>
           <td>${tags}</td>
-          <td class="min mono">${r.minutes !== undefined ? fmtMin(r.minutes) : "—"}</td>
+          <td class="min mono">${time}</td>
         </tr>`;
     })
     .join("");
   return `
     <section class="panelbox" aria-label="Log entries">
-      <header><h2>Entries</h2><span class="sub">${String(m.rows.length)} most recent of ${String(m.totalEntries)} in range</span></header>
+      <header><h2>Entries</h2><span class="sub">${m.rows.length < m.totalEntries ? `${String(m.rows.length)} most recent of ${String(m.totalEntries)} in range` : `all ${String(m.totalEntries)} in range`}</span></header>
       <div class="tablewrap">
         <table>
           <thead><tr>
@@ -390,7 +412,11 @@ function tableHtml(m: HistoryModel): string {
           </tr></thead>
           <tbody>${rows}</tbody>
         </table>
-      </div>
+      </div>${
+        m.rows.length < m.totalEntries
+          ? `<p class="more"><button class="do" data-action="hist-all">Show all ${String(m.totalEntries)} entries</button></p>`
+          : ""
+      }
     </section>`;
 }
 
