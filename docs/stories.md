@@ -597,15 +597,16 @@ original stays in the log either way (ADR-0003). Nothing in the app sends either
 - **Edit:** each time entry in an item's log list gets a small edit control. It opens a box with the
   entry's minutes and date. Saving writes one `log-corrected` with only the fields that changed, and
   the status line says what changed ("home: 3h00 → 1h00 on Dec 13").
-- **Remove:** writes an `event-retracted` for the entry, with Undo in the status line (T3's pattern),
-  since a remove is easy to tap by accident.
+- **Remove:** marks the entry removed with a `log-corrected` (`removed: true`), not a retraction,
+  so it stays in the item's log struck through, with **Put back**, and Undo in the status line (T3's
+  pattern). A retraction can't be put back (ADR-0029).
 - **Covers every time entry**, including a Done's own minutes (T1), so a plain Done that logged the
   wrong amount is fixed the same way.
 - **Tests:** a property that the rollups after a correction equal the rollups of a log where the
   entry was written with the new values; an e2e that corrects 180 to 60 and checks home's minutes.
 - **For the ADR:** whether the item's log shows the trail ("1h00 (was 3h00)") or only the current
-  value. [ADR-0029](adr/0029-a-corrected-entry-shows-its-old-value-in-the-items-log.md) proposes the
-  trail, in the item's log only.
+  value, and whether a removed entry stays there. [ADR-0029](adr/0029-a-corrected-entry-shows-its-old-value-in-the-items-log.md)
+  proposes both, in the item's log only.
 
 **Order:** after T1. Independent of B2.
 
@@ -625,7 +626,8 @@ have the item added back if you accidentally clicked done"*.
 - **How long it stays:** until the next action replaces the status line, or a page change. No
   timer: a timer that hides the button while you're reading it is the opposite of unobtrusive.
 - **Undo is itself a status line** ("put back "Pay the plumber" · 5m taken back"), with no redo.
-- The same Undo serves T2's Remove.
+- The same status-line Undo serves T2's Remove, where it writes a `log-corrected` that puts the
+  entry back rather than a retraction.
 - **Tests:** a property that Done then Undo folds to the same state as never having pressed Done
   (items, rollups, visits); an e2e on the strip and a category panel.
 
