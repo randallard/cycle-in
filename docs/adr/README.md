@@ -103,6 +103,7 @@ That's the valuable part, and it's exactly what an in-place edit destroys.
 | [0026](0026-a-due-date-is-part-of-a-one-off-cadence.md) | A due date is part of a one-off's cadence, not a new event | Accepted |
 | [0027](0027-a-dated-one-off-comes-to-the-top-its-own-number-of-days-ahead.md) | A dated one-off comes to the top its own number of days ahead (three by default), and is marked overdue after | Accepted |
 | [0028](0028-a-done-logs-time-five-minutes-unless-chosen-or-already-logged.md) | A Done logs time: five minutes, or what the menu chooses, unless time is already logged that day | Accepted |
+| [0029](0029-a-corrected-entry-shows-its-old-value-in-the-items-log.md) | A corrected entry shows its old value in the item's log, and only there | Proposed |
 | [1000](1000-template-standards-adrs-are-inherited.md) | Template standards ADRs are inherited, numbered 1000 and up | Accepted |
 | [1001](1001-project-conventions-is-the-canonical-standard.md) | project-conventions is the canonical provable-code standard | Accepted |
 | [1002](1002-provable-is-a-four-rung-ladder.md) | "Provable" means a four-rung ladder, and a project claims only the rungs CI enforces | Accepted |
