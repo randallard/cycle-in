@@ -1,6 +1,15 @@
 import type { ItemState } from "./types";
 import type { Weekday } from "./time";
-import { dayKey, fromDayKey, monthKey, timeHasPassed, weekKey } from "./time";
+import type { Cadence } from "./types";
+import { dayKey, fromDayKey, isDayKey, monthKey, timeHasPassed, weekKey } from "./time";
+
+/** A one-off's due date (ADR-0026), or undefined: for any other kind, for no date, and for a
+ * value that isn't a real day key (one merged in from elsewhere, say). The only reader of
+ * `cadence.due`. */
+export function dueDate(cadence: Cadence): string | undefined {
+  if (cadence.kind !== "one-off" || cadence.due === undefined) return undefined;
+  return isDayKey(cadence.due) ? cadence.due : undefined;
+}
 
 /** Has this item been done within the calendar period containing `now`?
  * (ADR-0003: daily = calendar day, weekly = calendar week starting on the
@@ -70,4 +79,53 @@ export function isUpcoming(
   if (doneThisPeriod(item, now, weekStartsOn)) return false;
   const t = item.cadence.atTime;
   return t !== undefined && !timeHasPassed(now, t);
+}
+
+/** The most days ahead an item may ask to come to the top: a year. */
+export const MAX_LEAD_DAYS = 365;
+
+/** Whether `n` is a lead time an item may have: a whole number of days, 0 to a year. */
+function isLeadDays(n: number): boolean {
+  return Number.isInteger(n) && n >= 0 && n <= MAX_LEAD_DAYS;
+}
+
+/** The item's own lead time (ADR-0027), or undefined when it has none that counts: no due date,
+ * not set, or not a whole number of days from 0 to a year. */
+export function leadDays(cadence: Cadence): number | undefined {
+  if (dueDate(cadence) === undefined || cadence.leadDays === undefined) return undefined;
+  return isLeadDays(cadence.leadDays) ? cadence.leadDays : undefined;
+}
+
+/** A cadence from what the add and cadence forms hold (story B3). A due date is only for a one-off,
+ * and must be a real day; either mistake refuses the form rather than writing a cadence that would
+ * quietly ignore the date. Blank is no due date. */
+export type CadenceResult =
+  | { ok: true; cadence: Cadence }
+  | { ok: false; reason: CadenceRefusal };
+
+export type CadenceRefusal = "due-needs-one-off" | "due-not-a-day" | "lead-needs-due" | "lead-not-days";
+
+/** `leadText` is the item's own "days before" (ADR-0027); blank means the default. */
+export function cadenceFrom(
+  kind: Cadence["kind"],
+  atTime: Cadence["atTime"],
+  dueText: string,
+  leadText = ""
+): CadenceResult {
+  const due = dueText.trim();
+  const lead = leadText.trim();
+  if (due !== "" && !isDayKey(due)) return { ok: false, reason: "due-not-a-day" };
+  if (due !== "" && kind !== "one-off") return { ok: false, reason: "due-needs-one-off" };
+  if (lead !== "" && due === "") return { ok: false, reason: "lead-needs-due" };
+  const leadN = Number(lead);
+  if (lead !== "" && (!/^\d+$/.test(lead) || !isLeadDays(leadN))) return { ok: false, reason: "lead-not-days" };
+  return {
+    ok: true,
+    cadence: {
+      kind,
+      ...(atTime !== undefined ? { atTime } : {}),
+      ...(due !== "" ? { due } : {}),
+      ...(lead !== "" ? { leadDays: leadN } : {}),
+    },
+  };
 }

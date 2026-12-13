@@ -15,6 +15,17 @@ export function fromDayKey(key: string): Date {
   return new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1);
 }
 
+/** Whether `key` is a real calendar day written as "YYYY-MM-DD" (not "2026-02-30"). */
+export function isDayKey(key: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(key) && dayKey(fromDayKey(key)) === key;
+}
+
+/** Whole calendar days from day key `from` to day key `to` (negative when `to` is earlier).
+ * Rounded, so a daylight-saving change in between doesn't make it fractional. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((fromDayKey(to).getTime() - fromDayKey(from).getTime()) / 86_400_000);
+}
+
 /** Day of week in `Date.getDay()` convention: 0 = Sunday … 6 = Saturday. */
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 

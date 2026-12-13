@@ -7,21 +7,24 @@ import { ancestors, categoryName, childrenOf, type CategoryLabel } from "../core
 import type { SelectionEntry } from "../core/select";
 import { selectOptions } from "../core/select";
 import { stepProgress } from "../core/steps";
+import type { CadenceRefusal } from "../core/cadence";
+import { MAX_LEAD_DAYS, cadenceFrom, dueDate, leadDays } from "../core/cadence";
+import type { DueStatus } from "../core/due";
 import type { Visit } from "../core/visits";
 import { deriveVisits, visitedToday } from "../core/visits";
 import type { Period } from "../core/rollup";
 import { dayKey, fromDayKey } from "../core/time";
-import type { BvStep, Cadence, ItemState, State } from "../core/types";
+import type { BvStep, Cadence, ItemState, LogEntryState, State } from "../core/types";
 import { CADENCE_KINDS, isCadenceKind } from "../core/types";
 import { newId } from "../shell/ids";
 import type { EventStore } from "../shell/storage";
-import { checkinFields } from "../core/checkin";
+import { checkinFields, checkinShows } from "../core/checkin";
 import { loopLink, startLink } from "../core/loop";
 import { DEFAULT_CONFIG } from "../core/config";
 import type { Planned, Walk, WalkAction } from "../core/quickstart";
 import { MAX_CATEGORY, parseTime, plan, startWalk, walk, youtubeId } from "../core/quickstart";
 import { quickstartHtml } from "./quickstart";
-import { catColor, esc, fmtClock, fmtMin, isWebLink, safeHref } from "./format";
+import { catColor, checkinHtml, esc, fmtClock, fmtMin } from "./format";
 import type { HistoryModel } from "./history";
 import { chartSvg, historyHtml, historyModel, tooltipHtml } from "./history";
 import type { PickerState } from "./picker";
@@ -96,7 +99,46 @@ function cadenceLabel(c: Cadence): string {
     t !== undefined
       ? ` · ${String(t.hour)}:${String(t.minute).padStart(2, "0")}`
       : "";
-  return `${c.kind}${time}`;
+  const due = dueDate(c);
+  const lead = leadDays(c);
+  const dueText =
+    due === undefined
+      ? ""
+      : ` · due ${shortDay(due)}${lead !== undefined ? `, on top ${String(lead)} ${lead === 1 ? "day" : "days"} ahead` : ""}`;
+  return `${c.kind}${time}${dueText}`;
+}
+
+/** A day key as "Dec 15". */
+function shortDay(key: string): string {
+  return fromDayKey(key).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+/** How a dated one-off stands, in words (story B3): "overdue since Dec 10", "due today", "due
+ * tomorrow" or "due Dec 15". Empty when it has no due date that counts. */
+function dueLabel(d: DueStatus): string {
+  switch (d.kind) {
+    case "none":
+      return "";
+    case "overdue":
+      return `overdue since ${shortDay(d.due)}`;
+    case "soon":
+    case "later":
+      return d.days === 0 ? "due today" : d.days === 1 ? "due tomorrow" : `due ${shortDay(d.due)}`;
+  }
+}
+
+/** The forms' refusal for a due date or lead time, in words. */
+function cadenceRefusal(reason: CadenceRefusal): string {
+  switch (reason) {
+    case "due-needs-one-off":
+      return "a due date is only for a one-off";
+    case "due-not-a-day":
+      return "that due date isn't a real day";
+    case "lead-needs-due":
+      return "days before needs a due date";
+    case "lead-not-days":
+      return `days before is a whole number from 0 to ${String(MAX_LEAD_DAYS)}`;
+  }
 }
 
 /** The walkthrough's part rows as typed, skipping rows left wholly empty. */
@@ -235,6 +277,8 @@ export async function startApp(
   }
 
   function chipFor(entry: SelectionEntry): string {
+    if (entry.due.kind === "overdue") return `<span class="chip overdue">${esc(dueLabel(entry.due))}</span>`;
+    if (entry.due.kind === "soon") return `<span class="chip due">${esc(dueLabel(entry.due))}</span>`;
     if (entry.orange) return `<span class="chip overdue">time went by</span>`;
     switch (entry.reason) {
       case "held":
@@ -243,6 +287,8 @@ export async function startApp(
         return `<span class="chip bumped">bumped</span>`;
       case "early":
         return `<span class="chip early">early</span>`;
+      case "overdue":
+      case "due-soon":
       case "due-timed":
       case "due":
         return "";
@@ -309,6 +355,9 @@ export async function startApp(
         <form class="inline-form" data-form="cadence" data-item="${esc(item.id)}">
           <label>cadence <select name="kind">${opts}</select></label>
           <label>at <input type="time" name="time" value="${timeVal}" /></label>
+          <label>due (one-off) <input type="date" name="due" value="${esc(dueDate(item.cadence) ?? "")}" /></label>
+          <label>days before <input type="number" name="lead" min="0" max="${String(MAX_LEAD_DAYS)}" step="1" inputmode="numeric" placeholder="${String(DEFAULT_CONFIG.dueSoonDays)}" value="${String(leadDays(item.cadence) ?? "")}"
+            title="how many days before the due date it comes to the top of the board (blank: ${String(DEFAULT_CONFIG.dueSoonDays)})" /></label>
           <button class="do" type="submit">Change</button>
           <button class="do" type="button" data-action="close-forms">Cancel</button>
         </form>`;
@@ -489,6 +538,9 @@ export async function startApp(
             <option value="one-off">one-off</option>
           </select></label>
           <label>at <input type="time" name="time" /></label>
+          <label>due (one-off) <input type="date" name="due" /></label>
+          <label>days before <input type="number" name="lead" min="0" max="${String(MAX_LEAD_DAYS)}" step="1" inputmode="numeric" placeholder="${String(DEFAULT_CONFIG.dueSoonDays)}"
+            title="how many days before the due date it comes to the top of the board (blank: ${String(DEFAULT_CONFIG.dueSoonDays)})" /></label>
           <button class="do" type="submit">Add to rotation</button>
           <button class="do" type="button" data-action="close-forms">Cancel</button>
         </form>
@@ -539,12 +591,12 @@ export async function startApp(
     const selection = selectOptions(state, now, {}, focus);
     const anyItems = Object.values(state.items).some((it) => !it.archived);
 
-    const stripEntries = selection.filter(
-      (e) => e.reason === "held" || e.reason === "due-timed"
-    );
-    const panelEntries = selection.filter(
-      (e) => e.reason !== "held" && e.reason !== "due-timed"
-    );
+    // The strip across the top: held items, dated one-offs that are overdue or due soon (story B3,
+    // ADR-0027), and timed items whose time has passed. Everything else sits in its category panel.
+    const onStrip = (e: SelectionEntry): boolean =>
+      e.reason === "held" || e.reason === "overdue" || e.reason === "due-soon" || e.reason === "due-timed";
+    const stripEntries = selection.filter(onStrip);
+    const panelEntries = selection.filter((e) => !onStrip(e));
     const byCat = new Map<string, SelectionEntry[]>();
     for (const e of panelEntries) {
       const list = byCat.get(e.item.category);
@@ -556,7 +608,9 @@ export async function startApp(
     const strip = stripEntries
       .map((e) => {
         const it = e.item;
-        const flavor = e.orange
+        const flavor = e.due.kind === "overdue" || e.due.kind === "soon"
+          ? esc(`${it.category} — ${dueLabel(e.due)}`)
+          : e.orange
           ? `${cadenceLabel(it.cadence)} — it went by`
           : e.reason === "held"
             ? `${esc(it.category)} — pinned until you release it`
@@ -785,58 +839,69 @@ export async function startApp(
     return `<ul class="detlog visits">${rows}</ul>`;
   }
 
-  /** This item's logged time / check-ins, newest day first. A check-in (an
-   * entry carrying a `nodeId`) is labelled with the step it documents. */
+  /** This item's logged time / check-ins, newest first. Each shows what it is: its link, its
+   * note, both, or its time when it has neither (story C5). Check-ins on a step group under
+   * that step, in step order, as branching-video check-ins do (ADR-0004), with entries on no
+   * step after them. */
   function itemLogList(item: ItemState): string {
     const entries = state.logEntries
       .filter((l) => l.itemId === item.id)
-      .sort((a, b) => (a.effectiveDay < b.effectiveDay ? 1 : -1));
+      .sort((a, b) =>
+        a.effectiveDay !== b.effectiveDay ? (a.effectiveDay < b.effectiveDay ? 1 : -1) : a.at < b.at ? 1 : -1
+      );
     if (entries.length === 0) {
       return `<p class="empty">Nothing logged against this yet.</p>`;
     }
-    const stepLabel = new Map(
-      (item.bvSource?.steps ?? []).map(
-        (s, i) => [s.nodeId, `step ${String(i + 1)} · ${s.title}`] as const
-      )
-    );
-    const rows = entries
-      .map((l) => {
-        const bits = [
-          l.minutes !== undefined ? fmtMin(l.minutes) : "",
-          l.reps !== undefined ? `${String(l.reps)} reps` : "",
-          l.notes ?? "",
-        ]
-          .filter((x) => x !== "")
-          .map((x) => esc(x))
-          .join(" · ");
-        const step =
-          l.nodeId !== undefined
-            ? `<span class="chip step">${esc(stepLabel.get(l.nodeId) ?? "step")}</span>`
-            : "";
-        // A non-web link (an old entry, or one merged in from another device)
-        // is shown inert rather than as an anchor that silently goes nowhere.
-        const link =
-          l.link === undefined
-            ? ""
-            : isWebLink(l.link)
-              ? ` <a href="${esc(safeHref(l.link))}" target="_blank" rel="noopener noreferrer">link ↗</a>`
-              : ` <span class="deadlink" title="${esc(l.link)}">link (not a web address)</span>`;
-        // A bare check-in (C4) carries nothing but its time, so say what it is.
-        const what = bits === "" && link === "" ? "check-in" : bits;
-        return `<li><span class="when mono">${esc(l.effectiveDay)}</span> ${step} <span class="what">${what}</span>${link}</li>`;
+    const visits = deriveVisits(events).get(item.id) ?? [];
+    const row = (l: LogEntryState): string => {
+      const amount = [
+        l.minutes !== undefined ? fmtMin(l.minutes) : "",
+        l.reps !== undefined ? `${String(l.reps)} reps` : "",
+      ]
+        .filter((x) => x !== "")
+        .join(" · ");
+      return `<li><span class="when mono">${esc(l.effectiveDay)}</span> <span class="what">${checkinHtml(checkinShows(l, visits))}</span>${
+        amount !== "" ? ` <span class="amount mono">${esc(amount)}</span>` : ""
+      }</li>`;
+    };
+    const steps = item.bvSource?.steps ?? [];
+    const known = new Set(steps.map((s) => s.nodeId));
+    const groups = steps
+      .map((s, i) => {
+        const mine = entries.filter((l) => l.nodeId === s.nodeId);
+        if (mine.length === 0) return "";
+        const looping = item.loop?.nodeId === s.nodeId ? ` <span class="chip step">⟲ looping</span>` : "";
+        return `<li class="stepgroup"><div class="stephead"><span class="chip step">${esc(
+          `step ${String(i + 1)} · ${s.title}`
+        )}</span>${looping}</div><ul class="detlog">${mine.map(row).join("")}</ul></li>`;
       })
       .join("");
-    return `<ul class="detlog">${rows}</ul>`;
+    const loose = entries.filter((l) => l.nodeId === undefined || !known.has(l.nodeId));
+    const grouped = groups !== "" ? `<ul class="detlog stepgroups">${groups}</ul>` : "";
+    const rest = loose.length > 0 ? `<ul class="detlog">${loose.map(row).join("")}</ul>` : "";
+    return grouped + rest;
   }
 
-  /** The check-in capture form (a `time-logged` with a link + the current
-   * step's node id); shown when its item's form is open. */
-  function checkinForm(item: ItemState): string {
+  /** The step a new check-in documents: the looping step when the item loops one it still has
+   * (story C2), since that's the step being practised; otherwise the current step. */
+  function checkinStep(item: ItemState): { nodeId: string; label: string } | undefined {
+    const steps = item.bvSource?.steps ?? [];
+    const loopAt = item.loop !== undefined ? steps.findIndex((s) => s.nodeId === item.loop?.nodeId) : -1;
+    const looped = steps[loopAt];
+    if (looped !== undefined) {
+      return { nodeId: looped.nodeId, label: `step ${String(loopAt + 1)} · ${looped.title} (looping)` };
+    }
     const p = stepProgress(item);
-    const target =
-      p?.current !== undefined
-        ? `attaches to step ${String(p.index + 1)} · ${esc(p.current.title)}`
-        : "attaches to this time-option";
+    return p?.current !== undefined
+      ? { nodeId: p.current.nodeId, label: `step ${String(p.index + 1)} · ${p.current.title}` }
+      : undefined;
+  }
+
+  /** The check-in capture form (a `time-logged` with a link + the step it documents, see
+   * `checkinStep`); shown when its item's form is open. */
+  function checkinForm(item: ItemState): string {
+    const step = checkinStep(item);
+    const target = step !== undefined ? `attaches to ${esc(step.label)}` : "attaches to this time-option";
     return `
       <form class="inline-form" data-form="checkin" data-item="${esc(item.id)}">
         <label>link <input type="url" name="link" pattern="https?://.*"
@@ -928,7 +993,7 @@ export async function startApp(
 
   function renderHistory(now: Date): void {
     const cats = categoriesOf(state);
-    const model = historyModel(state, cats, ui.histPeriod, ui.histFocus, now);
+    const model = historyModel(state, cats, ui.histPeriod, ui.histFocus, now, 1, deriveVisits(events));
     histModel = model;
     const dateStr = now.toLocaleDateString(undefined, {
       weekday: "short",
@@ -1479,13 +1544,14 @@ export async function startApp(
       if (itemId === undefined) return;
       const cadKind = cadenceKind();
       if (cadKind === undefined) return;
-      const atTime = timeOf("time");
+      const made = cadenceFrom(cadKind, timeOf("time"), str("due"), str("lead"));
+      if (!made.ok) {
+        sayInPlace(cadenceRefusal(made.reason));
+        return;
+      }
       const cadName = state.items[itemId]?.name ?? "that";
       closeForms();
-      const cad: Cadence = {
-        kind: cadKind,
-        ...(atTime !== undefined ? { atTime } : {}),
-      };
+      const cad = made.cadence;
       ui.status = `"${cadName}" is now ${cadenceLabel(cad)}`;
       ui.statusError = false;
       void dispatch({ kind: "cadence-changed", itemId, cadence: cad });
@@ -1496,7 +1562,11 @@ export async function startApp(
       const addKind = cadenceKind();
       if (addKind === undefined) return;
       const subCategory = str("subCategory") !== "" ? str("subCategory") : undefined;
-      const atTime = timeOf("time");
+      const made = cadenceFrom(addKind, timeOf("time"), str("due"), str("lead"));
+      if (!made.ok) {
+        sayInPlace(cadenceRefusal(made.reason));
+        return;
+      }
       closeForms();
       ui.status = `added "${name}" to ${category}`;
       ui.statusError = false;
@@ -1506,10 +1576,7 @@ export async function startApp(
           id: newId(),
           name,
           category,
-          cadence: {
-            kind: addKind,
-            ...(atTime !== undefined ? { atTime } : {}),
-          },
+          cadence: made.cadence,
           ...(subCategory !== undefined ? { subCategory } : {}),
         },
       });
@@ -1588,7 +1655,7 @@ export async function startApp(
         sayInPlace("a check-in link needs to start with http:// or https://");
         return;
       }
-      const nodeId = item.currentNodeId;
+      const nodeId = checkinStep(item)?.nodeId;
       closeForms();
       void dispatch({
         kind: "time-logged",

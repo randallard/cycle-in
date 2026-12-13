@@ -42,3 +42,38 @@ export function checkinFields(input: CheckinInput): CheckinResult {
     },
   };
 }
+
+/** What a check-in shows in the history (story C5): its link, its note, both, or, with
+ * neither, its time. `from`/`to` are ISO times. `to` is present only when the check-in closed
+ * a visit that began earlier, giving a time range (C3, ADR-0022). */
+export type CheckinShows =
+  | { kind: "link"; link: string }
+  | { kind: "note"; note: string }
+  | { kind: "both"; link: string; note: string }
+  | { kind: "time"; from: string; to?: string };
+
+/** The parts of a log entry a check-in's display depends on. */
+export interface CheckinEntry {
+  eventId: string;
+  at: string;
+  link?: string;
+  notes?: string;
+}
+
+/** The visit fields this needs (a `Visit` from `visits.ts` fits). */
+export interface VisitSpan {
+  start: string;
+  eventIds: readonly string[];
+}
+
+export function checkinShows(entry: CheckinEntry, visits: readonly VisitSpan[]): CheckinShows {
+  const { link, notes } = entry;
+  if (link !== undefined && notes !== undefined) return { kind: "both", link, note: notes };
+  if (link !== undefined) return { kind: "link", link };
+  if (notes !== undefined) return { kind: "note", note: notes };
+  const visit = visits.find((v) => v.eventIds.includes(entry.eventId));
+  // The check-in closes the visit it's in, so the visit runs from its start to this check-in.
+  return visit !== undefined && visit.start < entry.at
+    ? { kind: "time", from: visit.start, to: entry.at }
+    : { kind: "time", from: entry.at };
+}

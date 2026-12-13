@@ -7,6 +7,12 @@ import { emptyCategories, type Categories } from "./categories";
 export interface Cadence {
   kind: "daily" | "weekly" | "monthly" | "one-off";
   atTime?: { hour: number; minute: number };
+  /** A one-off's due date, a day key ("YYYY-MM-DD") (story B3, ADR-0026). Ignored on any other
+   * kind: read it only through `dueDate` in `cadence.ts`. */
+  due?: string;
+  /** How many days before `due` this one-off comes to the top of the board (ADR-0027). Absent means
+   * the configured default (`dueSoonDays`). Read it only through `leadDays` in `cadence.ts`. */
+  leadDays?: number;
 }
 
 /** Every cadence kind, in display order. */
@@ -75,6 +81,10 @@ export interface ItemState {
 /** Time actually spent — independent of whether it maps to a scheduled item. */
 export interface LogEntryState {
   id: string;
+  /** The `time-logged` event that made the entry, and its time. A check-in with neither link
+   * nor note shows this time, or the range of the visit it closed (story C5). */
+  eventId: string;
+  at: string;
   category: string;
   subCategory?: string;
   /** Extra lenses beyond the category (never empty — [] normalizes away). */
