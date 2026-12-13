@@ -1,4 +1,4 @@
-# ADR-0031: The master log lists item events from the live event log, so an undone Done leaves no row
+# ADR-0033: The master log lists item events from the live event log, so an undone Done leaves no row
 - Status: Proposed
 - Date: 2026-12-13
 - Deciders: Ryan (story T4, 2026-12-13: *"Yes, plus item events"*, then *"start the t4 adr"*);
