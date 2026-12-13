@@ -21,6 +21,92 @@ code today. When they're built, these definitions go into the user guide.
   `checkinForm`).
 - **loop**: playing one step of a show again and again until stopped.
 
+## Epic M: what moves me, a photo behind the app
+Ryan, 2026-12-13, **top priority**: *"I want a store of images for "what moves me" - these are for
+the background of the cycle-in app"*, and *"the priority is still being able to see the app but
+incorporate motivating or feel good images"*. The prototype is `prototypes/d-backgrounds.html`
+(five styles over the real home screen; Ryan's photos sit beside it in `prototypes/_bg/`, which git
+ignores through `.git/info/exclude` and never commits). From it Ryan chose **frosted panels** and
+**window**, per device.
+
+**Where the photos live.** In the browser's IndexedDB, next to the event log, not in the repo: the
+repo is public, and so is anything in it. IndexedDB holds hundreds of megabytes (localStorage's
+5 MB limit doesn't apply), and a phone photo resized to 2000 pixels on its long side is about
+250 KB. Photos stay on the device they were added on until M4 or M5 carries them across. The ADR
+for M1 records this.
+
+**Order:** M1 → M2 → M3 → M4, before R1. M5 waits on a decision.
+
+### M1. A photo behind the app, styled per device: Accepted 2026-12-13
+*As someone who wants the app to lift my mood, I want one of my own photos behind it, while
+everything on it stays easy to read.*
+- Add photos from the device (a phone's gallery or a computer's files). Each is resized on the
+  device to at most 2000 pixels on its long side before it's stored, so the original never leaves.
+- **Style, chosen per device** (it's a setting of this browser, not an event): **frosted panels**
+  (the photo sharp, panels frosted glass) or **window** (the app on its own background, the photo in
+  a frame: a band across the top on a phone, a column on the left on a computer), or **none**.
+- **The subject:** when adding a photo, tap where the subject is. The crop centres on that point
+  (`object-position`), so a tall phone photo on a wide screen keeps the horse's face, not its
+  forehead. A photo whose shape is the wrong way round for the screen may show whole, with a blurred
+  copy filling the sides.
+- **Peek** moves the app aside so the whole photo shows, until the next tap.
+- Text contrast stays at WCAG AA in both themes and both styles, over light and dark photos (the
+  axe check runs with a photo behind).
+- Photos can be removed. Removing the last one leaves the app as it is today.
+
+### M2. A different photo each time, but not with every click: Accepted 2026-12-13
+*As someone who opens the app through the day, I want a new photo when I open it and each new day,
+and the same one while I'm using it.*
+- Ryan, 2026-12-13: *"the photo should change daily and per load - but not per click"*.
+- A photo is chosen when the app opens, and again when the date changes while it's open. Moving
+  around inside the app (focus pages, History, forms) keeps it.
+- It never repeats the last photo shown when there's more than one.
+- A small **next photo** control on the home page shows another on request.
+
+### M3. "Let's pick a background" opens the QuickStart: Accepted 2026-12-13, after M1
+*As someone new, I want to start by choosing something that keeps me going, and to skip it if I
+like.*
+- The first QuickStart step: *"Let's pick a fun background: something that moves you, keeps you
+  going, or just puts you in a good mood."* Choices: **upload your own**, **pick an example**,
+  **search for one**, and **skip**, all of equal weight.
+- **On a computer** it also shows a **QR code** that opens cycle-in on the phone, for anyone whose
+  photos are there. It moves you to the phone to start; it doesn't carry anything across (M4, M5).
+- **Examples:** 4–6 public-domain (CC0) photos in the repo, with their licence and source recorded:
+  a wide calm landscape, an animal, a sunrise or sky, something warm and homey, water, a garden.
+  Each has its subject near the middle so both a phone and a computer crop it well, is at least
+  1920 pixels on its long side, and is quiet where the top bar sits. Ryan and Claude choose them
+  together. None is shown unless picked.
+- **Search** uses Openverse (Creative Commons and public-domain images, no key needed, so nothing
+  secret sits in the public site). Anonymous use is rate-limited, which is fine for choosing a few
+  stand-ins until your own photos replace them. The photo's credit is kept with it and shown on peek.
+
+### M4. Export and import carry the photos, and ask about the style: Accepted 2026-12-13, after M1
+*As someone who moves between a phone and a computer, I want my photos to come across with
+everything else, and to be asked how this device should show them.*
+- Today's export carries the event log only, and import merges it (union by event id). M4 adds the
+  photos (resized, with their subject point and credit) to the bundle, as a new bundle version that
+  older clients reject cleanly.
+- On import, photos merge like events: one already here isn't added twice.
+- **The style stays per device.** The bundle records the exporting device's style only so import
+  can ask: *"Your other device shows photos as frosted panels; this one uses window. Keep window, or
+  switch?"* If this device has never chosen, the prompt offers both and none.
+- The export and import flow is made smooth enough to use routinely between a phone and a computer
+  (Ryan: *"I really want people to be able to go back and forth between devices"*).
+
+### M5. Keep photos (and maybe everything) in step through a private repo: Proposed 2026-12-13
+Ryan, 2026-12-13: *"I would rather put my photos there and have them available on all my devices
+after one setup and then automatically synced when I make changes"*.
+- **GitHub Pages won't keep them private.** A personal account publishes Pages only from a public
+  repo, or from a private repo on a paid plan with the *site itself* still public. A site only
+  readers of the repo can see needs an organization on GitHub Enterprise Cloud.
+- **What would work:** a private repo, and a fine-grained GitHub token per device, scoped to that one
+  repo. cycle-in reads and writes the photos (and could sync the event log the same way) through
+  GitHub's API from the browser. Setup is once per device; a QR code could carry the setup to a
+  phone, though it would then carry the token.
+- It would be the first credential cycle-in holds, which R2 set aside ("no token for now"). Taking
+  it needs its own ADR, and a decision on whether the phone or the computer is the primary device:
+  everyday use leans to the phone; the research flow (Epic R) is easier on a computer.
+
 ## Epic C: practise a section of a show on a loop (cello)
 Ryan, 2026-11-21: *"I'm practicing cello and I have a video that is the accompaniment and I want to
 be able to play"* one section of it continuously, from a cycle-in task, *"each day I can attach a
