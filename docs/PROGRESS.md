@@ -1,10 +1,18 @@
 # Progress & Status
 
-_Last updated: 2026-12-04_
+_Last updated: 2026-12-13_
 
 ## Status / next
 
 **Standards:** last compliance review 2026-11-01: compliant apart from currency, 1 gap, fixed on `compliance-2026-11-01` (ADRs 1018/1019 and their skill text inherited); a second, ADR-0004's Status, withdrawn: the repo's partial-supersession convention already covers it ([note](compliance/2026-11-01.md))
+
+**2026-12-13 (1): onboarding is the next priority, after the loop work** (Ryan, 2026-12-13). New stories in [`stories.md`](stories.md):
+- **Epic O, the QuickStart.** O1–O3 and O3b are accepted, O4 (Haiku) is proposed, and O5 is parked. The first real test is Ryan's water habit, run through the walkthrough on his phone.
+- **Epic P, work through a piece section by section.** Proposed from Ryan's practice flow: a video per song under one skill, one section looping at a time, and play-throughs now and then.
+- O3b, loop part of a video straight from its link, is merged in branching-video (#90, `be41318`, its ADR-0042).
+- C2 (loop a step of a show) is built on branch `c2-loop-step`, uncommitted, and waits on Ryan's try.
+
+**Next:** Ryan tries C2, then commit and PR; then O1 → O2 → O3; then Epic P.
 
 **2026-12-04 (6): C4 and C1 merged.** C4 is #55 (`52316a9`). In branching-video, C1 is #78 (`faa4890`) and the fix for cuts within one video is #80 (`eeb058d`). The repo's "Allow auto-merge" setting is now on (Ryan, 2026-12-04; the option ADR-1023 leaves to the repo), so Renovate's routine PRs merge as soon as their required checks pass, and `gh pr merge --auto` queues a merge. **Next:** C2 (a looping step as a task), which opens a C1 loop link from a time-option. See `stories.md`.
 
