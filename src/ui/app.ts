@@ -26,6 +26,7 @@ import { MAX_CATEGORY, parseTime, plan, startWalk, walk, youtubeId } from "../co
 import { quickstartHtml } from "./quickstart";
 import { catColor, checkinHtml, esc, fmtClock, fmtMin } from "./format";
 import type { HistoryModel } from "./history";
+import type { Backdrop } from "./backdrop";
 import { chartSvg, historyHtml, historyModel, tooltipHtml } from "./history";
 import type { PickerState } from "./picker";
 import {
@@ -157,7 +158,8 @@ function partsOf(data: FormData, rows: number): { name: string; time?: { hour: n
 
 export async function startApp(
   store: EventStore,
-  root: HTMLElement
+  root: HTMLElement,
+  backdrop?: Backdrop
 ): Promise<void> {
   const events: CycleEvent[] = [...(await store.all())];
   let state: State = reduce(events);
@@ -652,6 +654,8 @@ export async function startApp(
             <a href="#history">History</a>
             <button data-action="open-quickstart">QuickStart</button>
             <button data-action="open-add">Add item…</button>
+            <button data-action="open-background">Background…</button>
+            <button data-action="peek" class="peek-btn" title="See the whole photo until your next tap">Peek</button>
             <button data-action="import-video">Import video…</button>
             <button data-action="export">Export events</button>
             <button data-action="import">Import bundle…</button>
@@ -1142,6 +1146,12 @@ export async function startApp(
     const target = (e.target as HTMLElement).closest<HTMLElement>("[data-action]");
     if (!target) return;
     const action = target.dataset["action"] ?? "";
+    // Story M1: the photo behind the app lives outside #app, in its own module.
+    if (action === "open-background" || action === "peek") {
+      if (action === "peek") backdrop?.peek();
+      else backdrop?.open();
+      return;
+    }
     const itemId = target.dataset["item"];
     const cat = target.dataset["cat"];
     const now = new Date();

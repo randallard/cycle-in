@@ -1,0 +1,394 @@
+import {
+  BACKDROP_STYLES,
+  CENTRE,
+  DIALOG_START,
+  classifyLink,
+  clampSubject,
+  coverPosition,
+  dialogReduce,
+  fitFor,
+  frostFor,
+  shiftCss,
+  ANY_TONE,
+  parseStyle,
+  shownPhoto,
+  subjectAt,
+} from "../core/backdrop";
+import type { BackdropStyle, DialogAction, DialogState, Subject } from "../core/backdrop";
+import { readLink, readPhoto } from "../shell/images";
+import { newId } from "../shell/ids";
+import type { PhotoStore, StoredPhoto } from "../shell/photos";
+import { esc } from "./format";
+
+/**
+ * Story M1: a photo behind the app (shell). It owns three things outside `#app`, so the app's own
+ * renders never touch them: the photo layer, the Background dialog, and peek. The app only calls
+ * `open()` and `peek()` from its top bar.
+ */
+export interface Backdrop {
+  open(): void;
+  peek(): void;
+}
+
+const STYLE_KEY = "cycle-in.backdrop-style";
+const STYLE_LABEL: Record<BackdropStyle, string> = {
+  frost: "Frosted panels",
+  window: "Window",
+  none: "None",
+};
+const STYLE_HINT: Record<BackdropStyle, string> = {
+  frost: "the photo fills the screen; panels are frosted glass",
+  window: "the photo in a frame: a band across the top on a phone, a column on a computer",
+  none: "no photo on this device",
+};
+const NUDGE = 0.05;
+
+function readStyle(): BackdropStyle {
+  try {
+    return parseStyle(localStorage.getItem(STYLE_KEY));
+  } catch {
+    return "frost";
+  }
+}
+
+export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
+  const html = document.documentElement;
+  let photos: StoredPhoto[] = [...(await store.all())];
+  let style = readStyle();
+  let ds: DialogState = DIALOG_START;
+  const urls = new Map<string, string>();
+
+  const srcOf = (p: StoredPhoto): string => {
+    if (p.blob === undefined) return p.link ?? "";
+    let u = urls.get(p.id);
+    if (u === undefined) {
+      u = URL.createObjectURL(p.blob);
+      urls.set(p.id, u);
+    }
+    return u;
+  };
+
+  // ── the photo layer ────────────────────────────────────────────────────────────────────────
+  const layer = document.createElement("div");
+  layer.id = "bg";
+  layer.setAttribute("aria-hidden", "true");
+  layer.innerHTML = `<img class="fill" alt="" /><img class="img" alt="" />`;
+  document.body.prepend(layer);
+  const fill = layer.querySelector<HTMLImageElement>(".fill");
+  const img = layer.querySelector<HTMLImageElement>(".img");
+
+  /** Where the photo sits for the box it's drawn in: the screen, or the window style's frame. */
+  function place(): void {
+    const p = shownPhoto(photos);
+    if (p === undefined || img === null) return;
+    const box = layer.getBoundingClientRect();
+    const view = { width: Math.max(1, box.width), height: Math.max(1, box.height) };
+    const fit = fitFor(p, view);
+    html.dataset.fit = fit;
+    const pos = coverPosition(p.subject, p, view);
+    img.style.objectPosition = fit === "cover" ? `${pos.x.toFixed(2)}% ${pos.y.toFixed(2)}%` : "";
+  }
+
+  function apply(): void {
+    const p = shownPhoto(photos);
+    if (p === undefined || style === "none" || img === null || fill === null) {
+      delete html.dataset.bg;
+      delete html.dataset.fit;
+      img?.removeAttribute("src");
+      fill?.removeAttribute("src");
+      html.classList.remove("peek");
+      return;
+    }
+    const src = srcOf(p);
+    if (img.getAttribute("src") !== src) {
+      img.src = src;
+      fill.src = src;
+    }
+    html.dataset.bg = style;
+    // ADR-0032:  with every text colour at AA, in each theme.
+    // ADR-0032: the photo dimmed (dark theme) or lifted (light) behind see-through panels, just
+    // enough for every text colour to hold AA over all of it.
+    const f = frostFor(p.tone ?? ANY_TONE);
+    html.style.setProperty("--frost-shift-dark", shiftCss(f.dark));
+    html.style.setProperty("--frost-shift-light", shiftCss(f.light));
+    place();
+  }
+
+  window.addEventListener("resize", place);
+
+  // ── peek: the app steps aside until the next tap or key ───────────────────────────────────
+  function endPeek(): void {
+    html.classList.remove("peek");
+    document.removeEventListener("pointerdown", endPeek, true);
+    document.removeEventListener("keydown", endPeek, true);
+  }
+  function peek(): void {
+    if (html.dataset.bg === undefined) return;
+    html.classList.add("peek");
+    // Listen from the next turn, so the tap that opened it doesn't close it.
+    setTimeout(() => {
+      document.addEventListener("pointerdown", endPeek, true);
+      document.addEventListener("keydown", endPeek, true);
+    }, 0);
+  }
+
+  // ── the Background dialog ─────────────────────────────────────────────────────────────────
+  const dialog = document.createElement("dialog");
+  dialog.className = "bgd";
+  dialog.setAttribute("aria-labelledby", "bgd-title");
+  document.body.append(dialog);
+
+  function step(a: DialogAction): void {
+    ds = dialogReduce(ds, a);
+    render();
+  }
+
+  function describe(p: StoredPhoto): string {
+    const when = new Date(p.addedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+    if (p.link === undefined) return `Uploaded ${when}`;
+    let host = p.link;
+    try {
+      host = new URL(p.link).hostname;
+    } catch {
+      /* keep the link as written */
+    }
+    return `From ${host}, ${when}`;
+  }
+
+  function subjectLabel(s: Subject): string {
+    return `Where the subject is: ${String(Math.round(s.x * 100))}% across, ${String(Math.round(s.y * 100))}% down. Tap the photo there, or use the arrow keys.`;
+  }
+
+  function editor(p: StoredPhoto): string {
+    const s = p.subject;
+    return `
+      <section class="bgd-edit" aria-labelledby="bgd-edit-title">
+        <h3 id="bgd-edit-title">Where's the subject?</h3>
+        <p class="qs-hint">The photo is cropped around this point, so it stays in view on a phone and on a computer.</p>
+        <button type="button" class="bgd-pick" data-bg="pick" data-id="${esc(p.id)}" aria-label="${esc(subjectLabel(s))}">
+          <img src="${esc(srcOf(p))}" alt="" />
+          <span class="bgd-mark" style="left:${String(s.x * 100)}%; top:${String(s.y * 100)}%"></span>
+        </button>
+        <p class="qs-actions">
+          <button type="button" class="do" data-bg="centre" data-id="${esc(p.id)}">Use the centre</button>
+          <button type="button" class="do primary" data-bg="done-editing">Done</button>
+        </p>
+      </section>`;
+  }
+
+  function render(): void {
+    const editing = ds.editing !== undefined ? photos.find((p) => p.id === ds.editing) : undefined;
+    const list = [...photos]
+      .sort((a, b) => (a.addedAt < b.addedAt ? 1 : -1))
+      .map((p) => {
+        const linkOnly = p.blob === undefined;
+        return `
+          <li>
+            <img src="${esc(srcOf(p))}" alt="" />
+            <span class="bgd-what">${esc(describe(p))}${shownPhoto(photos)?.id === p.id ? " · showing now" : ""}
+              ${linkOnly ? `<small>Shown from its link, so it may stop working. To keep it, save it and upload it.</small>` : ""}</span>
+            <span class="bgd-acts">
+              <button type="button" class="do" data-bg="edit" data-id="${esc(p.id)}" aria-label="Set the subject of the photo ${esc(describe(p))}">Subject…</button>
+              <button type="button" class="do" data-bg="remove" data-id="${esc(p.id)}" aria-label="Remove the photo ${esc(describe(p))}">Remove</button>
+            </span>
+          </li>`;
+      })
+      .join("");
+    const radios = BACKDROP_STYLES.map(
+      (s) => `
+        <label><input type="radio" name="bg-style" value="${s}"${s === style ? " checked" : ""} />
+          <b>${STYLE_LABEL[s]}</b> <small>${STYLE_HINT[s]}</small></label>`
+    ).join("");
+    const msg = ds.message;
+    dialog.innerHTML = `
+      <div class="bgd-head">
+        <h2 id="bgd-title">Background</h2>
+        <form method="dialog"><button class="do" type="submit">Close</button></form>
+      </div>
+      <p class="qs-hint">A photo of your own behind cycle-in, to keep you going. Photos stay on this device.</p>
+      ${editing !== undefined ? editor(editing) : ""}
+      <fieldset class="bgd-style">
+        <legend>Style on this device</legend>
+        ${radios}
+      </fieldset>
+      <section aria-labelledby="bgd-add-title">
+        <h3 id="bgd-add-title">Add a photo</h3>
+        <p class="bgd-add">
+          <label class="do bgd-upload">Upload a photo…<input type="file" accept="image/*" data-bg="upload" ${ds.busy ? "disabled" : ""} /></label>
+        </p>
+        <form class="bgd-link" data-bg="link">
+          <label>or paste a link to a photo <input type="url" name="url" required placeholder="https://…" ${ds.busy ? "disabled" : ""} /></label>
+          <button class="do" type="submit" ${ds.busy ? "disabled" : ""}>Add from link</button>
+        </form>
+      </section>
+      <p class="status${msg?.error === true ? " error" : ""}" role="status">${esc(msg?.text ?? "")}</p>
+      ${photos.length > 0 ? `<h3>Your photos</h3><ul class="bgd-list">${list}</ul>` : ""}`;
+  }
+
+  async function add(make: () => Promise<{ photo?: StoredPhoto; note?: string; fail?: string }>): Promise<void> {
+    step({ type: "add-started" });
+    try {
+      const r = await make();
+      if (r.photo === undefined) {
+        step({ type: "add-failed", text: r.fail ?? "That photo couldn't be added." });
+        return;
+      }
+      await store.put(r.photo);
+      photos = [...photos, r.photo];
+      apply();
+      step({ type: "added", id: r.photo.id, ...(r.note !== undefined ? { note: r.note } : {}) });
+      dialog.querySelector<HTMLElement>('[data-bg="pick"]')?.focus();
+    } catch (e) {
+      step({ type: "add-failed", text: e instanceof Error ? e.message : "That photo couldn't be added." });
+    }
+  }
+
+  const fresh = (): Pick<StoredPhoto, "id" | "addedAt" | "subject"> => ({
+    id: newId(),
+    addedAt: new Date().toISOString(),
+    subject: CENTRE,
+  });
+
+  async function setSubject(id: string, s: Subject): Promise<void> {
+    const p = photos.find((x) => x.id === id);
+    if (p === undefined) return;
+    const next: StoredPhoto = { ...p, subject: clampSubject(s) };
+    photos = photos.map((x) => (x.id === id ? next : x));
+    await store.put(next);
+    apply();
+    render();
+    dialog.querySelector<HTMLElement>('[data-bg="pick"]')?.focus();
+  }
+
+  dialog.addEventListener("click", (e) => {
+    const t = e.target;
+    if (!(t instanceof Element)) return;
+    const el = t.closest<HTMLElement>("[data-bg]");
+    const id = el?.dataset.id;
+    switch (el?.dataset.bg) {
+      case "pick": {
+        const pic = el.querySelector("img");
+        if (pic === null || id === undefined || !(e instanceof MouseEvent) || e.detail === 0) return;
+        const r = pic.getBoundingClientRect();
+        void setSubject(id, subjectAt(e.clientX - r.left, e.clientY - r.top, r));
+        return;
+      }
+      case "centre":
+        if (id !== undefined) void setSubject(id, CENTRE);
+        return;
+      case "done-editing":
+        step({ type: "done-editing" });
+        return;
+      case "edit":
+        if (id !== undefined) {
+          step({ type: "edit", id });
+          dialog.querySelector<HTMLElement>('[data-bg="pick"]')?.focus();
+        }
+        return;
+      case "remove":
+        if (id !== undefined) {
+          void store.remove(id).then(() => {
+            photos = photos.filter((p) => p.id !== id);
+            const u = urls.get(id);
+            if (u !== undefined) URL.revokeObjectURL(u);
+            urls.delete(id);
+            apply();
+            step({ type: "removed", id });
+          });
+        }
+        return;
+      case undefined:
+      default:
+        return;
+    }
+  });
+
+  dialog.addEventListener("keydown", (e) => {
+    const t = e.target;
+    if (!(t instanceof HTMLElement) || t.dataset.bg !== "pick" || t.dataset.id === undefined) return;
+    const p = photos.find((x) => x.id === t.dataset.id);
+    if (p === undefined) return;
+    const d: Record<string, [number, number]> = {
+      ArrowLeft: [-NUDGE, 0],
+      ArrowRight: [NUDGE, 0],
+      ArrowUp: [0, -NUDGE],
+      ArrowDown: [0, NUDGE],
+    };
+    const move = d[e.key];
+    if (move === undefined) return;
+    e.preventDefault();
+    void setSubject(p.id, { x: p.subject.x + move[0], y: p.subject.y + move[1] });
+  });
+
+  dialog.addEventListener("change", (e) => {
+    const t = e.target;
+    if (!(t instanceof HTMLInputElement)) return;
+    if (t.name === "bg-style") {
+      style = parseStyle(t.value);
+      try {
+        localStorage.setItem(STYLE_KEY, style);
+      } catch {
+        /* private mode: it holds until the page closes */
+      }
+      apply();
+      return;
+    }
+    if (t.dataset.bg === "upload") {
+      const file = t.files?.[0];
+      if (file === undefined) return;
+      void add(async () => {
+        const r = await readPhoto(file);
+        return { photo: { ...fresh(), blob: r.blob, width: r.width, height: r.height, tone: r.tone } };
+      });
+    }
+  });
+
+  dialog.addEventListener("submit", (e) => {
+    const f = e.target;
+    if (!(f instanceof HTMLFormElement) || f.dataset.bg !== "link") return;
+    e.preventDefault();
+    const text = new FormData(f).get("url");
+    const k = classifyLink(typeof text === "string" ? text : "");
+    if (k.kind === "invalid") {
+      step({ type: "add-failed", text: "That isn't a web address. It should start with https://" });
+      return;
+    }
+    if (k.kind === "page") {
+      step({
+        type: "add-failed",
+        text: `A ${k.host} link opens a page about the photo, not the photo itself, and that page won't share it. Save the photo from the app, then upload it here.`,
+      });
+      return;
+    }
+    void add(async () => {
+      const r = await readLink(k.url);
+      switch (r.kind) {
+        case "copied":
+          return { photo: { ...fresh(), link: k.url, blob: r.photo.blob, width: r.photo.width, height: r.photo.height, tone: r.photo.tone } };
+        case "link-only":
+          return {
+            photo: { ...fresh(), link: k.url, width: r.width, height: r.height },
+            note: "Added, but its site won't let cycle-in keep a copy, so it shows from the link and may stop working. To keep it, save it and upload it. Tap where the subject is.",
+          };
+        case "page":
+          return { fail: "That link opens a web page, not a photo. Open the photo on its own and copy that link, or save it and upload it." };
+        case "failed":
+          return { fail: r.why };
+      }
+    });
+  });
+
+  dialog.addEventListener("close", () => {
+    step({ type: "closed" });
+  });
+
+  apply();
+
+  return {
+    open: () => {
+      render();
+      if (!dialog.open) dialog.showModal();
+    },
+    peek,
+  };
+}

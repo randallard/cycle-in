@@ -37,7 +37,7 @@ for M1 records this.
 
 **Order:** M1 → M2 → M3 → M4, before R1. M5 waits on a decision.
 
-### M1. A photo behind the app, styled per device: Accepted 2026-12-13
+### M1. A photo behind the app, styled per device: Built 2026-12-13 on branch `m-what-moves-me` ([ADR-0031](adr/0031-photos-live-in-their-own-indexeddb-database.md), [ADR-0032](adr/0032-frosted-panels-are-as-clear-as-the-photo-allows-at-aa.md), both Proposed)
 *As someone who wants the app to lift my mood, I want one of my own photos behind it, while
 everything on it stays easy to read.*
 - **Add a photo by upload or by link.** Ryan, 2026-12-13: *"adding photos can be an upload or just

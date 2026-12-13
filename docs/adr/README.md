@@ -103,6 +103,8 @@ That's the valuable part, and it's exactly what an in-place edit destroys.
 | [0025](0025-efforts-are-category-names-with-a-parent-and-a-label.md) | Efforts are category names with a parent and a label, not a new tree | Accepted |
 | [0026](0026-a-due-date-is-part-of-a-one-off-cadence.md) | A due date is part of a one-off's cadence, not a new event | Accepted |
 | [0027](0027-a-dated-one-off-comes-to-the-top-its-own-number-of-days-ahead.md) | A dated one-off comes to the top its own number of days ahead (three by default), and is marked overdue after | Accepted |
+| [0031](0031-photos-live-in-their-own-indexeddb-database.md) | Photos live in their own IndexedDB database, outside the event log, the bundle and the repo | Proposed |
+| [0032](0032-frosted-panels-are-as-clear-as-the-photo-allows-at-aa.md) | Frosted panels stay see-through, and the photo behind them is dimmed or lifted just enough for text at WCAG AA | Proposed |
 | [1000](1000-template-standards-adrs-are-inherited.md) | Template standards ADRs are inherited, numbered 1000 and up | Accepted |
 | [1001](1001-project-conventions-is-the-canonical-standard.md) | project-conventions is the canonical provable-code standard | Accepted |
 | [1002](1002-provable-is-a-four-rung-ladder.md) | "Provable" means a four-rung ladder, and a project claims only the rungs CI enforces | Accepted |

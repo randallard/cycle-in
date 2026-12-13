@@ -16,6 +16,7 @@ TypeScript syntax tree, so comments and strings don't count), and CI runs it.
 | `src/core/bvimport.ts` | 4 |
 | `src/core/reduce.ts` | 1 |
 | `src/shell/storage.ts` | 1 |
+| `src/shell/photos.ts` | 1 |
 | `src/ui/app.ts` | 6 |
 | `src/core/bundle.test.ts` | 2 |
 | `src/core/core.test.ts` | 2 |
@@ -37,6 +38,7 @@ There are no `any`s.
 | `src/core/bvimport.ts`, `parseBvConfig` | `raw as Record<string, unknown>` | Same guard and the same field discipline. |
 | `src/core/reduce.ts`, `reduce` (default case) | `e as { kind: string }` | Statically unreachable: every known kind is handled, so `e` is `never` here. At runtime it's an event from a newer version, whose `kind` the bundle parser and the store validated as a string. |
 | `src/shell/storage.ts`, `all` | `rows as CycleEvent[]` | The store's only writer is `append`, which stores `CycleEvent`s verbatim. Unknown kinds from newer versions are the reducer's job. |
+| `src/shell/photos.ts`, `all` | `rows as StoredPhoto[]` | The photo store's only writer is `put`, which stores `StoredPhoto`s verbatim (ADR-0031). |
 | `src/ui/app.ts`, root `click` | `e.target as HTMLElement` | A listener on the app root: targets inside it are elements. `closest` null-checks the match. |
 | `src/ui/app.ts`, root `change` | `e.target as HTMLInputElement` | `change` fires only on form controls, and every control under root is an `<input>` or `<select>` (no `<textarea>`). `dataset`, `id` and `value` exist on both; `files` is read only after `id` has identified a file input. |
 | `src/ui/app.ts`, root `submit` | `e.target as HTMLFormElement` | `submit` fires only on `<form>` elements. |

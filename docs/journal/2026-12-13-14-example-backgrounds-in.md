@@ -1,4 +1,4 @@
-# 2026-12-13 (8): The example backgrounds are in
+# 2026-12-13 (14): The example backgrounds are in
 
 Ryan downloaded the StockSnap picks by hand from his own browser (Claude opened each source page in
 a Chrome tab for him; Cloudflare lets a real browser through). One of the 14 picks, garden-5

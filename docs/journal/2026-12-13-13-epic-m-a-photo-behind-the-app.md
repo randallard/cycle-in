@@ -1,4 +1,4 @@
-# 2026-12-13 (7): Epic M, a photo behind the app
+# 2026-12-13 (13): Epic M, a photo behind the app
 
 Ryan, 2026-12-13, as the new **top priority**: a store of "what moves me" photos behind cycle-in,
 while *"the priority is still being able to see the app"*. The stories are
