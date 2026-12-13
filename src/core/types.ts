@@ -97,12 +97,19 @@ export interface LogEntryState {
   reps?: number;
   notes?: string;
   link?: string;
+  /** Story T2 (ADR-0029): the values a correction replaced, from the first correction that changed
+   * each one; absent when the entry was never corrected. Shown as "1h00 (was 3h00)". */
+  was?: { minutes?: number; effectiveDay?: string; category?: string };
 }
 
 /** Full derived state: the reducer's output, the only thing the UI reads. */
 export interface State {
   items: Record<string, ItemState>;
+  /** Live entries: what every sum counts. Removed entries are in `removedEntries`, never here. */
   logEntries: LogEntryState[];
+  /** Story T2 (ADR-0029): entries a correction marked removed. Listed (struck through, with Put
+   * back) in the item's log and History's list; counted nowhere. */
+  removedEntries: LogEntryState[];
   /** Which items were suggested on which day (deduped per item per day). */
   impressions: { itemId: string; date: string }[];
   /** One-shot priority bumps: item sorts first on `forDate`, then expires. */
@@ -117,6 +124,7 @@ export function emptyState(): State {
   return {
     items: {},
     logEntries: [],
+    removedEntries: [],
     impressions: [],
     bumps: [],
     dismissals: [],

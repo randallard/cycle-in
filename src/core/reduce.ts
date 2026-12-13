@@ -43,6 +43,8 @@ export function reduce(events: readonly CycleEvent[]): State {
   const bumpsSeen = new Set<string>();
   const dismissalsSeen = new Set<string>();
   const entriesById = new Map<string, LogEntryState>();
+  /** Story T2: ids of entries a correction has marked removed (the last `removed` patch wins). */
+  const removed = new Set<string>();
   const unknownKinds = new Set<string>();
 
   for (const e of ordered) {
@@ -164,6 +166,14 @@ export function reduce(events: readonly CycleEvent[]): State {
         const entry = entriesById.get(e.targetEntryId);
         if (entry) {
           const p = e.patch;
+          // ADR-0029: keep the first value a correction replaced, for "1h00 (was 3h00)".
+          const was = { ...entry.was };
+          if (p.minutes !== undefined && p.minutes !== entry.minutes && !("minutes" in was) && entry.minutes !== undefined)
+            was.minutes = entry.minutes;
+          if (p.effectiveDate !== undefined && p.effectiveDate !== entry.effectiveDay && !("effectiveDay" in was))
+            was.effectiveDay = entry.effectiveDay;
+          if (p.category !== undefined && p.category !== entry.category && !("category" in was)) was.category = entry.category;
+          if (Object.keys(was).length > 0) entry.was = was;
           if (p.category !== undefined) entry.category = p.category;
           if (p.subCategory !== undefined) entry.subCategory = p.subCategory;
           if (p.tags !== undefined) {
@@ -171,11 +181,22 @@ export function reduce(events: readonly CycleEvent[]): State {
             else delete entry.tags;
           }
           if (p.nodeId !== undefined) entry.nodeId = p.nodeId;
+          if (p.removed !== undefined) {
+            if (p.removed) removed.add(entry.id);
+            else removed.delete(entry.id);
+          }
           if (p.minutes !== undefined) entry.minutes = p.minutes;
           if (p.reps !== undefined) entry.reps = p.reps;
           if (p.notes !== undefined) entry.notes = p.notes;
           if (p.link !== undefined) entry.link = p.link;
           if (p.effectiveDate !== undefined) entry.effectiveDay = p.effectiveDate;
+          // A value corrected back to what it was has no trail left.
+          if (entry.was !== undefined) {
+            if (entry.was.minutes === entry.minutes) delete entry.was.minutes;
+            if (entry.was.effectiveDay === entry.effectiveDay) delete entry.was.effectiveDay;
+            if (entry.was.category === entry.category) delete entry.was.category;
+            if (Object.keys(entry.was).length === 0) delete entry.was;
+          }
         }
         break;
       }
@@ -227,7 +248,9 @@ export function reduce(events: readonly CycleEvent[]): State {
     }
   }
 
-  state.logEntries = [...entriesById.values()];
+  const all = [...entriesById.values()];
+  state.logEntries = all.filter((x) => !removed.has(x.id));
+  state.removedEntries = all.filter((x) => removed.has(x.id));
   state.unknownEventKinds = [...unknownKinds].sort();
   return state;
 }

@@ -13,7 +13,7 @@ import { MAX_DONE_MINUTES, doneChoices, minutesLogged, plainDoneMinutes, sinceSt
 import type { Visit } from "../core/visits";
 import { deriveVisits, visitedToday } from "../core/visits";
 import type { Period } from "../core/rollup";
-import { dayKey, fromDayKey } from "../core/time";
+import { dayKey, fromDayKey, isDayKey } from "../core/time";
 import type { BvStep, Cadence, ItemState, LogEntryState, State } from "../core/types";
 import { CADENCE_KINDS, isCadenceKind } from "../core/types";
 import { newId } from "../shell/ids";
@@ -24,7 +24,7 @@ import { DEFAULT_CONFIG } from "../core/config";
 import type { Planned, Walk, WalkAction } from "../core/quickstart";
 import { parseTime, plan, startWalk, walk, youtubeId } from "../core/quickstart";
 import { quickstartHtml } from "./quickstart";
-import { catColor, checkinHtml, esc, fmtClock, fmtMin } from "./format";
+import { catColor, checkinHtml, esc, fmtClock, fmtDay, fmtMin, wasHtml } from "./format";
 import type { HistoryModel } from "./history";
 import { chartSvg, historyHtml, historyModel, tooltipHtml } from "./history";
 import type { PickerState } from "./picker";
@@ -63,7 +63,15 @@ interface UiState {
   statusError: boolean;
   /** Story T3 (ADR-0030): the last Done, for the status line's Undo. Shown only while the status
    * line still says what that Done wrote (`status`), so any later message hides it. */
-  undo?: { status: string; ids: string[]; itemId: string; minutes?: number };
+  undo?: { status: string; label: string } & (
+    | { kind: "done"; ids: string[]; itemId: string; minutes?: number }
+    /** Story T2: a removed entry, put back by a `log-corrected` (ADR-0029), not a retraction. */
+    | { kind: "remove"; entryId: string; what: string }
+  );
+  /** Story T2: the log entry whose edit box is open. */
+  editEntry?: string;
+  /** Story T2: History lists every entry in the period, not only the 15 most recent. */
+  histAll?: boolean;
   /** Active branching-video import (ADR-0004); undefined = not importing. */
   picker?: PickerState;
   /** History view controls (the log itself is the durable part). */
@@ -218,7 +226,7 @@ export async function startApp(
     const u = ui.undo;
     const undo =
       u !== undefined && u.status === ui.status && !ui.statusError
-        ? ` <button class="undo" data-action="undo-done" aria-label="Undo: put back ${esc(state.items[u.itemId]?.name ?? "the item")}">Undo</button>`
+        ? ` <button class="undo" data-action="undo" aria-label="${esc(u.label)}">Undo</button>`
         : "";
     return `<p class="status${ui.statusError ? " error" : ""}" role="status">${esc(ui.status)}${undo}</p>`;
   }
@@ -857,7 +865,9 @@ export async function startApp(
    * that step, in step order, as branching-video check-ins do (ADR-0004), with entries on no
    * step after them. */
   function itemLogList(item: ItemState): string {
-    const entries = state.logEntries
+    // Story T2 (ADR-0029): removed entries stay listed, struck through, with Put back.
+    const removedIds = new Set(state.removedEntries.map((l) => l.id));
+    const entries = [...state.logEntries, ...state.removedEntries]
       .filter((l) => l.itemId === item.id)
       .sort((a, b) =>
         a.effectiveDay !== b.effectiveDay ? (a.effectiveDay < b.effectiveDay ? 1 : -1) : a.at < b.at ? 1 : -1
@@ -867,14 +877,22 @@ export async function startApp(
     }
     const visits = deriveVisits(events).get(item.id) ?? [];
     const row = (l: LogEntryState): string => {
-      const amount = [
-        l.minutes !== undefined ? fmtMin(l.minutes) : "",
-        l.reps !== undefined ? `${String(l.reps)} reps` : "",
-      ]
-        .filter((x) => x !== "")
-        .join(" · ");
-      return `<li><span class="when mono">${esc(l.effectiveDay)}</span> <span class="what">${checkinHtml(checkinShows(l, visits))}</span>${
-        amount !== "" ? ` <span class="amount mono">${esc(amount)}</span>` : ""
+      const amount = entryAmount(l);
+      const what = `<span class="what">${checkinHtml(checkinShows(l, visits))}</span>`;
+      if (removedIds.has(l.id)) {
+        return `<li class="removed"><span class="when mono">${esc(l.effectiveDay)}</span> ${what}${
+          amount !== "" ? ` <s class="amount mono">${esc(amount)}</s>` : ""
+        } <span class="chip">removed</span> <button class="do small" data-action="put-back" data-entry="${esc(l.id)}" aria-label="Put back ${esc(entryWhat(l))}">Put back</button></li>`;
+      }
+      const editing = ui.editEntry === l.id;
+      return `<li><span class="when mono">${esc(l.effectiveDay)}</span>${wasHtml(
+        l.was?.effectiveDay
+      )} ${what}${amount !== "" ? ` <span class="amount mono">${esc(amount)}</span>${wasHtml(l.was?.minutes !== undefined ? fmtMin(l.was.minutes) : undefined)}` : ""}${wasHtml(
+        l.was?.category
+      )}${
+        editing
+          ? editEntryForm(l)
+          : ` <button class="do small" data-action="edit-entry" data-entry="${esc(l.id)}" aria-label="Edit ${esc(entryWhat(l))}">edit</button>`
       }</li>`;
     };
     const steps = item.bvSource?.steps ?? [];
@@ -893,6 +911,34 @@ export async function startApp(
     const grouped = groups !== "" ? `<ul class="detlog stepgroups">${groups}</ul>` : "";
     const rest = loose.length > 0 ? `<ul class="detlog">${loose.map(row).join("")}</ul>` : "";
     return grouped + rest;
+  }
+
+  /** An entry's amount: "3h00", "12 reps", both, or "" (a bare check-in). */
+  function entryAmount(l: LogEntryState): string {
+    return [l.minutes !== undefined ? fmtMin(l.minutes) : "", l.reps !== undefined ? `${String(l.reps)} reps` : ""]
+      .filter((x) => x !== "")
+      .join(" · ");
+  }
+
+  /** Story T2: an entry named in words, for status lines and labels: "Sweep's 3h00 on Dec 13". */
+  function entryWhat(l: LogEntryState): string {
+    const owner = (l.itemId !== undefined ? state.items[l.itemId]?.name : undefined) ?? l.category;
+    const amount = entryAmount(l);
+    return `${owner}'s ${amount !== "" ? amount : "check-in"} on ${fmtDay(l.effectiveDay)}`;
+  }
+
+  /** Story T2: the edit box for one entry: its minutes and its day, Save, Remove, Cancel. */
+  function editEntryForm(l: LogEntryState): string {
+    return `
+      <form class="inline-form" data-form="edit-entry" data-entry="${esc(l.id)}">
+        <label>minutes <input type="number" name="minutes" min="1" max="1440" step="1" value="${
+          l.minutes !== undefined ? String(l.minutes) : ""
+        }"${l.minutes !== undefined ? " required" : ""} /></label>
+        <label>day <input type="date" name="day" value="${esc(l.effectiveDay)}" max="${esc(dayKey(new Date()))}" required /></label>
+        <button class="do" type="submit">Save</button>
+        <button class="do" type="button" data-action="remove-entry" data-entry="${esc(l.id)}">Remove</button>
+        <button class="do" type="button" data-action="close-forms">Cancel</button>
+      </form>`;
   }
 
   /** The step a new check-in documents: the looping step when the item loops one it still has
@@ -1007,7 +1053,7 @@ export async function startApp(
 
   function renderHistory(now: Date): void {
     const cats = categoriesOf(state);
-    const model = historyModel(state, cats, ui.histPeriod, ui.histFocus, now, 1, deriveVisits(events));
+    const model = historyModel(state, cats, ui.histPeriod, ui.histFocus, now, 1, deriveVisits(events), ui.histAll === true);
     histModel = model;
     const dateStr = now.toLocaleDateString(undefined, {
       weekday: "short",
@@ -1110,16 +1156,30 @@ export async function startApp(
           ]
         : [])
     ).then((written) => {
-      ui.undo = { status: message, ids: written.map((e) => e.id), itemId: item.id, ...(minutes !== undefined ? { minutes } : {}) };
+      ui.undo = {
+        kind: "done",
+        status: message,
+        label: `Undo: put back ${item.name}`,
+        ids: written.map((e) => e.id),
+        itemId: item.id,
+        ...(minutes !== undefined ? { minutes } : {}),
+      };
       render();
     });
   }
 
   /** Story T3 (ADR-0030): take back the last Done: retract exactly what it wrote. */
-  function undoLastDone(): void {
+  function undoLast(): void {
     const u = ui.undo;
     if (u === undefined || u.status !== ui.status) return;
     delete ui.undo;
+    if (u.kind === "remove") {
+      // Story T2 (ADR-0029): a remove is undone by putting the entry back.
+      ui.status = `put back ${u.what}`;
+      ui.statusError = false;
+      void dispatch({ kind: "log-corrected", targetEntryId: u.entryId, patch: { removed: false } });
+      return;
+    }
     const name = state.items[u.itemId]?.name ?? "item";
     const cat = state.items[u.itemId]?.category;
     ui.status =
@@ -1138,6 +1198,7 @@ export async function startApp(
     delete ui.loopForm;
     delete ui.logPanelCat;
     delete ui.doneMenu;
+    delete ui.editEntry;
     ui.addOpen = false;
   }
 
@@ -1229,8 +1290,40 @@ export async function startApp(
     };
 
     switch (action) {
-      case "undo-done":
-        undoLastDone();
+      case "undo":
+        undoLast();
+        break;
+      case "edit-entry": {
+        const entryId = target.dataset["entry"];
+        if (entryId === undefined) break;
+        closeForms();
+        ui.editEntry = entryId;
+        render();
+        root.querySelector<HTMLInputElement>('form[data-form="edit-entry"] input[name="minutes"]')?.focus();
+        break;
+      }
+      case "remove-entry": {
+        const entry = state.logEntries.find((l) => l.id === target.dataset["entry"]);
+        if (entry === undefined) break;
+        const what = entryWhat(entry);
+        closeForms();
+        ui.status = `removed ${what}`;
+        ui.statusError = false;
+        ui.undo = { kind: "remove", status: ui.status, label: `Undo: put back ${what}`, entryId: entry.id, what };
+        void dispatch({ kind: "log-corrected", targetEntryId: entry.id, patch: { removed: true } });
+        break;
+      }
+      case "put-back": {
+        const entry = state.removedEntries.find((l) => l.id === target.dataset["entry"]);
+        if (entry === undefined) break;
+        ui.status = `put back ${entryWhat(entry)}`;
+        ui.statusError = false;
+        void dispatch({ kind: "log-corrected", targetEntryId: entry.id, patch: { removed: false } });
+        break;
+      }
+      case "hist-all":
+        ui.histAll = true;
+        render();
         break;
       case "done": {
         // Story T1 (ADR-0028): a plain Done logs the default minutes, unless some are logged already today.
@@ -1471,6 +1564,7 @@ export async function startApp(
         const g = target.dataset["g"];
         if (g !== undefined && isPeriod(g)) {
           ui.histPeriod = g;
+          delete ui.histAll;
           render();
         }
         break;
@@ -1495,6 +1589,7 @@ export async function startApp(
     }
     if (input.id === "hist-focus") {
       ui.histFocus = input.value;
+      delete ui.histAll;
       render();
       return;
     }
@@ -1606,6 +1701,36 @@ export async function startApp(
         ...(item !== undefined ? { itemId: item.id } : {}),
         ...(notes !== undefined ? { notes } : {}),
       });
+    } else if (kind === "edit-entry") {
+      // Story T2 (ADR-0029): one log-corrected with only the fields that changed.
+      const entry = state.logEntries.find((l) => l.id === form.dataset["entry"]);
+      if (entry === undefined) return;
+      const minutes = str("minutes") !== "" ? num("minutes") : undefined;
+      if (str("minutes") !== "" && (minutes === undefined || !Number.isInteger(minutes) || minutes < 1 || minutes > 1440)) {
+        sayInPlace("minutes is a whole number from 1 to 1440");
+        return;
+      }
+      const day = str("day");
+      if (!isDayKey(day) || day > dayKey(new Date())) {
+        sayInPlace("choose a day up to today");
+        return;
+      }
+      const patch: { minutes?: number; effectiveDate?: string } = {
+        ...(minutes !== undefined && minutes !== entry.minutes ? { minutes } : {}),
+        ...(day !== entry.effectiveDay ? { effectiveDate: day } : {}),
+      };
+      closeForms();
+      if (Object.keys(patch).length === 0) {
+        say("nothing changed");
+        return;
+      }
+      const changes = [
+        patch.minutes !== undefined ? `${entry.minutes !== undefined ? fmtMin(entry.minutes) : "—"} → ${fmtMin(patch.minutes)}` : "",
+        patch.effectiveDate !== undefined ? `${fmtDay(entry.effectiveDay)} → ${fmtDay(patch.effectiveDate)}` : "",
+      ].filter((x) => x !== "");
+      ui.status = `${entry.category}: ${changes.join(", ")}${patch.effectiveDate === undefined ? ` on ${fmtDay(entry.effectiveDay)}` : ""}`;
+      ui.statusError = false;
+      void dispatch({ kind: "log-corrected", targetEntryId: entry.id, patch });
     } else if (kind === "done-other") {
       const itemId = form.dataset["item"];
       const item = itemId !== undefined ? state.items[itemId] : undefined;

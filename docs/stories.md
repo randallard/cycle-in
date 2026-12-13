@@ -586,7 +586,7 @@ on the button to choose the amount of time?"*
 
 **Order:** after B3. It's independent of B2 and of the epics after it.
 
-### T2. Fix a logged entry: Accepted 2026-12-13 ([ADR-0029](adr/0029-a-corrected-entry-shows-its-old-value-in-the-items-log.md))
+### T2. Fix a logged entry: Done 2026-12-13 ([ADR-0029](adr/0029-a-corrected-entry-shows-its-old-value-in-the-items-log.md))
 *As someone who logged the wrong amount, I want to change or remove that entry, so my totals say
 what really happened.*
 

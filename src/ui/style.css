@@ -346,3 +346,9 @@ footer.page { margin-top: 1.5rem; color: var(--ink-3); font-size: 0.75rem; displ
 .card .donesplit .do, .card .donemenu .do { margin-left: 0; }
 .donesplit .do:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .donesplit .do.caret { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left-width: 0; padding-left: 0.4rem; padding-right: 0.4rem; }
+/* Story T2 (ADR-0029): a corrected value's quiet trail, and removed entries, struck through. */
+.was { color: var(--ink-2); font-size: 0.9em; }
+li.removed, tr.removed { color: var(--ink-2); }
+li.removed .what, tr.removed .what { text-decoration: line-through; }
+.do.small { font-size: 0.75rem; padding: 0.1rem 0.45rem; }
+.panelbox .more { margin: 0.6rem 0 0; }
