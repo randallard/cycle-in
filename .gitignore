@@ -1,6 +1,8 @@
 node_modules/
 dist/
 *.log
+# Event exports are progress, which never goes in the repo (story D5; CI checks it too)
+cycle-in-events-*.json
 .claude/settings.local.json*
 
 # Playwright (ADR-0019)

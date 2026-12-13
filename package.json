@@ -17,6 +17,7 @@
     "test:watch": "vitest",
     "lint": "eslint . --max-warnings 0",
     "casts": "node scripts/any-registry-check.ts",
+    "progress-check": "node scripts/progress-check.ts",
     "e2e": "pnpm build && playwright test"
   },
   "devDependencies": {
