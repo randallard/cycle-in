@@ -38,7 +38,7 @@ interruption.*
   `playback.ts` reducer, including YouTube's spurious ENDED events (`endIsReal`).
 - Without `loop=1`, nothing about today's playback changes. The existing e2e tests pass unchanged.
 
-### C2. A looping step as a cycle-in task: Accepted 2026-11-22
+### C2. A looping step as a cycle-in task: Built 2026-12-06 on branch `c2-loop-step` ([ADR-0023](adr/0023-a-looping-step-opens-from-the-shows-pasted-player-link.md))
 *As a cello learner, I want a cycle-in time-option that opens my accompaniment section already
 looping, so practice starts in one tap.*
 - When importing a show, or on an imported time-option, a step can be marked "practise on a loop".
@@ -75,11 +75,17 @@ time, so the history reads at a glance.*
 **Order:** words above → C3 → C4 → C5 → C1 → C2. C3 changes what every time-option records, so
 it goes first. C1 is in branching-video and can be built in parallel.
 
-## Epic B: a backlog, concerns and due dates
+## Epic B: a backlog, efforts and due dates
 Ryan, 2026-11-22: *"do I have a place to store skills I want to start - like a backlog? Also maybe
 concerns I want to put time into - also items I need to remember with a deadline"*. Until these are
 built, the list lives in `~/Development/work/personal-backlog/` (its ADR-0001). These stories move it
 here.
+
+**"Concern" is now "effort"** (Ryan, 2026-12-13: *"Maybe an "effort""*, and for the prompt, *"how
+does "work on" fit?"*). An effort is something you work on, with research and tasks behind it, as
+in "Is there an effort you'd like to start? Something to work on, like staying limber." A **skill**
+is something you practise. The work index already calls its tracks efforts, and means the same thing:
+something worked on over time, with research and a next step written down.
 
 ### B1. A "not started" stage for skills: Accepted 2026-11-22
 *As someone noticing new skills, I want to capture a skill I might start without it entering
@@ -90,33 +96,66 @@ rotation, so I can research it and decide later.*
   when it was decided.
 - The not-started list is its own view, separate from archived items.
 
-### B2. Concerns as goals: Accepted 2026-11-22
-*As Ryan, I want to keep concerns as goals that lead to research, shows and repos, and see which of my
-time-options serve each one, so I can tell whether a concern is being covered.*
-- Ryan's first concern (2026-11-22): *"stay on top of things that go wrong by getting older and can
-  be prevented with tasks"*.
-- **What a concern is** (Ryan, 2026-11-22: *"concerns are like goals and lead to research that leads
-  to branching videos or repos and repos contain docs, tasks and branching videos that link to and
-  from cycle-in"*):
-  - **A concern is a goal.** It isn't a task to tick off. It leads to **research**.
-  - Research produces **branching-video shows** or **repos**. A repo holds docs, tasks and shows.
-  - Those **link both ways with cycle-in**: a concern's research, shows and repos link from it, and
-    the time-options they produce link back to the concern.
+### B2. Efforts: categories that can be parents, and carry a label: Accepted 2026-11-22, reshaped 2026-12-13
+*As Ryan, I want to keep efforts (things I work on, like musicianship or staying limber) above the
+skills and tasks that serve them, change how they're arranged as they grow, and see the time each
+one gets, so I can tell whether an effort is being covered.*
+- Ryan's first one (2026-11-22, then called a concern): *"stay on top of things that go wrong by
+  getting older and can be prevented with tasks"*. What it is: *"concerns are like goals and lead to
+  research that leads to branching videos or repos and repos contain docs, tasks and branching videos
+  that link to and from cycle-in"*.
+- **Efforts parent skills, and it all changes over time** (Ryan, 2026-12-13): *"I wonder if efforts
+  could be parents of skills though - and maybe we accommodate evolution of efforts where i want
+  musicianship to be an effort i want sketching to be a skill i want painting to be an effort and
+  that all can flow and breathe and become but always come back to how time is being spent"*.
+- **The model, a compromise chosen 2026-12-13.** A category stays what it is today, a name on each
+  item and each log entry, and a few new events say things *about* category names:
+  - `category-placed { category, parent? }`: Musicianship → Cello. Clearing the parent makes it top
+    level again.
+  - `category-labeled { category, label: "skill" | "effort" }`: changeable at any time.
+  - `category-renamed { from, to }`, read as an alias, so a rename shows everywhere without touching
+    old events.
+  - Later stories key their own events by name in the same way (R1's research, R4's last review).
+  - Derived state gains a category table (parent, label, alias). One new rollup adds minutes up
+    through the parents, with a loop guard. Sub-categories stay the level under a category, so
+    Musicianship → Cello → Bowing works today.
+- **Why not a full tree with ids:** every item and log entry stores its category as a name, so ids
+  would change the core types, the `item-added`, `item-recategorized` and `time-logged` events,
+  reduce, rollup, select, the screens, bundles and about 34 test sites. Old events would need
+  translating forever, and two devices each creating "Cello" offline would make two. The compromise
+  changes none of that. Older copies of the app already skip unknown event kinds (`reduce.ts`), so
+  sync stays safe both ways. What it gives up: two categories can't share a name ("Cello technique",
+  not "Technique"), and renaming needs the alias event. It can still grow into a tree later, because
+  these events translate cleanly.
 - Acceptance:
-  - A concern can be added with a name and a description, and it's never on the board itself.
-  - A concern can hold links to its research, shows and repos (any `http`/`https` URL, as check-in
-    links are limited today).
-  - A time-option, imported or not, can name the concern it serves. The concern's view lists those
-    time-options, and the time spent on them in a chosen period.
-  - A concern with no time-options linked, or with none visited in a chosen period, is marked so. That
-    answers "am I covering this?"
-  - It's all stored as events (`concern-added`, a link to a concern, and so on), so it syncs and
-    merges like everything else.
-  - **Linking back from a repo or show** (a repo doc or a show pointing at its concern in cycle-in)
-    needs a stable concern id in a URL. That URL contract is part of this story. The link always
-    points at **the reader's own cycle-in**, with a reference to the original where there is one
-    (Ryan, 2026-11-22: *"the linking between repos would only be to their own user's cycle-in web,
-    with maybe a reference to the original"*). Making other repos *use* it is Epic D.
+  - A category can be labeled skill or effort, placed under another, moved, relabeled or renamed.
+    Each is an event, so the history shows how it grew.
+  - Time totals add up through parents: Cello minutes count toward Musicianship.
+  - An effort can hold links to its research, shows and repos (any `http`/`https` URL).
+  - An effort with nothing under it visited in a chosen period is marked so. That answers "am I
+    covering this?"
+  - **Linking back from a repo or show** needs a stable URL for an effort. With names as identity,
+    it's the name (following renames through the alias). The link always points at **the reader's own
+    cycle-in** (Ryan, 2026-11-22: *"the linking between repos would only be to their own user's
+    cycle-in web, with maybe a reference to the original"*). Making other repos *use* it is Epic D.
+- Needs a short ADR (the events, and the compromise over a tree) before code.
+
+### B2a. Turn an effort's chosen items into small daily steps, with Haiku: Accepted 2026-12-13, after R1 and O4
+*As Ryan, I want the items I picked while researching an effort broken into achievable parts that I
+add one at a time, so a big goal turns into things I actually do.*
+- Ryan, 2026-12-13: *"our next iteration can expand out to the concern of staying physically limber
+  or whatever and the flow of researching and laying items / tasks then passing them down to
+  achievable bits and adding them one by one"*. Then: *"Hang on we're skipping a step"*, the research
+  (Epic R). So this starts from what was chosen in R1, not from tasks Haiku makes up.
+- Acceptance (draft):
+  - Each item chosen in R1 can be broken into small parts with times (O4's shape: a set-up part and a
+    doing part, like the stretching example), and goes through the same "Here's what I'll add"
+    confirm.
+  - They're added **one at a time**. The rest wait on the effort as next steps (R3) until the person
+    is ready.
+  - What's added goes under the effort (B2's parent), so its coverage shows.
+  - Haiku can suggest the split (O4), but nothing is written without a confirm, and it all works by
+    hand without the helper.
 
 ### B3. Due dates on one-off time-options: Accepted 2026-11-22
 *As someone with things that must happen by a date, I want a one-off time-option to have a due date,
@@ -140,26 +179,108 @@ exist.*
   (B3). That's done through the existing import, which merges events, or by hand.
 - Each item moved is struck in `personal-backlog/PROGRESS.md` with a pointer here.
 
-## Epic D: concern repos people can read, fork and take on as their own
+## Epic R: look into an effort, at your own pace
+Ryan, 2026-12-13: *"a concern I'd like to work toward taking care of ( or something maybe improve
+that phrasing ) then start a research project take some time looking through the sources and
+selecting supporting references and items that feel most important and put those into a repo the
+person can come back to and refer people to - then move into the cycle-in task creation - really the
+whole flow should be able to build upon incrementally so people can step away and come back at any
+point in the research or task building and come back to cycle-in showing where they left off in any
+number of concerns or skills"*. And: *"part of the flow might be the review of tasks to see if there
+is room to fill in research or see if more recent research has been done"*, and *"if i want to come
+to the app and say "how should i spend this 5 minutes of free time" it has suggestions of tasks or
+efforts waiting to be fleshed out"*.
+
+**Where it comes from.** This is the flow kiss-ai's journal set out on 2026-09-18 (notice → research
+→ decide → long-term plan → weigh it against everything else that takes your time). The research
+step is kiss-ai's TCSearch: a search whose answer is one cited, indexed document rather than a list
+of links (`work/kiss-ai/`, stalled since July). Here, research starts by hand, and TCSearch or Haiku
+can suggest sources later. The weighing step is
+[the 2026-09-18 journal](journal/2026-09-18-1-a-finite-time-flow-around-the-fourth-item-source.md)'s
+missing piece, and R5 is its first form.
+
+**The loop:** research (R1) → publish (R2) → tasks (B2a) → review (R4) → more research. Every step
+is saved as it happens, so it can stop anywhere, and R3 shows where each one stands.
+
+**Order for B2 and these epics:** B2 → R1 → R3 → R5 → O6 → D1 + R2 → B2a → R4 → D6. R5 comes early
+because it's useful every day once efforts exist.
+
+### R1. A research notebook on an effort: Accepted 2026-12-13, after B2
+*As someone starting an effort, I want to collect sources, keep or skip each one, and mark the key
+references and the items that matter most, a bit at a time.*
+- Sources are added by hand (a link and a note) to begin with. TCSearch or Haiku can suggest them
+  later (O4).
+- Each source can be kept or skipped. A kept one can be marked as a key reference, and an item drawn
+  from it (something to do) can be marked as important.
+- Every choice is an event keyed to the effort's name, so it syncs and the notebook can be left at
+  any point.
+
+### R2. Publish an effort's research on GitHub Pages: Accepted 2026-12-13, after R1 and D1
+*As someone with research I've chosen, I want it in a repo with its own page that I can come back to
+and send to people.*
+- Ryan, 2026-12-13: *"i want to utilize github pages"*.
+- **The repo:** a "Create your effort repo" link opens GitHub's "Use this template" page for D1's
+  template. The template carries a Pages build, so every commit rebuilds the page (D2). Pages is
+  turned on once per repo (Source: GitHub Actions), and cycle-in shows the steps.
+- **Getting files in, with no credential:** cycle-in gives a **prefilled-file link** for the research
+  doc and one for the task recipe. Each opens GitHub's editor already filled in, and the person
+  presses Commit. It works on a phone. A doc too long for a link opens an empty file, and cycle-in
+  copies the text to paste. **Download and upload** is the fallback that always works.
+- **No token for now.** A repo-scoped GitHub token would let cycle-in commit by itself, but it would
+  be the first credential cycle-in holds. It's only reconsidered if the clicks become a chore, with
+  its own ADR.
+- The ADR for this story records "Pages, with prefilled-file links".
+- The effort records its repo's URL (B2's links), and the repo links back (D4).
+
+### R3. Where I left off: Accepted 2026-12-13, after R1
+*As someone with several efforts and skills under way, I want one view of where each stands and what
+its next step is, so I can choose which to pick up.*
+- Each effort and skill shows its stage and next step, for example "Staying limber: 6 sources, 2
+  kept, next: pick items", "Cello: section 2 looping since Tuesday", or "review due" (R4).
+- It's derived from the log. Nothing extra is stored.
+
+### R4. Review an effort: Accepted 2026-12-13, after B2a
+*As someone keeping an effort going, I want to check now and then whether its tasks are backed by
+research and whether newer research has come out.*
+- An effort shows when it was last reviewed, and R3 marks it "review due" after a set time (a few
+  months by default, changeable).
+- A review walks two checks. **Gaps:** tasks with no research behind them. **Freshness:** old sources,
+  and whether newer ones exist (by hand first; TCSearch or Haiku later).
+- What it finds feeds back into R1 and B2a. The repo is updated through the same prefilled-file
+  links (R2).
+
+### R5. Spend a few free minutes: Accepted 2026-12-13, after B2 and R3
+*As Ryan with a few minutes free, I want to ask "how should I spend these 5 minutes?" and get
+suggestions.*
+- The person says how much time they have. It suggests a short mix of:
+  - **tasks that fit,** judged from how long each has actually taken before (logged minutes);
+  - **small next steps on efforts waiting to be fleshed out** (R3): pick one more source, split a
+    task into parts, a review that's due.
+- It leans toward what's had the least time lately, as the board already does (`select.ts`, inverse
+  attention), now counting time up through parents (B2).
+- The person picks. It never starts anything by itself. Haiku can explain its picks later (O4), but
+  isn't needed.
+
+## Epic D: effort repos people can read, fork and take on as their own
 Ryan, 2026-11-22: *"I do want doc repos to contain tasks and shows … the story is for people to be able
 to take a look or for me to review the docs I have on a concern or goal and see tasks and branching
 videos I have from that repo, then be able to, as a different user, fork it and take it on as my own,
 incorporating the tasks into my cycle-in"*. And: *"maybe that means it should be a template, and there
 should be an easy way to copy tasks, goals, and whatnot from other people's shared repos"*.
 
-A **concern repo** holds one concern's (or goal's) research docs, its tasks, and its branching-video
+An **effort repo** holds one effort's (or goal's) research docs, its tasks, and its branching-video
 shows (B2's "repos contain docs, tasks and branching videos").
 
-**The one design point these stories share:** what a concern repo shares is a **recipe**, the concern
+**The one design point these stories share:** what an effort repo shares is a **recipe**, the effort
 plus its task seeds (name, category, cadence, show links), *not* a cycle-in event bundle. A bundle
 (`core/bundle.ts`) carries its owner's whole history, and importing it unions someone else's event
 ids into your log. Adopting a recipe instead mints new ids in *your* cycle-in and records where each
 piece came from.
 
-### D1. A template for concern repos: Accepted 2026-11-22
-*As someone starting on a concern, I want a template repo that already has a place for docs, a task
+### D1. A template for effort repos: Accepted 2026-11-22
+*As someone starting on an effort, I want a template repo that already has a place for docs, a task
 recipe and shows, so mine is shareable from the start.*
-- A GitHub template repo: `docs/` (the research), a recipe file (concern plus task seeds, versioned
+- A GitHub template repo: `docs/` (the research), a recipe file (effort plus task seeds, versioned
   like the bundle format: `format`, `version`), and a `shows/` directory of branching-video
   `config.json` files.
 - The recipe validates in CI against cycle-in's seed rules (cadence kinds, categories), so a broken
@@ -168,18 +289,18 @@ recipe and shows, so mine is shareable from the start.*
 - One setting says *whose* cycle-in it links to (D4). A fresh copy has none set, so its links offer
   to use the reader's own.
 
-### D2. Read a concern repo: Accepted 2026-11-22
-*As Ryan reviewing a concern, or anyone looking at it, I want its docs, tasks and shows on one page.*
+### D2. Read an effort repo: Accepted 2026-11-22
+*As Ryan reviewing an effort, or anyone looking at it, I want its docs, tasks and shows on one page.*
 - The repo publishes a page (GitHub Pages) that shows the docs and lists the recipe's tasks, each
   with its cadence and category, and the shows, each with a **play** link.
 - Each task and show has an **add to my cycle-in** link (D3).
 
-### D3. Take a concern on as my own: Accepted 2026-11-22
-*As a different user, I want to fork someone's concern repo, or just copy from it, and bring its
-concern and tasks into my cycle-in.*
-- From a concern repo's page, or a recipe URL pasted into cycle-in, cycle-in shows what will be
-  added: the concern, each task, each show. Then it adds the ones I pick.
-- Everything added gets **new ids in my log**. The concern records its source (the recipe URL, and
+### D3. Take an effort on as my own: Accepted 2026-11-22
+*As a different user, I want to fork someone's effort repo, or just copy from it, and bring its
+effort and tasks into my cycle-in.*
+- From an effort repo's page, or a recipe URL pasted into cycle-in, cycle-in shows what will be
+  added: the effort, each task, each show. Then it adds the ones I pick.
+- Everything added gets **new ids in my log**. The effort records its source (the recipe URL, and
   the original repo when the source is a fork).
 - Adding the same recipe again doesn't duplicate anything. It offers only what's new or changed.
 - No one else's history comes with it. Only recipe content is added.
@@ -187,7 +308,7 @@ concern and tasks into my cycle-in.*
 
 ### D4. Links go to the reader's own cycle-in: Accepted 2026-11-22
 *As a forker, I want my copy's links to go to my cycle-in, with credit to where it came from.*
-- A concern repo's links (B2's link back, D2's "add to my cycle-in") point at the cycle-in URL set in
+- An effort repo's links (B2's link back, D2's "add to my cycle-in") point at the cycle-in URL set in
   that repo's setting (D1). With none set, they ask the reader for theirs.
 - A fork keeps an "originally from <repo>" reference, and never links into the original owner's
   cycle-in.
@@ -210,11 +331,23 @@ personal choices in the repo are the defaults in `core/config.ts`.
   It opens empty.
 - **CI keeps progress out of the repo:** a committed file in the export format
   (`"format": "cycle-in-events"`) fails the build, apart from test fixtures under `src/`.
-- The same rule holds for concern repos (D1): they hold docs, recipes and shows, and **never
-  progress**. A fork of a concern repo brings the owner's research and tasks, not their history.
+- The same rule holds for effort repos (D1): they hold docs, recipes and shows, and **never
+  progress**. A fork of an effort repo brings the owner's research and tasks, not their history.
 
-**Order:** D5 can go any time, since it's mostly docs and one CI check. D1 → D2 → D3 → D4 come after B2 (concerns
+**Order:** D5 can go any time, since it's mostly docs and one CI check. D1 → D2 → D3 → D4, then D6, come after B2 (efforts
 exist in cycle-in) and B1 (not-started tasks).
+
+### D6. A shared index of efforts, and a Discord group: Proposed 2026-12-13, after D1–D3
+*As someone in the community, I want to browse efforts other people have started and shared, and
+talk about them.*
+- Ryan, 2026-12-13: *"This also brings up the idea of community - I'm thinking of a discord group that
+  has an indexed page of efforts people have started and shared"*.
+- People who choose to share tag their effort repo with an agreed GitHub topic (say
+  `cycle-in-effort`). A static Pages site lists them with name, description and owner. Each links to
+  its page (D2) and to "take it on as my own" (D3). Still no server.
+- The Discord group is where people talk about efforts. It links to the index, and later a bot could
+  post newly shared ones. Running the group is outside cycle-in, so this story records the plan.
+- Sharing is opt-in, and an effort repo never holds progress (D5's rule).
 
 ## Epic O: a QuickStart for someone new
 Ryan, 2026-12-12, opening cycle-in on his phone for the first time: *"I just want a smooth
@@ -229,7 +362,7 @@ video and Import bundle. On a phone, both imports open a file picker for files a
 **Order:** O1 → O2 → O3, with O3b in branching-video, is the scripted walkthrough, and it works with
 no network and no AI. O4 (Haiku) comes later over the same steps, and O5 (a full show) is parked.
 
-### O1. A welcome that offers help or gets out of the way: Accepted 2026-12-12
+### O1. A welcome that offers help or gets out of the way: Built 2026-12-13 on branch `c2-loop-step` ([ADR-0024](adr/0024-the-quickstart-writes-only-what-the-add-form-and-c2-already-write.md))
 *As someone opening cycle-in for the first time, I want to be asked whether I'd like help, so I'm
 walked through it or left alone, as I choose.*
 - An empty cycle-in opens on **"Welcome to cycle-in. Want help getting started?"** with **Walk me
@@ -240,7 +373,7 @@ walked through it or left alone, as I choose.*
   tests: every path ends at a finished time-option or at a clean exit, and going back never loses an
   answer.
 
-### O2. "Got a skill you'd like to build?": Accepted 2026-12-12
+### O2. "Got a skill you'd like to build?": Built 2026-12-13 (ADR-0024)
 *As someone new, I want to name what I'm working on in my own words, and have it become my first
 time-option.*
 - The walkthrough asks **"Got a skill you'd like to build?"**. The answer ("cello") becomes the
@@ -249,7 +382,7 @@ time-option.*
   add form already has, and a suggested default.
 - The time-option is written through the same events the add form writes. Nothing new goes in the log.
 
-### O3. "A video or a task to keep up with?": Accepted 2026-12-12
+### O3. "A video or a task to keep up with?": Built 2026-12-13 (ADR-0024); done when Ryan's water habit goes through on his phone
 *As someone new, I want to say what I want to keep up with, a habit or a piece of music, and be
 taken all the way to a time-option I can start.*
 
@@ -279,7 +412,7 @@ it first thing in the morning"*.
 - A branching-video **player link** for a published show also works here. It imports the show from
   its `?config=` URL with no file picker, and keeps the link, so C2's "loop this" doesn't ask again.
 
-### O3b. Loop part of a video straight from its link (branching-video): Accepted 2026-12-12
+### O3b. Loop part of a video straight from its link (branching-video): Done 2026-12-13, branching-video #90 (its ADR-0042)
 *As a learner with only a YouTube link, I want branching-video's player to loop one part of it,
 so I don't have to build a show first.*
 - `player.html?v=<videoId>&start=<s>&end=<e>&loop=1` plays that range on a loop, through the same
@@ -307,12 +440,29 @@ YouTube") and have the walkthrough fill in its steps for me.*
 - A free-text answer goes to Claude Haiku, which returns the walkthrough's own answers through a
   forced tool call. The user confirms them before anything is written, and the helper writes no
   events itself.
+- **Ryan's example, 2026-12-13:** Haiku opens with *"is there something you would like to work into
+  your schedule every day? Let's start with something simple like drinking a glass of water every
+  morning"*. The person says *"i want to do 30 seconds of stretching every morning"*, and Haiku
+  *"could even skip the multi part question and go straight to"* the parts: *"make sure the
+  stretching area is set up"* at 9 pm and *"do 30 seconds of freestyle stretching"* at 5 am, ready to
+  confirm. The tool's input is the walkthrough's own `Answers` (core/quickstart.ts). `walk`
+  validates it like any typed answer, and `plan` turns it into events, so Haiku can propose but
+  never write.
 - It can look up cycle-in's own docs (words, how loops work, moving between devices) to answer a
   question mid-walkthrough. This is the-lot's `docs/plans/npc-documentation-lookup.md` plan: a
   keyword index over markdown, not embeddings.
+- **More jobs once efforts exist:** suggesting sources in R1, the split of chosen items in B2a, newer
+  research in R4, and explaining R5's picks. All optional.
 - cycle-in's Pages site has no server, so this needs a key-holding proxy hosted somewhere else. That
   is an ADR before any code, because it is cycle-in's first network dependency and its first data
   sent off the device.
+
+### O6. "An effort to start?": Accepted 2026-12-13, after B2 and R1
+*As someone new, I want the walkthrough to offer an effort as well as a skill or a task.*
+- A third choice next to the skill and the task: *"Is there an effort you'd like to start? Something
+  to work on, like staying limber."*
+- It names the effort (B2, labeled effort), then offers **Research it first** (R1) or **Go straight
+  to tasks** (the walkthrough's task steps, placed under the effort).
 
 ## Epic P: work through a piece over weeks, section by section (cello)
 Ryan, 2026-12-13: *"a flow where i find a video i want to start either in an existing skill or a new

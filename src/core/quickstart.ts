@@ -1,0 +1,290 @@
+/** Stories O1–O3 (docs/stories.md, Epic O; ADR-0024): the QuickStart walkthrough.
+ *
+ * Where the walkthrough is (its step, the answers so far, and the way back) is one value changed
+ * only by `walk`. What it adds is `plan(answers)`, a pure function: the same item seeds and loop
+ * steps the add form and C2 already write, so the walkthrough puts nothing new in the log.
+ *
+ * A video becomes a one-step show (step `part`) looped by C2's `loop-step-set`, whose player link is
+ * branching-video's `?v=` link (its ADR-0042). Nothing needs publishing. */
+import type { Cadence, ItemSeed } from "./types";
+
+export type Often = Cadence["kind"];
+
+/** One part of a task, such as "set out a glass of water" at 21:00. */
+export interface Part {
+  name: string;
+  time?: { hour: number; minute: number } | undefined;
+}
+
+export interface VideoAnswer {
+  id: string;
+  start?: number;
+  end?: number;
+}
+
+export interface Answers {
+  skill?: string;
+  skillOften: Often;
+  kind?: "task" | "video" | "none";
+  task?: string;
+  taskOften: Often;
+  inParts: boolean;
+  parts: Part[];
+  video?: VideoAnswer;
+}
+
+export type Step =
+  | "welcome"
+  | "skill"
+  | "skill-often"
+  | "what"
+  | "task"
+  | "task-often"
+  | "task-shape"
+  | "task-parts"
+  | "video"
+  | "video-part"
+  | "review"
+  | "done"
+  | "closed";
+
+export interface Walk {
+  step: Step;
+  answers: Answers;
+  /** The steps behind this one, most recent last. */
+  back: Step[];
+}
+
+export type WalkAction =
+  | { type: "walk" }
+  | { type: "skip" }
+  | { type: "skill"; name: string }
+  | { type: "no-skill" }
+  | { type: "often"; often: Often }
+  | { type: "what"; kind: "task" | "video" | "none" }
+  | { type: "task"; name: string }
+  | { type: "shape"; inParts: boolean }
+  | { type: "parts"; parts: Part[] }
+  | { type: "video"; id: string }
+  | { type: "range"; start?: number | undefined; end?: number | undefined }
+  | { type: "confirm" }
+  | { type: "back" }
+  | { type: "close" };
+
+export const MAX_NAME = 120;
+export const MAX_CATEGORY = 60;
+
+export const startWalk: Walk = {
+  step: "welcome",
+  answers: { skillOften: "daily", taskOften: "daily", inParts: false, parts: [] },
+  back: [],
+};
+
+/** Steps the walkthrough can't leave by answering: it has finished or been put away. */
+export function finished(w: Walk): boolean {
+  return w.step === "done" || w.step === "closed";
+}
+
+const name = (s: string, max: number): string | undefined => {
+  const t = s.trim();
+  return t === "" || t.length > max ? undefined : t;
+};
+
+const validTime = (t: Part["time"]): boolean =>
+  t === undefined ||
+  (Number.isInteger(t.hour) && Number.isInteger(t.minute) && t.hour >= 0 && t.hour < 24 && t.minute >= 0 && t.minute < 60);
+
+const validRange = (start: number | undefined, end: number | undefined): boolean => {
+  const ok = (n: number | undefined) => n === undefined || (Number.isFinite(n) && n >= 0);
+  return ok(start) && ok(end) && !(end !== undefined && end <= (start ?? 0));
+};
+
+function go(w: Walk, step: Step, answers: Answers = w.answers): Walk {
+  return { step, answers, back: [...w.back, w.step] };
+}
+
+/** The walkthrough's one reducer. An answer that doesn't fit the step, or isn't valid, changes
+ * nothing. Going back keeps every answer, so a step shows what was said there last. */
+export function walk(w: Walk, a: WalkAction): Walk {
+  if (a.type === "close") return finished(w) ? w : { ...w, step: "closed" };
+  if (a.type === "back") {
+    if (finished(w) || w.back.length === 0) return w;
+    const back = w.back.slice(0, -1);
+    const step = w.back[w.back.length - 1] ?? "welcome";
+    return { ...w, step, back };
+  }
+  const ans = w.answers;
+  switch (w.step) {
+    case "welcome":
+      if (a.type === "walk") return go(w, "skill");
+      if (a.type === "skip") return { ...w, step: "closed" };
+      return w;
+    case "skill":
+      if (a.type === "no-skill") {
+        const rest: Answers = { ...ans };
+        delete rest.skill;
+        return go(w, "what", rest);
+      }
+      if (a.type === "skill") {
+        const skill = name(a.name, MAX_CATEGORY);
+        return skill === undefined ? w : go(w, "skill-often", { ...ans, skill });
+      }
+      return w;
+    case "skill-often":
+      return a.type === "often" ? go(w, "what", { ...ans, skillOften: a.often }) : w;
+    case "what":
+      if (a.type !== "what") return w;
+      return go(w, a.kind === "task" ? "task" : a.kind === "video" ? "video" : "review", { ...ans, kind: a.kind });
+    case "task": {
+      if (a.type !== "task") return w;
+      const task = name(a.name, MAX_CATEGORY);
+      return task === undefined ? w : go(w, "task-often", { ...ans, task });
+    }
+    case "task-often":
+      if (a.type !== "often") return w;
+      // A time of day is daily only (Cadence.atTime), so any other cadence is one part, untimed.
+      if (a.often !== "daily") {
+        return go(w, "review", { ...ans, taskOften: a.often, inParts: false, parts: [{ name: ans.task ?? "" }] });
+      }
+      return go(w, "task-shape", { ...ans, taskOften: a.often });
+    case "task-shape":
+      return a.type === "shape" ? go(w, "task-parts", { ...ans, inParts: a.inParts }) : w;
+    case "task-parts": {
+      if (a.type !== "parts" || a.parts.length === 0) return w;
+      if (!ans.inParts && a.parts.length !== 1) return w;
+      const parts: Part[] = [];
+      for (const p of a.parts) {
+        const n = name(p.name, MAX_NAME);
+        if (n === undefined || !validTime(p.time)) return w;
+        parts.push(p.time === undefined ? { name: n } : { name: n, time: p.time });
+      }
+      return go(w, "review", { ...ans, parts });
+    }
+    case "video":
+      return a.type === "video" && youtubeId(a.id) === a.id ? go(w, "video-part", { ...ans, video: { id: a.id } }) : w;
+    case "video-part": {
+      if (a.type !== "range" || ans.video === undefined || !validRange(a.start, a.end)) return w;
+      const video: VideoAnswer = { id: ans.video.id };
+      if (a.start !== undefined && a.start > 0) video.start = a.start;
+      if (a.end !== undefined) video.end = a.end;
+      return go(w, "review", { ...ans, video });
+    }
+    case "review":
+      return a.type === "confirm" ? go(w, "done") : w;
+    case "done":
+    case "closed":
+      return w;
+  }
+}
+
+// ── What the answers add ─────────────────────────────────────────────────────
+
+export interface Planned {
+  items: ItemSeed[];
+  /** C2's loop steps, written after the items they loop. */
+  loops: { itemId: string; nodeId: string; playerUrl: string }[];
+}
+
+/** The step id of a video's one step, as branching-video's `?v=` show names it. */
+export const PART_NODE = "part";
+
+/** branching-video's `?v=` link for a video and range (its ADR-0042), without `loop`, which C2's
+ * `loopLink` adds. */
+export function partLink(playerBase: string, v: VideoAnswer, title: string): string {
+  const q = new URLSearchParams({ v: v.id });
+  if (v.start !== undefined) q.set("start", String(v.start));
+  if (v.end !== undefined) q.set("end", String(v.end));
+  q.set("title", title);
+  return `${playerBase}?${q.toString()}`;
+}
+
+/** The items and loops the answers add. Only the branch last chosen at "what" counts: an answer
+ * kept from a branch that was backed out of adds nothing. */
+export function plan(a: Answers, playerBase: string, newId: () => string): Planned {
+  const items: ItemSeed[] = [];
+  const loops: Planned["loops"] = [];
+  const video = a.kind === "video" ? a.video : undefined;
+
+  if (a.skill !== undefined || video !== undefined) {
+    const title = a.skill ?? "Video practice";
+    const item: ItemSeed = {
+      id: newId(),
+      name: title,
+      category: a.skill ?? "Practice",
+      cadence: { kind: a.skillOften },
+    };
+    if (video !== undefined) {
+      item.bvSource = {
+        showId: `youtube-${video.id}`,
+        showTitle: title,
+        steps: [{ nodeId: PART_NODE, title: "Practice part", videoId: video.id, ...rangeOf(video) }],
+      };
+      loops.push({ itemId: item.id, nodeId: PART_NODE, playerUrl: partLink(playerBase, video, title) });
+    }
+    items.push(item);
+  }
+
+  if (a.kind === "task" && a.task !== undefined) {
+    for (const p of a.parts) {
+      items.push({
+        id: newId(),
+        name: p.name,
+        category: a.task,
+        cadence: {
+          kind: a.taskOften,
+          ...(a.taskOften === "daily" && p.time !== undefined ? { atTime: p.time } : {}),
+        },
+      });
+    }
+  }
+  return { items, loops };
+}
+
+function rangeOf(v: VideoAnswer): { start?: number; end?: number } {
+  return {
+    ...(v.start !== undefined ? { start: v.start } : {}),
+    ...(v.end !== undefined ? { end: v.end } : {}),
+  };
+}
+
+// ── Reading what was typed ───────────────────────────────────────────────────
+
+const BARE_ID = /^[A-Za-z0-9_-]{11}$/;
+
+/** The video id in a YouTube link (watch, youtu.be, shorts, embed, live) or a bare id; undefined
+ * for anything else. */
+export function youtubeId(input: string): string | undefined {
+  const s = input.trim();
+  if (BARE_ID.test(s)) return s;
+  let u: URL;
+  try {
+    u = new URL(s);
+  } catch {
+    return undefined;
+  }
+  const host = u.hostname.replace(/^(www|m|music)\./, "");
+  let id: string | undefined;
+  if (host === "youtu.be") id = u.pathname.split("/")[1];
+  else if (host === "youtube.com" || host === "youtube-nocookie.com") {
+    const v = u.searchParams.get("v");
+    if (v !== null) id = v;
+    else {
+      const parts = u.pathname.split("/").filter(Boolean);
+      const i = parts.findIndex((p) => ["embed", "shorts", "live", "v"].includes(p));
+      id = i >= 0 ? parts[i + 1] : undefined;
+    }
+  }
+  return id !== undefined && BARE_ID.test(id) ? id : undefined;
+}
+
+const SECONDS = /^\d+(\.\d+)?$/;
+const MIN_SEC = /^(\d+):([0-5]?\d(\.\d+)?)$/;
+
+/** A time typed as seconds (`75`) or minutes and seconds (`1:15`), in seconds. Undefined for
+ * anything else; an empty field is "not given", which the caller handles. */
+export function parseTime(text: string): number | undefined {
+  const s = text.trim();
+  if (SECONDS.test(s)) return Number(s);
+  const m = MIN_SEC.exec(s);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : undefined;
+}

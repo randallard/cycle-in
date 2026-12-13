@@ -3,6 +3,7 @@ import { compareEvents } from "./events";
 import type { LogEntryState, State } from "./types";
 import { emptyState } from "./types";
 import { dayKey } from "./time";
+import { isWebLink } from "./checkin";
 
 /** Fold an event *set* into state (ADR-0003). Deduplicates by event id, sorts
  * by (at, id), applies retractions, then folds — so the result depends only on
@@ -187,6 +188,28 @@ export function reduce(events: readonly CycleEvent[]): State {
       case "bv-node-advanced": {
         const it = state.items[e.itemId];
         if (it) it.currentNodeId = e.nodeId;
+        break;
+      }
+      case "loop-step-set": {
+        // Payloads are only envelope-checked on import, so a malformed one is skipped here. Only a
+        // step of the item's own show, and a web address (ADR-0017), can be looped.
+        const it = state.items[e.itemId];
+        const nodeId: unknown = e.nodeId;
+        const playerUrl: unknown = e.playerUrl;
+        if (
+          it &&
+          typeof nodeId === "string" &&
+          typeof playerUrl === "string" &&
+          isWebLink(playerUrl) &&
+          (it.bvSource?.steps ?? []).some((s) => s.nodeId === nodeId)
+        ) {
+          it.loop = { nodeId, playerUrl };
+        }
+        break;
+      }
+      case "loop-step-cleared": {
+        const it = state.items[e.itemId];
+        if (it) delete it.loop;
         break;
       }
       case "event-retracted":

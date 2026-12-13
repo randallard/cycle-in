@@ -6,6 +6,16 @@ _Last updated: 2026-12-13_
 
 **Standards:** last compliance review 2026-11-01: compliant apart from currency, 1 gap, fixed on `compliance-2026-11-01` (ADRs 1018/1019 and their skill text inherited); a second, ADR-0004's Status, withdrawn: the repo's partial-supersession convention already covers it ([note](compliance/2026-11-01.md))
 
+**2026-12-13 (3): the QuickStart walkthrough (O1–O3) and C2, committed after Ryan's phone run** ([journal](journal/2026-12-13-1-quickstart-walkthrough.md), [ADR-0024](adr/0024-the-quickstart-writes-only-what-the-add-form-and-c2-already-write.md), [ADR-0023](adr/0023-a-looping-step-opens-from-the-shows-pasted-player-link.md)). An empty cycle-in opens on "Welcome to cycle-in. Want help getting started?" and walks a skill, a task (in parts, with times) or a video (a link and the part to practise) through to the same events the add form and C2 write. Ryan's water habit was its first test (*"the first task looks good do commit"*). That run found two things, both fixed:
+- **"Add these" did nothing on his phone.** Plain http on the home network isn't a secure context, so `crypto.randomUUID` was undefined. Every id now comes from `src/shell/ids.ts` `newId()`, with a `getRandomValues` fallback.
+- **The grey examples read as answers.** They now say "e.g.", and a blank part is skipped.
+
+The same evening reshaped the stories: "concern" is now **effort**; B2 is the compromise (category names with parent, label and rename events); new **Epic R** (R1 research notebook, R2 publish on GitHub Pages, R3 where I left off, R4 review, R5 a few free minutes); O6, D6 and B2a. Build order B2 → R1 → R3 → R5 → O6 → D1 + R2 → B2a → R4 → D6. 160 unit, 30 e2e.
+
+**The stance review is deferred** at Ryan's request (2026-12-13: *"I want to put the review off a bit"*). The last one was 2026-10-31, and docs hygiene warns that one is due.
+
+**Next:** B2's ADR (the compromise), then B2 itself; C5 is still open.
+
 **2026-12-13 (2): ADR-1025 taken from the template** ([journal](journal/2026-12-13-2-adr-1025-security-fixes-wait-out-the-age-gate.md), [ADR-1025](adr/1025-security-fixes-wait-out-the-age-gate-by-default.md)). This was Ryan's top priority of the day. A security fix now waits out the one-day age gate unless we're exposed and it's urgent. Renovate's security PRs keep the wait (`vulnerabilityAlerts`), and the conventions skill says to run `pnpm audit --fix` only with `--no-add-release-age-exclusions`. `pnpm audit` was clean and Dependabot alerts are on, so no lockfile change was needed. **Next:** the dev steps below.
 
 **2026-12-13 (1): onboarding is the next priority, after the loop work** (Ryan, 2026-12-13). New stories in [`stories.md`](stories.md):
@@ -15,6 +25,8 @@ _Last updated: 2026-12-13_
 - C2 (loop a step of a show) is built on branch `c2-loop-step`, uncommitted, and waits on Ryan's try.
 
 **Next:** Ryan tries C2, then commit and PR; then O1 → O2 → O3; then Epic P.
+
+**2026-12-06 (1): C2 built, a looping step as a task** ([journal](journal/2026-12-06-1-c2-a-looping-step-as-a-task.md), [ADR-0023](adr/0023-a-looping-step-opens-from-the-shows-pasted-player-link.md)). On an imported time-option's page, "loop this" on a step asks once for the show's player link (Ryan's choice), and Start then opens `…&loop=1#<step>` in a new tab. New events `loop-step-set` and `loop-step-cleared`; `src/core/loop.ts` with 5 properties. 147 unit, 18 e2e (3 clean runs, with a new axe check). **On branch `c2-loop-step`, not yet committed: Ryan checks it in the app first.** **Next:** Ryan's check in the dev server; commit, PR, merge; then C5.
 
 **2026-12-04 (6): C4 and C1 merged.** C4 is #55 (`52316a9`). In branching-video, C1 is #78 (`faa4890`) and the fix for cuts within one video is #80 (`eeb058d`). The repo's "Allow auto-merge" setting is now on (Ryan, 2026-12-04; the option ADR-1023 leaves to the repo), so Renovate's routine PRs merge as soon as their required checks pass, and `gh pr merge --auto` queues a merge. **Next:** C2 (a looping step as a task), which opens a C1 loop link from a time-option. See `stories.md`.
 

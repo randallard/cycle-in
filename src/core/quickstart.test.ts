@@ -1,0 +1,274 @@
+// Stories O1–O3 (ADR-0024): the QuickStart walkthrough's reducer and what its answers add.
+import { describe, expect, it } from "vitest";
+import fc from "fast-check";
+import type { CycleEvent } from "./events";
+import { startLink } from "./loop";
+import type { Walk, WalkAction } from "./quickstart";
+import { finished, parseTime, plan, startWalk, walk, youtubeId } from "./quickstart";
+import { reduce } from "./reduce";
+
+const PLAYER = "https://randallard.github.io/branching-video/player.html";
+const ID = "aqz-KE-bpKQ";
+
+const often = fc.constantFrom("daily" as const, "weekly" as const, "monthly" as const, "one-off" as const);
+const text = fc.oneof(fc.constantFrom("", "  ", "Cello", "Water", "x".repeat(200)), fc.string({ maxLength: 30 }));
+const time = fc.option(fc.record({ hour: fc.integer({ min: -1, max: 24 }), minute: fc.integer({ min: -1, max: 60 }) }), {
+  nil: undefined,
+});
+const seconds = fc.option(fc.oneof(fc.integer({ min: -5, max: 400 }), fc.constant(Number.NaN)), { nil: undefined });
+
+const action: fc.Arbitrary<WalkAction> = fc.oneof(
+  fc.constantFrom<WalkAction>(
+    { type: "walk" },
+    { type: "skip" },
+    { type: "no-skill" },
+    { type: "confirm" },
+    { type: "back" },
+    { type: "close" },
+    { type: "shape", inParts: true },
+    { type: "shape", inParts: false },
+    { type: "what", kind: "task" },
+    { type: "what", kind: "video" },
+    { type: "what", kind: "none" }
+  ),
+  text.map((name): WalkAction => ({ type: "skill", name })),
+  text.map((name): WalkAction => ({ type: "task", name })),
+  often.map((o): WalkAction => ({ type: "often", often: o })),
+  fc.oneof(fc.constant(ID), text).map((id): WalkAction => ({ type: "video", id })),
+  fc.record({ start: seconds, end: seconds }).map((r): WalkAction => ({ type: "range", ...r })),
+  fc
+    .array(fc.record({ name: text, time }), { maxLength: 3 })
+    .map((parts): WalkAction => ({ type: "parts", parts: parts.map((p) => (p.time ? p : { name: p.name })) }))
+);
+
+const run = (actions: readonly WalkAction[], from: Walk = startWalk): Walk => actions.reduce(walk, from);
+const reachable = fc.array(action, { maxLength: 25 }).map((as) => run(as));
+
+/** A walkthrough answered all the way through with valid answers, any branch, possibly with some
+ * going back on the way (which keeps answers, so the finish is the same). */
+const completed: fc.Arbitrary<Walk> = fc
+  .record({
+    skill: fc.option(fc.constantFrom("Cello", "Piano", "Spanish"), { nil: undefined }),
+    skillOften: often,
+    kind: fc.constantFrom("task" as const, "video" as const, "none" as const),
+    task: fc.constantFrom("Water glass", "Stretch"),
+    taskOften: often,
+    inParts: fc.boolean(),
+    parts: fc.array(
+      fc.record({
+        name: fc.constantFrom("Set out a glass", "Drink it", "Stretch"),
+        time: fc.option(fc.record({ hour: fc.integer({ min: 0, max: 23 }), minute: fc.integer({ min: 0, max: 59 }) }), {
+          nil: undefined,
+        }),
+      }),
+      { minLength: 1, maxLength: 3 }
+    ),
+    start: fc.option(fc.integer({ min: 0, max: 100 }), { nil: undefined }),
+    length: fc.option(fc.integer({ min: 1, max: 100 }), { nil: undefined }),
+  })
+  .map((r) => {
+    const as: WalkAction[] = [{ type: "walk" }];
+    if (r.skill !== undefined) as.push({ type: "skill", name: r.skill }, { type: "often", often: r.skillOften });
+    else as.push({ type: "no-skill" });
+    as.push({ type: "what", kind: r.kind });
+    if (r.kind === "task") {
+      as.push({ type: "task", name: r.task }, { type: "often", often: r.taskOften });
+      if (r.taskOften === "daily") {
+        const parts = (r.inParts ? r.parts : r.parts.slice(0, 1)).map((p) => (p.time ? p : { name: p.name }));
+        as.push({ type: "shape", inParts: r.inParts }, { type: "parts", parts });
+      }
+    } else if (r.kind === "video") {
+      as.push(
+        { type: "video", id: ID },
+        { type: "range", start: r.start, end: r.length === undefined ? undefined : (r.start ?? 0) + r.length }
+      );
+    }
+    as.push({ type: "confirm" });
+    return run(as);
+  });
+
+describe("the walkthrough reducer (O1–O3)", () => {
+  it("can always be put away, from anywhere", () => {
+    fc.assert(
+      fc.property(reachable, (w) => {
+        expect(finished(walk(w, { type: "close" }))).toBe(true);
+      })
+    );
+  });
+
+  it("once done or put away, nothing moves it", () => {
+    fc.assert(
+      fc.property(reachable, action, (w, a) => {
+        fc.pre(finished(w));
+        expect(walk(w, a)).toBe(w);
+      })
+    );
+  });
+
+  it("going back never changes an answer, and lands on the step before", () => {
+    fc.assert(
+      fc.property(reachable, (w) => {
+        fc.pre(!finished(w) && w.back.length > 0);
+        const b = walk(w, { type: "back" });
+        expect(b.answers).toEqual(w.answers);
+        expect(b.step).toBe(w.back[w.back.length - 1]);
+        expect(b.back).toEqual(w.back.slice(0, -1));
+      })
+    );
+  });
+
+  it("every step it reaches has a way on: answering it with something valid moves it", () => {
+    const answer: Record<string, WalkAction> = {
+      welcome: { type: "walk" },
+      skill: { type: "skill", name: "Cello" },
+      "skill-often": { type: "often", often: "daily" },
+      what: { type: "what", kind: "none" },
+      task: { type: "task", name: "Water" },
+      "task-often": { type: "often", often: "daily" },
+      "task-shape": { type: "shape", inParts: false },
+      "task-parts": { type: "parts", parts: [{ name: "Drink water" }] },
+      video: { type: "video", id: ID },
+      "video-part": { type: "range" },
+      review: { type: "confirm" },
+    };
+    fc.assert(
+      fc.property(reachable, (w) => {
+        fc.pre(!finished(w));
+        const a = answer[w.step];
+        expect(a).toBeDefined();
+        if (a !== undefined) expect(walk(w, a).step).not.toBe(w.step);
+      })
+    );
+  });
+
+  it("an answer that isn't valid changes nothing", () => {
+    const at = (actions: WalkAction[]) => run(actions);
+    const skill = at([{ type: "walk" }]);
+    for (const bad of ["", "   ", "x".repeat(61)]) expect(walk(skill, { type: "skill", name: bad })).toBe(skill);
+    const video = at([{ type: "walk" }, { type: "no-skill" }, { type: "what", kind: "video" }]);
+    expect(walk(video, { type: "video", id: "https://youtu.be/aqz-KE-bpKQ" })).toBe(video);
+    const part = walk(video, { type: "video", id: ID });
+    expect(walk(part, { type: "range", start: 30, end: 30 })).toBe(part);
+    expect(walk(part, { type: "range", start: -1 })).toBe(part);
+    const parts = at([
+      { type: "walk" },
+      { type: "no-skill" },
+      { type: "what", kind: "task" },
+      { type: "task", name: "Water" },
+      { type: "often", often: "daily" },
+      { type: "shape", inParts: true },
+    ]);
+    expect(walk(parts, { type: "parts", parts: [] })).toBe(parts);
+    expect(walk(parts, { type: "parts", parts: [{ name: "Drink", time: { hour: 24, minute: 0 } }] })).toBe(parts);
+  });
+});
+
+/** The events the app writes for a plan: each item, then its loop. */
+function eventsOf(w: Walk): CycleEvent[] {
+  let n = 0;
+  const p = plan(w.answers, PLAYER, () => `item-${String(++n)}`);
+  const at = "2026-12-13T00:00:00.000Z";
+  return [
+    ...p.items.map((item, i): CycleEvent => ({ id: `add-${String(i)}`, at, v: 1, kind: "item-added", item })),
+    ...p.loops.map((l, i): CycleEvent => ({ id: `loop-${String(i)}`, at, v: 1, kind: "loop-step-set", ...l })),
+  ];
+}
+
+describe("what the answers add", () => {
+  it("Ryan's water habit: two daily parts at their times, in one category (his first real test)", () => {
+    const w = run([
+      { type: "walk" },
+      { type: "no-skill" },
+      { type: "what", kind: "task" },
+      { type: "task", name: "Water glass" },
+      { type: "often", often: "daily" },
+      { type: "shape", inParts: true },
+      {
+        type: "parts",
+        parts: [
+          { name: "Set out a glass of water", time: { hour: 21, minute: 0 } },
+          { name: "Drink the glass of water", time: { hour: 7, minute: 0 } },
+        ],
+      },
+      { type: "confirm" },
+    ]);
+    expect(w.step).toBe("done");
+    const items = Object.values(reduce(eventsOf(w)).items);
+    expect(items.map((i) => [i.name, i.category, i.cadence])).toEqual([
+      ["Set out a glass of water", "Water glass", { kind: "daily", atTime: { hour: 21, minute: 0 } }],
+      ["Drink the glass of water", "Water glass", { kind: "daily", atTime: { hour: 7, minute: 0 } }],
+    ]);
+  });
+
+  it("a skill with a video: Start opens branching-video looping that part (O3b)", () => {
+    const w = run([
+      { type: "walk" },
+      { type: "skill", name: "Cello" },
+      { type: "often", often: "daily" },
+      { type: "what", kind: "video" },
+      { type: "video", id: ID },
+      { type: "range", start: 90, end: 105 },
+      { type: "confirm" },
+    ]);
+    const items = Object.values(reduce(eventsOf(w)).items);
+    expect(items).toHaveLength(1);
+    const cello = items[0];
+    expect(cello?.name).toBe("Cello");
+    expect(cello && startLink(cello)).toBe(`${PLAYER}?v=${ID}&start=90&end=105&title=Cello&loop=1#part`);
+  });
+
+  it("any finished walkthrough's plan is accepted by the reducer whole: every item and every loop", () => {
+    fc.assert(
+      fc.property(completed, (w) => {
+        expect(w.step).toBe("done");
+        const events = eventsOf(w);
+        const state = reduce(events);
+        const added = events.filter((e) => e.kind === "item-added");
+        expect(Object.keys(state.items)).toHaveLength(added.length);
+        for (const e of events) if (e.kind === "loop-step-set") expect(state.items[e.itemId]?.loop).toBeDefined();
+        expect(added.length).toBeGreaterThanOrEqual(w.answers.kind === "none" && w.answers.skill === undefined ? 0 : 1);
+      })
+    );
+  });
+
+  it("only the branch last chosen counts: a task never carries a video, and none adds no task", () => {
+    fc.assert(
+      fc.property(reachable, (w) => {
+        const p = plan(w.answers, PLAYER, () => "x");
+        if (w.answers.kind !== "video") expect(p.loops).toHaveLength(0);
+        if (w.answers.kind !== "task") expect(p.items.length).toBeLessThanOrEqual(1);
+      })
+    );
+  });
+});
+
+describe("reading what was typed", () => {
+  it("finds the id in every kind of YouTube link, and nowhere else", () => {
+    for (const link of [
+      ID,
+      `https://www.youtube.com/watch?v=${ID}&t=30`,
+      `https://m.youtube.com/watch?v=${ID}`,
+      `https://youtu.be/${ID}?si=abc`,
+      `https://youtube.com/shorts/${ID}`,
+      `https://www.youtube.com/embed/${ID}`,
+      `https://www.youtube.com/live/${ID}`,
+    ]) {
+      expect(youtubeId(link)).toBe(ID);
+    }
+    for (const bad of ["", "cello", `https://example.com/watch?v=${ID}`, "https://youtu.be/short", `javascript:${ID}`]) {
+      expect(youtubeId(bad)).toBeUndefined();
+    }
+  });
+
+  it("reads seconds and m:ss alike", () => {
+    expect(parseTime("90")).toBe(90);
+    expect(parseTime("1:30")).toBe(90);
+    expect(parseTime("1:30.5")).toBe(90.5);
+    for (const bad of ["", "-1", "1:75", "soon"]) expect(parseTime(bad)).toBeUndefined();
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 600 }), fc.integer({ min: 0, max: 59 }), (m, s) => {
+        expect(parseTime(`${String(m)}:${String(s).padStart(2, "0")}`)).toBe(m * 60 + s);
+      })
+    );
+  });
+});

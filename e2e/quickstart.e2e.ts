@@ -1,0 +1,166 @@
+// Stories O1–O3 (ADR-0024): the QuickStart walkthrough, from an empty cycle-in to items that are due.
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+
+const card = (page: Page) => page.locator(".qs-card");
+const heading = (page: Page) => card(page).getByRole("heading");
+const choose = (page: Page, name: string) => card(page).getByRole("button", { name, exact: true }).click();
+
+async function expectNoViolations(page: Page): Promise<void> {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze();
+  expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+}
+
+test("an empty cycle-in opens on the welcome, and I'll find my way is remembered", async ({ page }) => {
+  await page.goto("./");
+  await expect(heading(page)).toHaveText("Welcome to cycle-in");
+  await expectNoViolations(page);
+  await choose(page, "I'll find my way");
+  await expect(page.getByText("Nothing in rotation yet")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Nothing in rotation yet")).toBeVisible();
+  // It can be opened again from the board.
+  await page.getByRole("button", { name: "Walk me through it" }).click();
+  await expect(heading(page)).toHaveText("Welcome to cycle-in");
+});
+
+test("Ryan's water habit: two daily parts at 9 pm and 7 am, in one category (his first test)", async ({ page }) => {
+  await page.goto("./");
+  await choose(page, "Walk me through it");
+  await expect(heading(page)).toHaveText("Got a skill you'd like to build?");
+  await choose(page, "Not right now");
+  await choose(page, "A task");
+  await card(page).getByLabel("Task").fill("Water glass");
+  await choose(page, "Next");
+  await expect(heading(page)).toHaveText("How often?");
+  await choose(page, "Every day");
+  await choose(page, "In parts");
+  await expect(heading(page)).toHaveText("What are the parts, and when?");
+  await expectNoViolations(page);
+
+  await card(page).getByLabel("Part 1").fill("Set out a glass of water");
+  await card(page).locator('input[name="part-time-0"]').fill("21:00");
+  await card(page).getByLabel("Part 2").fill("Drink the glass of water");
+  await card(page).locator('input[name="part-time-1"]').fill("07:00");
+  await choose(page, "Next");
+
+  await expect(heading(page)).toHaveText("Here's what I'll add");
+  await expect(card(page).locator("li")).toHaveText([
+    "Set out a glass of water in Water glass, every day at 21:00",
+    "Drink the glass of water in Water glass, every day at 07:00",
+  ]);
+  await expectNoViolations(page);
+  await choose(page, "Add these");
+  await expect(heading(page)).toHaveText("You're set up");
+  await expect(card(page)).toContainText("doesn't send reminders yet");
+  await choose(page, "Go to my list");
+
+  await expect(page.getByRole("link", { name: "Set out a glass of water" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Drink the glass of water" })).toBeVisible();
+  await page.reload();
+  await expect(page.locator(".qs-card")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Drink the glass of water" })).toBeVisible();
+});
+
+test("a skill with a video: Start opens branching-video looping that part (O3b)", async ({ page, context }) => {
+  await page.goto("./");
+  await choose(page, "Walk me through it");
+  await card(page).getByLabel("Skill").fill("Cello");
+  await choose(page, "Next");
+  await expect(heading(page)).toHaveText("How often do you want to come back to Cello?");
+  await choose(page, "Every day");
+  await choose(page, "A video");
+
+  // Not a YouTube link: it says so and stays.
+  await card(page).getByLabel("Link").fill("https://example.com/song");
+  await choose(page, "Next");
+  await expect(card(page).getByRole("alert")).toContainText("doesn't look like a YouTube link");
+  await card(page).getByLabel("Link").fill("https://youtu.be/aqz-KE-bpKQ?si=share");
+  await choose(page, "Next");
+
+  await expect(heading(page)).toHaveText("Which part do you want to practise?");
+  await card(page).getByLabel("From").fill("1:45");
+  await card(page).getByLabel("To").fill("1:30");
+  await choose(page, "Next");
+  await expect(card(page).getByRole("alert")).toContainText("The end has to come after the start");
+  await card(page).getByLabel("From").fill("1:30");
+  await card(page).getByLabel("To").fill("1:45");
+  await choose(page, "Next");
+  await choose(page, "Add these");
+  await choose(page, "Go to my list");
+
+  await page.getByRole("link", { name: "Cello" }).click();
+  await expect(page.locator(".panel.steps")).toContainText("Start opens Practice part on a loop");
+  await context.route("https://randallard.github.io/**", (route) => route.fulfill({ status: 200, body: "player" }));
+  const [tab] = await Promise.all([
+    context.waitForEvent("page"),
+    page.locator(".detail").getByRole("button", { name: "Start" }).click(),
+  ]);
+  await tab.waitForLoadState();
+  expect(tab.url()).toBe(
+    "https://randallard.github.io/branching-video/player.html?v=aqz-KE-bpKQ&start=90&end=105&title=Cello&loop=1#part"
+  );
+});
+
+test("Back keeps what was typed, and Close puts it away without adding anything", async ({ page }) => {
+  await page.goto("./");
+  await choose(page, "Walk me through it");
+  await card(page).getByLabel("Skill").fill("Piano");
+  await choose(page, "Next");
+  await page.locator(".quickstart nav").getByRole("button", { name: "← Back" }).click();
+  await expect(card(page).getByLabel("Skill")).toHaveValue("Piano");
+  await page.locator(".quickstart nav").getByRole("button", { name: "Close" }).click();
+  await expect(page.getByText("Nothing in rotation yet")).toBeVisible();
+});
+
+// 2026-12-13: on Ryan's phone (plain http over the home network, so not a secure context) "Add these"
+// did nothing: crypto.randomUUID is undefined there and every write threw. This runs the page the
+// way his phone saw it.
+test("Add these works where the page isn't a secure context (a phone on the dev server)", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "isSecureContext", { value: false });
+    Object.defineProperty(Crypto.prototype, "randomUUID", { value: undefined });
+  });
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("./");
+  await choose(page, "Walk me through it");
+  await choose(page, "Not right now");
+  await choose(page, "A task");
+  await card(page).getByLabel("Task").fill("Water glass");
+  await choose(page, "Next");
+  await choose(page, "Every day");
+  await choose(page, "In parts");
+  await card(page).getByLabel("Part 1").fill("Set out a glass of water");
+  await card(page).locator('input[name="part-time-0"]').fill("21:00");
+  await card(page).getByLabel("Part 2").fill("Drink the glass of water");
+  await card(page).locator('input[name="part-time-1"]').fill("07:00");
+  await choose(page, "Next");
+  await choose(page, "Add these");
+  await expect(heading(page)).toHaveText("You're set up");
+  await choose(page, "Go to my list");
+  await expect(page.getByRole("link", { name: "Drink the glass of water" })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+// Ryan, 2026-12-13: the grey example text read as filled in, and leaving it gave "fill in the blanks".
+// Examples are now marked "e.g.", a blank part is skipped, and no parts at all says why.
+test("a part left blank is skipped, and no parts at all says the grey text is only an example", async ({ page }) => {
+  await page.goto("./");
+  await choose(page, "Walk me through it");
+  await choose(page, "Not right now");
+  await choose(page, "A task");
+  await card(page).getByLabel("Task").fill("Stretch");
+  await choose(page, "Next");
+  await choose(page, "Every day");
+  await choose(page, "In parts");
+  await expect(card(page).getByLabel("Part 1")).toHaveAttribute("placeholder", "e.g. set out a glass of water");
+  await choose(page, "Next");
+  await expect(card(page).getByRole("alert")).toHaveText("Name at least one part. The grey text is only an example.");
+  await card(page).getByLabel("Part 1").fill("30 seconds of stretching");
+  await choose(page, "Next");
+  await expect(card(page).locator("li")).toHaveText(["30 seconds of stretching in Stretch, every day"]);
+});

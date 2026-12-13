@@ -19,6 +19,7 @@ TypeScript syntax tree, so comments and strings don't count), and CI runs it.
 | `src/ui/app.ts` | 6 |
 | `src/core/bundle.test.ts` | 2 |
 | `src/core/core.test.ts` | 2 |
+| `src/core/loop.test.ts` | 1 |
 
 There are no `any`s.
 
@@ -44,6 +45,7 @@ There are no `any`s.
 | `src/core/bundle.test.ts`, the generated events | `{ …, kind: "from-a-newer-version" } as unknown as CycleEvent` | A deliberately unknown kind, to test that it's tolerated. It can't be typed as a `CycleEvent`; that's the point. |
 | `src/core/bundle.test.ts`, "carries the envelope fields" | `JSON.parse(…) as Record<string, unknown>` | `JSON.parse` returns `any`. The test reads named keys and asserts their values, so a wrong shape fails the `expect`. |
 | `src/core/core.test.ts`, "tolerates a pre-widening bvSource" | `{ slug, nodeId } as unknown as BvSource` | The shape from before `steps` existed, which the type no longer allows. The test is that the reducer still tolerates it. |
+| `src/core/loop.test.ts`, "skips a malformed payload" | `{ …, kind: "loop-step-set", nodeId: 7 } as unknown as CycleEvent` | A payload of the wrong shape, as another device or an old bundle could carry; import only checks the envelope. The test is that the reducer skips it. |
 | `src/core/core.test.ts`, "unknown event kinds are counted" | `{ …, kind: "from-the-future" } as unknown as CycleEvent` | An event kind from a newer version, deliberately outside the union. The test is that it's counted, not fatal. |
 
 ## Removed rather than registered (2026-10-31)

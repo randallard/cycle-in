@@ -4,6 +4,13 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
+// The QuickStart (O1) opens an empty cycle-in on its welcome. These tests start from the board.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("cycle-in.quickstart-seen", "e2e");
+  });
+});
+
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
 async function expectNoViolations(page: Page): Promise<void> {
@@ -56,5 +63,47 @@ test("the history view", async ({ page }) => {
   await addItem(page, "Scales");
   await page.getByRole("link", { name: "History" }).click();
   await expect(page).toHaveURL(/#history/);
+  await expectNoViolations(page);
+});
+
+// Story C2: a show's steps, one of them looping, with the loop form open on another.
+test("an imported show's steps, with a loop set and the loop form open", async ({ page }) => {
+  const step = (nodeId: string, title: string) => ({ nodeId, title, videoId: "AAAAAAAAAAA", start: 0, end: 30 });
+  const events = [
+    {
+      id: "add",
+      at: "2026-12-06T00:00:00.000Z",
+      v: 1,
+      kind: "item-added",
+      item: {
+        id: "cello",
+        name: "Cello",
+        category: "music",
+        cadence: { kind: "daily" },
+        bvSource: { showId: "cello", showTitle: "Cello", steps: [step("verse", "Verse"), step("chorus", "Chorus")] },
+      },
+    },
+    {
+      id: "loop",
+      at: "2026-12-06T00:00:01.000Z",
+      v: 1,
+      kind: "loop-step-set",
+      itemId: "cello",
+      nodeId: "chorus",
+      playerUrl: "https://example.com/player.html?config=live/cello.json",
+    },
+  ];
+  page.on("dialog", (d) => void d.accept());
+  await page.goto("./");
+  await page.locator("#import-file").setInputFiles({
+    name: "cello.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({ format: "cycle-in-events", bundleVersion: 1, exportedAt: "2026-12-06T00:00:00.000Z", events })
+    ),
+  });
+  await page.getByRole("link", { name: "Cello" }).click();
+  await page.getByRole("button", { name: "loop this step: Verse" }).click();
+  await expect(page.locator('form[data-form="loop"]')).toBeVisible();
   await expectNoViolations(page);
 });
