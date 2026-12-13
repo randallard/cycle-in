@@ -330,7 +330,7 @@ get to them. One section is the **current loop**. The others are done or not yet
 **The design point these stories share:** sections live in **cycle-in's log**, as events. Every link
 is a branching-video `?v=` link (O3b, branching-video ADR-0042), so nothing needs publishing.
 - A **loop** is `?v=<id>&start=<s>&end=<e>&loop=1`.
-- A **play-through** is the same link from the first section's start to the current section's end,
+- A **play-through** is the same link from the first section's start (not 0:00) to the current section's end,
   without `loop`.
 - branching-video's Studio, which already scrubs and marks times, is the comfortable place to
   *mark* a section. Its time can also be typed in cycle-in.
@@ -356,9 +356,32 @@ own `?config=transfer`. On the dev servers they are on two ports, so it isn't.
 
 ### P4. Play it through now and then: Proposed 2026-12-13
 - Every so often, cycle-in suggests a **play-through** instead of the loop: from the start of the
-  piece to the end of the current section, played once. How often follows the cadence rules, and it
+  **first section** to the end of the current section, played once. The first section is the first
+  one marked, not 0:00, so a tutorial's intro is left out (Ryan, 2026-12-13: *"not necessarily from
+  0:00 though since some tutorials will have intro sections"*). How often follows the cadence rules, and it
   needs a rule of its own (an ADR) when built.
 - A play-through is a visit like any other (C3), so it shows in the history.
 
+### P5. Practice speed per section, later: Proposed 2026-12-13
+Ryan, 2026-12-13: *"sometimes sections will need to be played slower for a while then previous
+sections set back to the new sections speed for that playthrough but say for a song that has ten
+sections and im up to seven is want to maybe be speeding up the playthrough of 1-6 while taking 1-7
+slower and then cycle up that way"*.
+- Each section has its own **practice speed**, which starts slow and goes up as it's learned. A
+  speed change is an event, so the history shows the climb.
+- A loop plays at its section's speed.
+- A play-through plays at the **slowest speed among the sections it covers**, so the earlier sections
+  drop back to the new one's speed. On section 7 of 10, cycle-in alternates between two kinds:
+  - **1–6 at their own, faster speed**, to push them up;
+  - **1–7 at section 7's slower speed**, to join the new section on.
+
+  As section 7 speeds up, so does the 1–7 play-through.
+- It needs branching-video's `?v=` link to take a speed (`&rate=0.75`, YouTube's
+  `setPlaybackRate`, limited to the rates `getAvailablePlaybackRates` lists, typically 0.25 to 2 in quarter steps). That would be a small
+  story there, like O3b.
+- *Open for Ryan:* should a section's speed go up by hand, or should cycle-in suggest the next step
+  after a few good days?
+
 **Order:** after the QuickStart (O1–O3). P1 → P3 give a piece with one looping section at a time.
-P2's Studio handoff and P4's play-through rule each need a decision when they're reached.
+P2's Studio handoff and P4's play-through rule each need a decision when they're reached. P5
+(speed) comes after P4.
