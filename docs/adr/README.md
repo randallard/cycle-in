@@ -107,6 +107,7 @@ That's the valuable part, and it's exactly what an in-place edit destroys.
 | [0030](0030-undo-a-done-retracts-what-it-wrote-from-the-status-line.md) | Undo a Done retracts exactly what the Done wrote, from the status line | Accepted |
 | [0033](0033-the-master-log-lists-item-events-from-the-live-event-log.md) | The master log lists item events from the live event log, so an undone Done leaves no row | Accepted |
 | [0034](0034-the-master-log-shows-each-item-change-as-its-own-row.md) | The master log shows each item change as its own row, with no collapsing | Accepted |
+| [0035](0035-the-public-site-is-its-own-repo-from-a-template-written-with-no-token.md) | The public site is its own repo from a template, written to with no token | Accepted |
 | [1000](1000-template-standards-adrs-are-inherited.md) | Template standards ADRs are inherited, numbered 1000 and up | Accepted |
 | [1001](1001-project-conventions-is-the-canonical-standard.md) | project-conventions is the canonical provable-code standard | Accepted |
 | [1002](1002-provable-is-a-four-rung-ladder.md) | "Provable" means a four-rung ladder, and a project claims only the rungs CI enforces | Accepted |

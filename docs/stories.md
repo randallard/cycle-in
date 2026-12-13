@@ -696,7 +696,7 @@ Checked on 2026-12-13, to confirm again when each story is built:
 - Buttondown's RSS-to-email can send to subscribers by tag. Its free tier (reported as 100
   subscribers) and its list export weren't confirmed from Buttondown itself.
 
-### W1. Start your public site: Proposed 2026-12-13
+### W1. Start your public site: Proposed 2026-12-13 ([ADR-0035](adr/0035-the-public-site-is-its-own-repo-from-a-template-written-with-no-token.md), Accepted)
 *As someone with a cycle-in, mine or a fork, I want to start my own public site in a few clicks, with
 no server and no password in cycle-in.*
 - **A template repo, `cycle-in-site`.** It carries the site build (GitHub Actions to Pages) and a
