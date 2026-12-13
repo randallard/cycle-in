@@ -640,7 +640,7 @@ have the item added back if you accidentally clicked done"*.
 
 **Order:** before T2, since T2's Remove reuses it. Small: one button and two retractions.
 
-### T4. The master log shows what happened to items: Proposed 2026-12-13
+### T4. The master log shows what happened to items: Proposed 2026-12-13 ([ADR-0031](adr/0031-the-master-log-lists-item-events-from-the-live-event-log.md), [ADR-0032](adr/0032-the-master-log-shows-each-item-change-as-its-own-row.md), both Proposed)
 *As someone looking back over a week, I want History's list to show what I did to items, not only
 the time I logged, so I can find when something was done, archived or changed.*
 
