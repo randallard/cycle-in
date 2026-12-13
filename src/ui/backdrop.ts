@@ -16,9 +16,20 @@ import {
   subjectAt,
 } from "../core/backdrop";
 import type { BackdropStyle, DialogAction, DialogState, Subject } from "../core/backdrop";
+import type { PhotoRecord } from "../core/photobundle";
+import {
+  EMAIL_SAFE_BYTES,
+  MAX_PHOTOS,
+  mergePhotos,
+  parsePhotos,
+  photosChanged,
+  photosFingerprint,
+  serializePhotos,
+  styleQuestion,
+} from "../core/photobundle";
 import { dayKey } from "../core/time";
 import type { Credit, Example, Hit } from "../core/photosearch";
-import { readLink, readPhoto } from "../shell/images";
+import { base64ToBlob, blobToBase64, readLink, readPhoto } from "../shell/images";
 import { newId } from "../shell/ids";
 import type { PhotoStore, StoredPhoto } from "../shell/photos";
 import { creditHtml, esc } from "./format";
@@ -40,6 +51,9 @@ export interface Backdrop {
   addFile(file: Blob): Promise<string | undefined>;
   addExample(ex: Example, base: string): Promise<string | undefined>;
   addHit(hit: Hit): Promise<string | undefined>;
+  /** Story M4: import a photos file (from the board's Import button); the dialog opens to say how
+   * it went, and to ask about the style. */
+  importPhotos(text: string): void;
 }
 
 const STYLE_KEY = "cycle-in.backdrop-style";
@@ -58,6 +72,27 @@ const SHOWN_KEY = "cycle-in.backdrop-shown";
 /** How often an open app checks whether the day has changed (story M2). */
 const DAY_CHECK_MS = 60_000;
 
+/** Story M4: the photos' fingerprint at their last backup (`photosFingerprint`). */
+const BACKED_UP_KEY = "cycle-in.photos-backed-up";
+
+const read = (key: string): string | undefined => {
+  try {
+    return localStorage.getItem(key) ?? undefined;
+  } catch {
+    return undefined;
+  }
+};
+const write = (key: string, value: string): void => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* private mode: it holds until the page closes */
+  }
+};
+
+const mb = (bytes: number): string => `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+const plural = (n: number, one: string, many: string): string => `${String(n)} ${n === 1 ? one : many}`;
+
 function readStyle(): BackdropStyle {
   try {
     return parseStyle(localStorage.getItem(STYLE_KEY));
@@ -70,6 +105,9 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
   const html = document.documentElement;
   let photos: StoredPhoto[] = [...(await store.all())];
   let style = readStyle();
+  /** Whether this device has ever chosen a style (M4's question offers all three if not). */
+  let styleChosen = read(STYLE_KEY) !== undefined;
+  let backedUp = read(BACKED_UP_KEY);
   let ds: DialogState = DIALOG_START;
   const urls = new Map<string, string>();
 
@@ -259,6 +297,119 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
       </section>`;
   }
 
+  const changed = (): boolean => photosChanged(photosFingerprint(photos), backedUp);
+
+  function askHtml(): string {
+    const q = ds.ask;
+    if (q === undefined) return "";
+    const there = STYLE_LABEL[q.there].toLowerCase();
+    const answer = (s: BackdropStyle, label: string): string =>
+      `<button type="button" class="do" data-bg="answer" data-style="${s}">${esc(label)}</button>`;
+    if (q.here !== undefined) {
+      const here = STYLE_LABEL[q.here].toLowerCase();
+      return `<section class="bgd-ask" aria-labelledby="bgd-ask-title">
+        <p id="bgd-ask-title">Your other device shows photos as ${esc(there)}; this one uses ${esc(here)}.</p>
+        <p class="bgd-add">${answer(q.here, `Keep ${here}`)}${answer(q.there, `Switch to ${there}`)}</p></section>`;
+    }
+    return `<section class="bgd-ask" aria-labelledby="bgd-ask-title">
+      <p id="bgd-ask-title">Your other device shows photos as ${esc(there)}. How should this one show them?</p>
+      <p class="bgd-add">${BACKDROP_STYLES.map((s) => answer(s, STYLE_LABEL[s])).join("")}</p></section>`;
+  }
+
+  function setStyle(s: BackdropStyle): void {
+    style = s;
+    styleChosen = true;
+    write(STYLE_KEY, style);
+    apply();
+  }
+
+  async function exportPhotos(): Promise<void> {
+    if (photos.length === 0) return;
+    const records: PhotoRecord[] = [];
+    for (const p of [...photos].sort((a, b) => (a.addedAt < b.addedAt ? -1 : 1))) {
+      records.push({
+        id: p.id,
+        addedAt: p.addedAt,
+        width: p.width,
+        height: p.height,
+        subject: p.subject,
+        ...(p.link !== undefined ? { link: p.link } : {}),
+        ...(p.credit !== undefined ? { credit: p.credit } : {}),
+        ...(p.blob !== undefined ? { jpeg: await blobToBase64(p.blob) } : {}),
+      });
+    }
+    const now = new Date();
+    const file = new Blob([serializePhotos(records, style, now.toISOString())], { type: "application/json" });
+    const url = URL.createObjectURL(file);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `cycle-in-photos-${dayKey(now)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    backedUp = photosFingerprint(photos);
+    write(BACKED_UP_KEY, backedUp);
+    const big = file.size > EMAIL_SAFE_BYTES ? " That's more than some email services take (20 MB), so save it to a folder you sync instead." : "";
+    step({
+      type: "said",
+      text: `Backed up ${plural(records.length, "photo", "photos")} in one file (${mb(file.size)}). Import it on another device to bring them across.${big}`,
+      error: false,
+    });
+  }
+
+  async function importPhotos(raw: string): Promise<void> {
+    step({ type: "add-started" });
+    let file;
+    try {
+      file = parsePhotos(raw);
+    } catch (e) {
+      step({ type: "add-failed", text: e instanceof Error ? e.message : "That file couldn't be read." });
+      return;
+    }
+    const m = mergePhotos(
+      photos.map((p) => p.id),
+      file.photos
+    );
+    let unreadable = file.skipped;
+    let got = 0;
+    for (const r of m.add) {
+      let p: StoredPhoto;
+      try {
+        const base = { id: r.id, addedAt: r.addedAt || new Date().toISOString(), subject: r.subject, ...(r.credit !== undefined ? { credit: r.credit } : {}) };
+        if (r.jpeg !== undefined) {
+          const pic = await readPhoto(base64ToBlob(r.jpeg));
+          p = { ...base, blob: pic.blob, width: pic.width, height: pic.height, tone: pic.tone, ...(r.link !== undefined ? { link: r.link } : {}) };
+        } else if (r.link !== undefined) {
+          p = { ...base, link: r.link, width: r.width, height: r.height };
+        } else {
+          unreadable++;
+          continue;
+        }
+      } catch {
+        unreadable++;
+        continue;
+      }
+      await store.put(p);
+      photos = [...photos, p];
+      got++;
+    }
+    // Everything here came from this file, just as it is there: that's backed up already.
+    const inFile = photosFingerprint(file.photos.filter((r) => photos.some((p) => p.id === r.id)));
+    if (inFile === photosFingerprint(photos)) {
+      backedUp = inFile;
+      write(BACKED_UP_KEY, inFile);
+    }
+    if (shown === undefined || !photos.some((p) => p.id === shown)) another();
+    apply();
+    const parts = [
+      got > 0 ? `Added ${plural(got, "photo", "photos")}.` : "No new photos.",
+      m.already > 0 ? `${plural(m.already, "was", "were")} already here.` : "",
+      m.over > 0 ? `${plural(m.over, "didn't", "didn't")} fit: a device holds at most ${String(MAX_PHOTOS)}.` : "",
+      unreadable > 0 ? `${plural(unreadable, "couldn't", "couldn't")} be read.` : "",
+    ].filter((x) => x !== "");
+    const ask = styleQuestion(file.style, styleChosen ? style : undefined);
+    step({ type: "imported", text: parts.join(" "), ...(ask !== undefined ? { ask } : {}) });
+  }
+
   function render(): void {
     const editing = ds.editing !== undefined ? photos.find((p) => p.id === ds.editing) : undefined;
     const list = [...photos]
@@ -305,7 +456,17 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
         </form>
       </section>
       <p class="status${msg?.error === true ? " error" : ""}" role="status">${esc(msg?.text ?? "")}</p>
-      ${photos.length > 0 ? `<h3>Your photos</h3><ul class="bgd-list">${list}</ul>` : ""}`;
+      ${askHtml()}
+      <section aria-labelledby="bgd-backup-title" class="bgd-backup">
+        <h3 id="bgd-backup-title">Back up and move</h3>
+        ${changed() ? `<p class="bgd-changed"><b>Your photos changed. Back them up?</b></p>` : ""}
+        <p class="qs-hint">Your photos go in a file of their own, apart from your other backups. Import it on another device to bring them across.</p>
+        <p class="bgd-add">
+          <button type="button" class="do" data-bg="export" ${photos.length === 0 || ds.busy ? "disabled" : ""}>Back up photos</button>
+          <label class="do bgd-upload">Import photos…<input type="file" accept=".json,application/json" data-bg="import" ${ds.busy ? "disabled" : ""} /></label>
+        </p>
+      </section>
+      ${photos.length > 0 ? `<h3>Your photos <small>(${String(photos.length)} of ${String(MAX_PHOTOS)})</small></h3><ul class="bgd-list">${list}</ul>` : ""}`;
   }
 
   type Made = { photo?: StoredPhoto; note?: string; fail?: string };
@@ -315,6 +476,11 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
     const say = (a: DialogAction): void => {
       if (!quiet) step(a);
     };
+    if (photos.length >= MAX_PHOTOS) {
+      const text = `You have ${String(MAX_PHOTOS)} photos. Remove one to add another.`;
+      say({ type: "add-failed", text });
+      return text;
+    }
     say({ type: "add-started" });
     try {
       const r = await make();
@@ -397,6 +563,17 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
       case "done-editing":
         step({ type: "done-editing" });
         return;
+      case "export":
+        void exportPhotos();
+        return;
+      case "answer": {
+        const chosen = BACKDROP_STYLES.find((x) => x === el.dataset.style);
+        if (chosen !== undefined) {
+          setStyle(chosen);
+          step({ type: "answered", text: `This device shows photos as ${STYLE_LABEL[chosen].toLowerCase()}.` });
+        }
+        return;
+      }
       case "edit":
         if (id !== undefined) {
           step({ type: "edit", id });
@@ -443,13 +620,13 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
     const t = e.target;
     if (!(t instanceof HTMLInputElement)) return;
     if (t.name === "bg-style") {
-      style = parseStyle(t.value);
-      try {
-        localStorage.setItem(STYLE_KEY, style);
-      } catch {
-        /* private mode: it holds until the page closes */
-      }
-      apply();
+      setStyle(parseStyle(t.value));
+      return;
+    }
+    if (t.dataset.bg === "import") {
+      const file = t.files?.[0];
+      t.value = "";
+      if (file !== undefined) void file.text().then(importPhotos);
       return;
     }
     if (t.dataset.bg === "upload") {
@@ -509,5 +686,10 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
         return fromFile(await res.blob(), ex.subject, ex.credit);
       }, true),
     addHit: (hit) => add(() => fromLink(hit.url, CENTRE, hit.credit), true),
+    importPhotos: (text) => {
+      render();
+      if (!dialog.open) dialog.showModal();
+      void importPhotos(text);
+    },
   };
 }

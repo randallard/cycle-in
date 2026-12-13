@@ -25,6 +25,7 @@ import type { Planned, Walk, WalkAction } from "../core/quickstart";
 import { MAX_CATEGORY, beginWalk, parseTime, plan, walk, youtubeId } from "../core/quickstart";
 import type { BackgroundHow } from "../core/quickstart";
 import { exampleByKey } from "../core/photosearch";
+import { PHOTOS_FORMAT, formatOf } from "../core/photobundle";
 import { searchPhotos } from "../shell/openverse";
 import { SEARCH_START, quickstartHtml } from "./quickstart";
 import type { BgSearch } from "./quickstart";
@@ -1165,7 +1166,23 @@ export async function startApp(
 
   async function doImport(file: File): Promise<void> {
     try {
-      const incoming = parseBundle(await file.text());
+      const text = await file.text();
+      // Story M4: photos have a file of their own; the one Import button takes either.
+      let json: unknown;
+      try {
+        json = JSON.parse(text);
+      } catch {
+        json = undefined;
+      }
+      if (formatOf(json) === PHOTOS_FORMAT) {
+        if (backdrop === undefined) say("This copy of cycle-in can't show photos, so it can't import them.", true);
+        else {
+          say("");
+          backdrop.importPhotos(text);
+        }
+        return;
+      }
+      const incoming = parseBundle(text);
       const known = new Set(events.map((e) => e.id));
       let added = 0;
       for (const e of incoming) {

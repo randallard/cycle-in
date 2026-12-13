@@ -109,3 +109,20 @@ export async function readLink(url: string): Promise<LinkResult> {
     return { kind: "failed", why: e instanceof Error ? e.message : "That link isn't a photo this browser can read." };
   }
 }
+
+/** A photo as base64 text, for the photos file (story M4). */
+export async function blobToBase64(blob: Blob): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let bin = "";
+  const CHUNK = 0x8000;
+  for (let i = 0; i < bytes.length; i += CHUNK) bin += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+  return btoa(bin);
+}
+
+/** The photo back from base64 text. Throws on text that isn't base64. */
+export function base64ToBlob(text: string, type = "image/jpeg"): Blob {
+  const bin = atob(text);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type });
+}

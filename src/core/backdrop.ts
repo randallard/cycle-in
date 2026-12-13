@@ -277,9 +277,17 @@ export function parseShown(text: string | null): Shown | undefined {
 
 // ── the Background dialog's own state (managed position, ADR-1017) ───────────────────────────
 
+/** Story M4: import's question about the style (`styleQuestion` in photobundle.ts). */
+export interface StyleAsk {
+  readonly there: BackdropStyle;
+  readonly here?: BackdropStyle;
+}
+
 export interface DialogState {
   /** The photo whose subject is being set, if any. */
   readonly editing?: string;
+  /** Import's question about the style, until it's answered or the dialog closes (M4). */
+  readonly ask?: StyleAsk;
   /** A photo is being read, resized or fetched; the add controls wait. */
   readonly busy: boolean;
   readonly message?: { readonly text: string; readonly error: boolean };
@@ -292,7 +300,11 @@ export type DialogAction =
   | { readonly type: "edit"; readonly id: string }
   | { readonly type: "done-editing" }
   | { readonly type: "removed"; readonly id: string }
-  | { readonly type: "closed" };
+  | { readonly type: "closed" }
+  /** Something to say that changes nothing else, such as a backup made (M4). */
+  | { readonly type: "said"; readonly text: string; readonly error: boolean }
+  | { readonly type: "imported"; readonly text: string; readonly ask?: StyleAsk }
+  | { readonly type: "answered"; readonly text: string };
 
 export const DIALOG_START: DialogState = { busy: false };
 
@@ -319,5 +331,13 @@ export function dialogReduce(s: DialogState, a: DialogAction): DialogState {
     }
     case "closed":
       return s.busy ? { busy: true } : DIALOG_START;
+    case "said":
+      return { ...s, message: { text: a.text, error: a.error } };
+    case "imported":
+      return { busy: false, message: { text: a.text, error: false }, ...(a.ask !== undefined ? { ask: a.ask } : {}) };
+    case "answered": {
+      const rest: DialogState = { busy: s.busy, message: { text: a.text, error: false } };
+      return s.editing !== undefined ? { ...rest, editing: s.editing } : rest;
+    }
   }
 }

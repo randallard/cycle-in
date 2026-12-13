@@ -101,7 +101,7 @@ like.*
   too small for a computer background, so search either prefers results with larger files or says
   that a photo will look soft on a big screen.
 
-### M4. Photos have their own export, a limit of 35, and import asks about the style: Accepted 2026-12-13, after M1; revised the same day
+### M4. Photos have their own export, a limit of 35, and import asks about the style: Built 2026-12-13 on branch `m-what-moves-me`
 *As someone who moves between a phone and a computer, I want my photos to come across, and to be
 asked how this device should show them.*
 - **Photos are backed up apart from the data** (Ryan, 2026-12-13: *"people aren't going to need to

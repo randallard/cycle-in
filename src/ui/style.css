@@ -464,3 +464,11 @@ html.peek .bg-credit:not([hidden]) {
   background: rgba(0, 0, 0, 0.72); color: #fff; font-size: 0.8rem; line-height: 1.4;
 }
 html.peek .bg-credit a { color: #fff; }
+
+/* Story M4: backing up and moving photos, and import's question about the style. */
+.bgd-backup { margin-top: 0.75rem; }
+.bgd-changed { margin: 0.4rem 0; }
+.bgd-ask { margin: 0.5rem 0; padding: 0.6rem 0.75rem; border: 1px solid var(--ink-2); border-radius: 0.5rem; }
+.bgd-ask p { margin: 0 0 0.5rem; }
+.bgd-ask p:last-child { margin: 0; }
+.bgd-ask .bgd-add { display: flex; flex-wrap: wrap; gap: 0.5rem; }

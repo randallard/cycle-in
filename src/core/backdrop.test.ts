@@ -334,7 +334,15 @@ describe("the Background dialog's reducer", () => {
     fc.record({ type: fc.constant("edit" as const), id: fc.constantFrom("p1", "p2", "p3") }),
     fc.constant({ type: "done-editing" } as const),
     fc.record({ type: fc.constant("removed" as const), id: fc.constantFrom("p1", "p2", "p3") }),
-    fc.constant({ type: "closed" } as const)
+    fc.constant({ type: "closed" } as const),
+    // M4: a backup said, an import with or without the style question, and its answer.
+    fc.record({ type: fc.constant("said" as const), text: fc.constant("saved"), error: fc.boolean() }),
+    fc.oneof(
+      fc.constant({ type: "imported", text: "added" } as const),
+      fc.constant({ type: "imported", text: "added", ask: { there: "window", here: "frost" } } as const),
+      fc.constant({ type: "imported", text: "added", ask: { there: "none" } } as const)
+    ),
+    fc.constant({ type: "answered", text: "ok" } as const)
   );
   it("never edits a removed photo, and never edits while adding", () => {
     fc.assert(
@@ -354,14 +362,28 @@ describe("the Background dialog's reducer", () => {
       })
     );
   });
-  it("only a finished or failed add ends the wait", () => {
+  it("the style question comes only from an import, and an answer or closing always clears it (M4)", () => {
+    fc.assert(
+      fc.property(fc.array(action, { maxLength: 40 }), (as) => {
+        let s: DialogState = DIALOG_START;
+        for (const a of as) {
+          const had = s.ask;
+          s = dialogReduce(s, a);
+          if (s.ask !== undefined && had === undefined) expect(a.type).toBe("imported");
+          if (a.type === "answered") expect(s.ask).toBeUndefined();
+          if (a.type === "closed" && !s.busy) expect(s.ask).toBeUndefined();
+        }
+      })
+    );
+  });
+  it("only a finished or failed add, or import, ends the wait", () => {
     fc.assert(
       fc.property(fc.array(action, { maxLength: 40 }), (as) => {
         let s: DialogState = DIALOG_START;
         for (const a of as) {
           const was = s.busy;
           s = dialogReduce(s, a);
-          if (was && !s.busy) expect(["added", "add-failed"]).toContain(a.type);
+          if (was && !s.busy) expect(["added", "add-failed", "imported"]).toContain(a.type);
           if (!was && s.busy) expect(a.type).toBe("add-started");
         }
       })
