@@ -6,18 +6,7 @@ _Last updated: 2026-12-13_
 
 **Standards:** last compliance review 2026-11-01: compliant apart from currency, 1 gap, fixed on `compliance-2026-11-01` (ADRs 1018/1019 and their skill text inherited); a second, ADR-0004's Status, withdrawn: the repo's partial-supersession convention already covers it ([note](compliance/2026-11-01.md))
 
-**🔴 TOP PRIORITY (Ryan, 2026-12-13): take the template's security-fix practice (ADR-1025) as soon as it lands, ahead of the dev steps below.** The template session (on Ryan's other machine) is drafting ADR-1025.
-- The practice:
-  - A fix at least a day old is a normal update.
-  - A fix less than a day old waits by default. It goes early only when the repo is exposed and it's urgent (on CISA's KEV list, or automatable to full control).
-  - Going early means the lowest fixed version, with its provenance and diff checked, and an exact-version exemption. Ryan merges it, and the exemption comes off the next day.
-- **Plan here, once the template commit is on `data` and GitHub:**
-  1. Copy ADR-1025 into `docs/adr/` (as ADRs 1018–1024 were) and add its row to the ADR index.
-  2. In `renovate.json`, make security PRs keep the 1-day wait. Renovate's vulnerability PRs skip `minimumReleaseAge` by default. Use the template's exact setting.
-  3. Add the template's warning to `pnpm-workspace.yaml`: `pnpm audit --fix` can add `minimumReleaseAgeExclude` entries by itself. There are none today.
-  4. Take the template's new supply-chain text into `.claude/skills/project-conventions/SKILL.md`.
-  5. Write a journal entry and update PROGRESS. Then a PR with auto-merge.
-- **Checked 2026-12-13:** `pnpm audit` is clean. There are no audit ignores, no `minimumReleaseAgeExclude`, and both age gates are at 1 day. So no lockfile fix is needed here, unlike the-lot and square-one.
+**2026-12-13 (2): ADR-1025 taken from the template** ([journal](journal/2026-12-13-2-adr-1025-security-fixes-wait-out-the-age-gate.md), [ADR-1025](adr/1025-security-fixes-wait-out-the-age-gate-by-default.md)). This was Ryan's top priority of the day. A security fix now waits out the one-day age gate unless we're exposed and it's urgent. Renovate's security PRs keep the wait (`vulnerabilityAlerts`), and the conventions skill says to run `pnpm audit --fix` only with `--no-add-release-age-exclusions`. `pnpm audit` was clean and Dependabot alerts are on, so no lockfile change was needed. **Next:** the dev steps below.
 
 **2026-12-13 (1): onboarding is the next priority, after the loop work** (Ryan, 2026-12-13). New stories in [`stories.md`](stories.md):
 - **Epic O, the QuickStart.** O1–O3 and O3b are accepted, O4 (Haiku) is proposed, and O5 is parked. The first real test is Ryan's water habit, run through the walkthrough on his phone.
