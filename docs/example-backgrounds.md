@@ -1,7 +1,7 @@
 # Example backgrounds (Epic M3)
 
 Ryan's picks, 2026-12-13, from 30 candidates found through Openverse with the CC0 and public-domain filters (story
-[M3](stories.md#m3-lets-pick-a-background-opens-the-quickstart-accepted-2026-12-13-after-m1)). Each needs no
+[M3](stories.md#m3-lets-pick-a-background-opens-the-quickstart-built-2026-12-13-on-branch-m-what-moves-me)). Each needs no
 attribution, but the app shows the credit anyway, on peek. The full-size file comes from the source page.
 
 The credit follows the form StockSnap gives with each download: *Photo* (linked to the source page) *by*

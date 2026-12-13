@@ -77,14 +77,17 @@ and the same one while I'm using it.*
 - It never repeats the last photo shown when there's more than one.
 - A small **next photo** control on the home page shows another on request.
 
-### M3. "Let's pick a background" opens the QuickStart: Built 2026-12-13 on branch `m-what-moves-me`, except the QR code (a decision for Ryan)
+### M3. "Let's pick a background" opens the QuickStart: Built 2026-12-13 on branch `m-what-moves-me`
 *As someone new, I want to start by choosing something that keeps me going, and to skip it if I
 like.*
 - The first QuickStart step: *"Let's pick a fun background: something that moves you, keeps you
   going, or just puts you in a good mood."* Choices: **upload your own**, **pick an example**,
   **search for one**, and **skip**, all of equal weight.
-- **On a computer** it also shows a **QR code** that opens cycle-in on the phone, for anyone whose
-  photos are there. It moves you to the phone to start; it doesn't carry anything across (M4, M5).
+- **No QR code** (dropped by Ryan, 2026-12-13). A QR code on a computer was to send people whose
+  photos are on their phone to start there instead, but nothing would have joined the two devices.
+  Instead, on a computer you choose one background to start with, and bring photos over from the
+  phone later through export and import (M4). Ryan: *"we don't want them to wait too long before
+  they get used to the export import anyway"*.
 - **Examples:** 4–6 public-domain (CC0) photos in the repo, with their licence and source recorded:
   a wide calm landscape, an animal, a sunrise or sky, something warm and homey, water, a garden.
   Each has its subject near the middle so both a phone and a computer crop it well, is at least
@@ -98,16 +101,29 @@ like.*
   too small for a computer background, so search either prefers results with larger files or says
   that a photo will look soft on a big screen.
 
-### M4. Export and import carry the photos, and ask about the style: Accepted 2026-12-13, after M1
-*As someone who moves between a phone and a computer, I want my photos to come across with
-everything else, and to be asked how this device should show them.*
-- Today's export carries the event log only, and import merges it (union by event id). M4 adds the
-  photos (resized, with their subject point and credit) to the bundle, as a new bundle version that
-  older clients reject cleanly.
-- On import, photos merge like events: one already here isn't added twice.
-- **The style stays per device.** The bundle records the exporting device's style only so import
-  can ask: *"Your other device shows photos as frosted panels; this one uses window. Keep window, or
-  switch?"* If this device has never chosen, the prompt offers both and none.
+### M4. Photos have their own export, a limit of 35, and import asks about the style: Accepted 2026-12-13, after M1; revised the same day
+*As someone who moves between a phone and a computer, I want my photos to come across, and to be
+asked how this device should show them.*
+- **Photos are backed up apart from the data** (Ryan, 2026-12-13: *"people aren't going to need to
+  change their backgrounds as often as we want to backup data"*). Today's export of the event log
+  is unchanged, so its bundle needs no new version and older copies of cycle-in still read it.
+  The photos get a second file of their own, a *cycle-in photos* export: each photo resized, with
+  its subject point and credit. The one Import button tells the two files apart.
+- **The photos export is offered when the photos change**: right after one is added, removed or
+  given a new subject, the status line offers *"Your photos changed. Back them up?"* It's never on
+  the data's schedule (K1), and it doesn't ask again until they change again.
+- On import, photos merge like events: one already here isn't added twice. Importing never takes a
+  device past the limit; what doesn't fit is said, not silently dropped.
+- **At most 35 photos** (Ryan, 2026-12-13). At about 250 KB each (the 13 examples average 252 KB,
+  the largest 407 KB), and a third more once written into a file as text, a full set is about
+  12 MB, and 19 MB in the worst case. That's under Gmail's 25 MB attachment limit, but close to
+  the 20 MB some providers allow, so the export says the file's size, and if it's over 20 MB
+  suggests the folder option (K1). With one a day (M2), 35 photos is five weeks before one repeats.
+  At the limit, adding says *"You have 35 photos. Remove one to add another."* A photo shown from a
+  link, with no copy kept, counts too.
+- **The style stays per device.** The photos file records the exporting device's style only so
+  import can ask: *"Your other device shows photos as frosted panels; this one uses window. Keep
+  window, or switch?"* If this device has never chosen, the prompt offers both and none.
 - The export and import flow is made smooth enough to use routinely between a phone and a computer
   (Ryan: *"I really want people to be able to go back and forth between devices"*).
 
@@ -124,6 +140,58 @@ after one setup and then automatically synced when I make changes"*.
 - It would be the first credential cycle-in holds, which R2 set aside ("no token for now"). Taking
   it needs its own ADR, and a decision on whether the phone or the computer is the primary device:
   everyday use leans to the phone; the research flow (Epic R) is easier on a computer.
+
+## Epic K: keep it safe, backups
+Ryan, 2026-12-13: *"right after they make any progress they should choose a backup strategy and we
+should have one we strongly recommend"*, and *"the schedule is most important"*. Everything in
+cycle-in lives in one browser on one device, so a lost phone or a cleared browser loses it all.
+The recommended way is **email it to yourself**; the same email is how you move to another device
+(open it there and import). Photos are backed up apart from this (M4).
+
+**What a web page can do.** It can't send email by itself. The device's share sheet takes the
+backup file into a ready-to-send email in two or three taps on Android, iPhone, Macs, and Chrome on
+Windows. Where there's no file sharing (Chrome on Linux, for one), it downloads the file and opens
+a blank email to yourself, and the file is attached by hand: an email link can't carry an
+attachment. Reminders show only while cycle-in is open (ADR-0005's foreground reminders); nothing
+arrives on its own until K3. Each backup holds the whole event log, which only grows, so **the
+newest backup is all a restore needs**.
+
+### K1. Choose a backup plan after your first progress: Accepted 2026-12-13, after M4
+*As someone just getting going, I want to be asked how to keep my progress safe as soon as there's
+something to lose, with a clear best choice and a schedule that suits me.*
+- **When it asks:** the first time there's something to lose: the QuickStart adds items, or the
+  first Done or logged time. Not before.
+- **How:** *email it to yourself* (recommended), *save it to a folder you sync* (Google Drive,
+  iCloud Files: the share sheet, or a download on a computer), or *not now*, which asks again later.
+- **The plan**, chosen once, changeable later; it only ever asks when something has changed since
+  the last backup:
+  - **Once a day (recommended, the default):** the first time cycle-in is opened each day.
+  - **Twice a day:** once in the morning and once from the evening on.
+  - **Every 10 changes** (Dones, logged time, edits).
+  - **Weekly.**
+- The ask is a line on the board, never a pop-up that blocks: *"4 changes since your last backup ·
+  Back up now"*. **Back up now** is always there, whatever the plan.
+- Every backup email has the same subject, *"cycle-in backup"* and the date, so a filter can match
+  it (K2).
+- When the last backup was, and the plan, are this device's settings, not events in the log.
+
+### K2. Help filing backups in your email: Accepted 2026-12-13, with K1
+*As someone backing up by email, I want the backups out of my inbox and old ones cleared away,
+without doing it by hand.*
+- A short how-to, linked from K1's choice, for making a folder and a filter on the fixed subject:
+  Gmail (a filter that skips the inbox and adds a label), Outlook (a rule), iCloud Mail (a rule).
+- Clearing old ones after about a week, where the provider can: Outlook's Sweep can delete messages
+  in a folder older than 10 days. Gmail can't on its own: a short Apps Script on a daily trigger,
+  given to copy in. iCloud Mail has no age-based delete.
+- It says plainly that clearing old ones is optional: the newest backup is all a restore needs, and
+  a week of them only guards against one bad backup (one sent from a device with nothing on it).
+
+### K3. Backups that need no tap: Proposed 2026-12-13, later
+*As someone who forgets, I want backups to happen without my doing anything.*
+- A paid service that keeps backups for people (Ryan, 2026-12-13: *"in the future we can add a
+  premium service to store backups for people"*), or W7's sending service on Ryan's home box.
+- Either is the first thing cycle-in runs on a server: accounts, payment, and people's data held
+  by someone else. It needs its own ADRs before any work.
 
 ## Epic C: practise a section of a show on a loop (cello)
 Ryan, 2026-11-21: *"I'm practicing cello and I have a video that is the accompaniment and I want to
