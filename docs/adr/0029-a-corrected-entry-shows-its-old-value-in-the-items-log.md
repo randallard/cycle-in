@@ -1,8 +1,9 @@
-# ADR-0029: A corrected or removed entry shows its old value in the item's log, and only there
+# ADR-0029: A corrected or removed entry shows its old value wherever entries are listed
 - Status: Proposed
 - Date: 2026-12-13
 - Deciders: Ryan (story T2, 2026-12-13: *"wondering if we have a way to update entries like if a three
-  hour entry we want to change to 1 hour"*, then yes to adding T2 and this ADR, then *"the removed entry should show in the log right?"*);
+  hour entry we want to change to 1 hour"*, then yes to adding T2 and this ADR, then *"the removed entry should show in the log right?"*, then, on History as the master log,
+  *"Yes, plus item events"*);
   proposed by Claude, for Ryan to accept or change
 
 ## Context
@@ -16,15 +17,13 @@ and the balance bar. The rollups and bar only ever show sums.
 
 ## Decision
 - **Every sum uses the current value only**: rollups, the balance bar, History's totals and chart.
-- **The item's log list shows the trail**, quietly: the current value, then the value it replaced,
+- **Both entry lists show the trail**, quietly: the item's log, and History's Entries list, which
+  is the app's master log. Each shows the current value, then the value it replaced,
   muted, as `1h00 (was 3h00)`. With several corrections it shows only the first value
   (`1h00 (was 3h00)`), not each step. A correction to the date or category reads the same way
   (`Dec 12 (was Dec 13)`).
-- **History's list shows the current value only**, with no trail: it's for reading a period back,
-  and the trail would make every row longer to help with a rare case. The item's page is one tap away.
-- **A removed entry stays in the item's log, marked removed**: muted and struck through, as
-  `~~3h00~~ removed`, with **Put back** beside it. It counts in no sum, and History's list leaves it
-  out, the same as it shows no trail.
+- **A removed entry stays in both lists, marked removed**: muted and struck through, as
+  `~~3h00~~ removed`, with **Put back** beside it. It counts in no sum.
 - **So Remove is a correction, not a retraction:** it writes a `log-corrected` whose patch sets
   `removed: true`, and Put back (or the status line's Undo) writes one setting `removed: false`. A
   retraction can't be taken back: `liveEvents` drops every retracted target and every retraction, so
@@ -43,6 +42,9 @@ and the balance bar. The rollups and bar only ever show sums.
   app whose copies update together, and the event stays in the log either way.
 
 ## Alternatives considered
+- **History shows current values only, with no trail or removed rows** (this ADR's second draft):
+  Ryan looks for a removal in the master log (*"Is there a master log? That's what i was thinking of
+  where the item removal should appear"*), so History has to show it.
 - **Remove as `event-retracted`**, the entry vanishing from every list (this ADR's first draft): Ryan
   expected a removed entry to stay in the log (*"the removed entry should show in the log right?"*),
   and a retraction can't be put back.

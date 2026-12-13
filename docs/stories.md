@@ -600,13 +600,20 @@ original stays in the log either way (ADR-0003). Nothing in the app sends either
 - **Remove:** marks the entry removed with a `log-corrected` (`removed: true`), not a retraction,
   so it stays in the item's log struck through, with **Put back**, and Undo in the status line (T3's
   pattern). A retraction can't be put back (ADR-0029).
+- **History's Entries list is the master log**, and shows the same trail: corrected entries as
+  `1h00 (was 3h00)`, removed ones struck through with Put back (ADR-0029). Ryan, 2026-12-13: *"Is
+  there a master log? That's what i was thinking of where the item removal should appear"*.
+- **Every item name in History links to the item's page**, archived and finished items included.
+  Their pages already work (they show the log and Unarchive); today nothing links to them.
+- **"Show all in this period"** under History's list, which today stops at the 15 most recent, so an
+  older correction or removal can still be found.
 - **Covers every time entry**, including a Done's own minutes (T1), so a plain Done that logged the
   wrong amount is fixed the same way.
 - **Tests:** a property that the rollups after a correction equal the rollups of a log where the
   entry was written with the new values; an e2e that corrects 180 to 60 and checks home's minutes.
-- **For the ADR:** whether the item's log shows the trail ("1h00 (was 3h00)") or only the current
-  value, and whether a removed entry stays there. [ADR-0029](adr/0029-a-corrected-entry-shows-its-old-value-in-the-items-log.md)
-  proposes both, in the item's log only.
+- **For the ADR:** whether the lists show the trail ("1h00 (was 3h00)") or only the current value,
+  and whether a removed entry stays. [ADR-0029](adr/0029-a-corrected-entry-shows-its-old-value-in-the-items-log.md)
+  proposes both, in the item's log and History's list.
 
 **Order:** after T1. Independent of B2.
 
@@ -632,3 +639,31 @@ have the item added back if you accidentally clicked done"*.
   (items, rollups, visits); an e2e on the strip and a category panel.
 
 **Order:** before T2, since T2's Remove reuses it. Small: one button and two retractions.
+
+### T4. The master log shows what happened to items: Proposed 2026-12-13
+*As someone looking back over a week, I want History's list to show what I did to items, not only
+the time I logged, so I can find when something was done, archived or changed.*
+
+Ryan, 2026-12-13, asked whether item events like archived and done should be in the master log too:
+*"Yes, plus item events"*. Today History's Entries list holds only time entries (`time-logged`,
+check-ins); item events are in the event log but on no list except an item's own page.
+- **Which events get a row:** added, renamed, moved to another category, cadence changed, done,
+  archived and unarchived, held and released. Not: page-open Starts, impressions, dismiss-for-today
+  or priority bumps. Those are many, automatic or momentary, and would bury the rest.
+- **How a row reads:** the date, the item (a link to its page, as in T2), and what happened, in
+  words ("done", "archived", "renamed from Plumber", "cadence: daily → weekly"), with no minutes.
+- **A Done that logged time is one row,** "done · 5m", not two: T1's `via: "done"` log is folded
+  into its Done.
+- **A filter above the list:** Everything, Time only (today's list) and Item changes, remembered
+  for the session. It starts on Everything.
+- **Sums don't change:** the chart, tiles and totals still count only minutes.
+- **For its ADR:**
+  - whether a Done taken back with Undo (T3) leaves a row ("done, undone") or none. The proposal is
+    none: Undo is for a slip moments after it happened, and a row would record the slip, not the
+    day;
+  - whether rows for one item's quick run of changes (renamed twice in a minute) collapse into one.
+- **Tests:** a property that every listed row comes from a live event of a listed kind, and that the
+  minute totals are the same with item rows shown or hidden; an e2e that archives an item and finds
+  it, linked, in History.
+
+**Order:** after T2, which builds the list's links and "show all".
