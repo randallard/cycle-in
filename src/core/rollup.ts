@@ -1,5 +1,6 @@
 import type { LogEntryState } from "./types";
 import type { Weekday } from "./time";
+import { ancestors, type Categories } from "./categories";
 import { dayKey, fromDayKey, monthKey, weekKey, yearKey } from "./time";
 
 export type Period = "day" | "week" | "month" | "year";
@@ -94,6 +95,24 @@ export function minutesByCategory(
     if (periodKey(period, fromDayKey(e.effectiveDay), weekStartsOn) !== key)
       continue;
     out[e.category] = (out[e.category] ?? 0) + (e.minutes ?? 0);
+  }
+  return out;
+}
+
+/** Story B2 (ADR-0025): minutes per category including everything under it, within the period
+ * containing `now`. Each entry counts toward its own category and each of that category's parents,
+ * so Cello minutes count toward Musicianship too. `minutesByCategory` stays the category's own. */
+export function minutesByCategoryTree(
+  entries: readonly LogEntryState[],
+  categories: Categories,
+  period: Period,
+  now: Date,
+  weekStartsOn: Weekday = 1
+): Record<string, number> {
+  const own = minutesByCategory(entries, period, now, weekStartsOn);
+  const out: Record<string, number> = {};
+  for (const [cat, m] of Object.entries(own)) {
+    for (const c of [cat, ...ancestors(categories, cat)]) out[c] = (out[c] ?? 0) + m;
   }
   return out;
 }

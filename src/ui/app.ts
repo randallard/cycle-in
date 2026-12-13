@@ -2,7 +2,8 @@ import { parseBundle, serializeBundle } from "../core/bundle";
 import { parseBvConfig } from "../core/bvimport";
 import type { CycleEvent } from "../core/events";
 import { reduce } from "../core/reduce";
-import { isPeriod, minutesByCategory } from "../core/rollup";
+import { isPeriod, minutesByCategory, minutesByCategoryTree } from "../core/rollup";
+import { ancestors, categoryName, childrenOf, type CategoryLabel } from "../core/categories";
 import type { SelectionEntry } from "../core/select";
 import { selectOptions } from "../core/select";
 import { stepProgress } from "../core/steps";
@@ -18,7 +19,7 @@ import { checkinFields } from "../core/checkin";
 import { loopLink, startLink } from "../core/loop";
 import { DEFAULT_CONFIG } from "../core/config";
 import type { Planned, Walk, WalkAction } from "../core/quickstart";
-import { parseTime, plan, startWalk, walk, youtubeId } from "../core/quickstart";
+import { MAX_CATEGORY, parseTime, plan, startWalk, walk, youtubeId } from "../core/quickstart";
 import { quickstartHtml } from "./quickstart";
 import { catColor, esc, fmtClock, fmtMin, isWebLink, safeHref } from "./format";
 import type { HistoryModel } from "./history";
@@ -192,7 +193,35 @@ export async function startApp(
       if (!it.archived) cats.add(it.category);
     }
     for (const l of s.logEntries) cats.add(l.category);
+    // Story B2: an effort can exist with nothing logged or added under it yet.
+    for (const [n, i] of Object.entries(s.categories.byName)) {
+      cats.add(n);
+      if (i.parent !== undefined) cats.add(i.parent);
+    }
     return [...cats].sort();
+  }
+
+  /** Story B2 (ADR-0025): a category's label, parent and name, on its focus page. */
+  function arrangeForm(cat: string, cats: readonly string[]): string {
+    const info = state.categories.byName[cat] ?? {};
+    const below = new Set(cats.filter((c) => ancestors(state.categories, c).includes(cat)));
+    const parents = cats.filter((c) => c !== cat && !below.has(c));
+    const opt = (value: string, text: string, selected: boolean): string =>
+      `<option value="${esc(value)}"${selected ? " selected" : ""}>${esc(text)}</option>`;
+    return `
+      <form class="inline-form arrange" data-form="arrange" data-cat="${esc(cat)}" aria-label="Arrange ${esc(cat)}">
+        <label>Label <select name="label">
+          ${opt("", "none", info.label === undefined)}
+          ${opt("skill", "skill: something I practise", info.label === "skill")}
+          ${opt("effort", "effort: something I work on", info.label === "effort")}
+        </select></label>
+        <label>Put under <select name="parent">
+          ${opt("", "nothing (top level)", info.parent === undefined)}
+          ${parents.map((c) => opt(c, c, info.parent === c)).join("")}
+        </select></label>
+        <label>Name <input type="text" name="name" maxlength="${String(MAX_CATEGORY)}" value="${esc(cat)}" required /></label>
+        <button class="do" type="submit">Save</button>
+      </form>`;
   }
 
   function focusCategory(): string | undefined {
@@ -371,9 +400,24 @@ export async function startApp(
     cats: readonly string[],
     now: Date
   ): string {
-    const day = minutesByCategory(state.logEntries, "day", now)[cat] ?? 0;
-    const week = minutesByCategory(state.logEntries, "week", now)[cat] ?? 0;
-    const month = minutesByCategory(state.logEntries, "month", now)[cat] ?? 0;
+    // Story B2: totals include everything under this category.
+    const tree = (p: Period): number => minutesByCategoryTree(state.logEntries, state.categories, p, now)[cat] ?? 0;
+    const day = tree("day");
+    const week = tree("week");
+    const month = tree("month");
+    const info = state.categories.byName[cat];
+    const kids = childrenOf(state.categories, cat);
+    const labelChip = info?.label !== undefined ? `<span class="chip kind">${info.label}</span>` : "";
+    const under =
+      info?.parent !== undefined
+        ? `<small class="under">under <a href="#focus/${encodeURIComponent(info.parent)}">${esc(info.parent)}</a></small>`
+        : "";
+    const ownDay = minutesByCategory(state.logEntries, "day", now)[cat] ?? 0;
+    const includes =
+      kids.length > 0
+        ? `<p class="includes">Includes ${kids.map((k) => `<a href="#focus/${encodeURIComponent(k)}">${esc(k)}</a>`).join(", ")}. ${esc(cat)} on its own: ${fmtMin(ownDay)} today.</p>`
+        : "";
+    const arrange = focusCategory() === cat ? arrangeForm(cat, cats) : "";
     const rows = entries
       .map((e) => {
         const subCat =
@@ -402,6 +446,7 @@ export async function startApp(
         <header>
           <span class="dot" style="background:${catColor(cat, cats)}"></span>
           <h2>${esc(cat)}</h2>
+          ${labelChip}${under}
           <a href="#focus/${encodeURIComponent(cat)}">focus →</a>
         </header>
         <ul class="stats mono" aria-label="${esc(cat)} minutes">
@@ -409,8 +454,10 @@ export async function startApp(
           <li><span class="v">${fmtMin(week)}</span><span class="k micro">week</span></li>
           <li><span class="v">${fmtMin(month)}</span><span class="k micro">month</span></li>
         </ul>
+        ${includes}
         ${list}
         ${logForm}
+        ${arrange}
       </section>`;
   }
 
@@ -1360,6 +1407,36 @@ export async function startApp(
           render();
         } else answer({ type: "range", start, end }, "The end has to come after the start.");
       }
+      return;
+    }
+
+    if (kind === "arrange") {
+      const cat = form.dataset["cat"];
+      if (cat === undefined) return;
+      const info = state.categories.byName[cat] ?? {};
+      const labelRaw = str("label");
+      const label: CategoryLabel | undefined =
+        labelRaw === "skill" || labelRaw === "effort" ? labelRaw : undefined;
+      const parent = str("parent") === "" ? undefined : str("parent");
+      const name = categoryName(str("name"));
+      if (name === undefined) {
+        ui.status = `A name can't be empty, and is at most ${String(MAX_CATEGORY)} characters.`;
+        ui.statusError = true;
+        render();
+        return;
+      }
+      const out: EventInput[] = [];
+      if (label !== info.label)
+        out.push({ kind: "category-labeled", category: cat, ...(label !== undefined ? { label } : {}) });
+      if (parent !== info.parent)
+        out.push({ kind: "category-placed", category: cat, ...(parent !== undefined ? { parent } : {}) });
+      if (name !== cat) out.push({ kind: "category-renamed", from: cat, to: name });
+      if (out.length === 0) return;
+      const merging = name !== cat && categoriesOf(state).includes(name);
+      ui.status = merging ? `${cat} is now part of ${name}` : `saved ${name}`;
+      ui.statusError = false;
+      if (name !== cat) location.hash = `#focus/${encodeURIComponent(name)}`;
+      void dispatch(...out);
       return;
     }
 

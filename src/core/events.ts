@@ -82,6 +82,12 @@ export type CycleEvent = EventBase &
      * it; `loop-step-cleared` ends it. */
     | { kind: "loop-step-set"; itemId: string; nodeId: string; playerUrl: string }
     | { kind: "loop-step-cleared"; itemId: string }
+    /** Story B2 (ADR-0025): events about category *names*. A placement with no `parent` makes the
+     * category top level; a label left out clears it; a rename is an alias (old events keep the
+     * old name and are read as the new one). */
+    | { kind: "category-placed"; category: string; parent?: string }
+    | { kind: "category-labeled"; category: string; label?: "skill" | "effort" }
+    | { kind: "category-renamed"; from: string; to: string }
   );
 
 /** Deterministic total order: primary `at` (ISO strings sort chronologically),

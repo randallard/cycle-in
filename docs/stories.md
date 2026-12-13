@@ -96,7 +96,7 @@ rotation, so I can research it and decide later.*
   when it was decided.
 - The not-started list is its own view, separate from archived items.
 
-### B2. Efforts: categories that can be parents, and carry a label: Accepted 2026-11-22, reshaped 2026-12-13
+### B2. Efforts: categories that can be parents, and carry a label: Built 2026-12-13 on branch `b2-efforts` ([ADR-0025](adr/0025-efforts-are-category-names-with-a-parent-and-a-label.md))
 *As Ryan, I want to keep efforts (things I work on, like musicianship or staying limber) above the
 skills and tasks that serve them, change how they're arranged as they grow, and see the time each
 one gets, so I can tell whether an effort is being covered.*
@@ -138,7 +138,7 @@ one gets, so I can tell whether an effort is being covered.*
     it's the name (following renames through the alias). The link always points at **the reader's own
     cycle-in** (Ryan, 2026-11-22: *"the linking between repos would only be to their own user's
     cycle-in web, with maybe a reference to the original"*). Making other repos *use* it is Epic D.
-- Needs a short ADR (the events, and the compromise over a tree) before code.
+- The events and the compromise are [ADR-0025](adr/0025-efforts-are-category-names-with-a-parent-and-a-label.md).
 
 ### B2a. Turn an effort's chosen items into small daily steps, with Haiku: Accepted 2026-12-13, after R1 and O4
 *As Ryan, I want the items I picked while researching an effort broken into achievable parts that I
