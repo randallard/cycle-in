@@ -667,3 +667,132 @@ check-ins); item events are in the event log but on no list except an item's own
   it, linked, in History.
 
 **Order:** after T2, which builds the list's links and "show all".
+
+## Epic W: a public web people can follow
+Ryan, 2026-12-13: *"I want to be able to have a public page that I publish chosen selected items to
+that people can subscribe to different categories and maybe even tags"*, and *"I do want this
+worked in so that anybody that forks a project for their own cycle in has the means to start their
+own public site"*.
+
+**The shape: publish on your own site, then send copies elsewhere (POSSE).** One public site, on
+GitHub Pages, holds every post. Every other platform is a channel pointing back to it, so no
+platform owns the posts and a fork gets the same setup. Decided with Ryan the same day:
+- **One public site,** not one per effort.
+- **One post per publish.** Each item's page on the site gathers its posts.
+- **A post is a small blog post:** the video, the images and the notes, with the item's name,
+  category, tags and date.
+- **The free channels come first:** feeds, Bridgy Fed, and share links (including X).
+- **Email starts on Buttondown,** with Ryan's own email service to follow.
+- **The home-box service is its own project** (*"yes on #3"*), shared with the-lot. It isn't
+  created yet; it starts from `cr-ci-cd-rust-typescript-template` when Ryan says so.
+
+Checked on 2026-12-13, to confirm again when each story is built:
+- Bridgy Fed makes a site with an Atom or RSS feed followable from Mastodon and Bluesky, with no
+  account (fed.brid.gy/docs).
+- Instagram's publishing API needs a professional (creator or business) account and a Meta app with
+  `instagram_content_publish`, and allows 50 posts a day.
+- Amazon SES sends at $0.10 per 1,000 emails à la carte. New accounts start on a plan introduced in
+  July 2026, whose rate wasn't confirmed.
+- Buttondown's RSS-to-email can send to subscribers by tag. Its free tier (reported as 100
+  subscribers) and its list export weren't confirmed from Buttondown itself.
+
+### W1. Start your public site: Proposed 2026-12-13
+*As someone with a cycle-in, mine or a fork, I want to start my own public site in a few clicks, with
+no server and no password in cycle-in.*
+- **A template repo, `cycle-in-site`.** It carries the site build (GitHub Actions to Pages) and a
+  config file: the site's title, its author, and its email setting (Buttondown, the home service,
+  or none).
+- **"Start your public site" in cycle-in** opens GitHub's "Use this template" page for it, then
+  shows the one-time steps: turn on Pages, with Source set to GitHub Actions.
+- **The site's address is stored in the person's own log** (an event), not in the code. So a fork
+  never points at Ryan's site (D5), and every fork can start its own.
+- **For its ADR:** the public site is a separate repo from a template, written through
+  prefilled-file links with no token (as R2 decided for effort repos). Its posts are never in the
+  cycle-in repo, which forks copy.
+
+### W2. Publish a post: Proposed 2026-12-13, after W1
+*As Ryan, I want to publish an item or one of its check-ins as a post, see exactly what will be
+public first, and have it on my site in one commit.*
+- **Publish** on an item, or on one check-in, opens a preview of the post: title, category, tags,
+  date, the video (embedded from its link), the notes as the body, and the images (W3).
+- **Confirming opens a prefilled-file link:** GitHub's editor, already holding the post's Markdown
+  file with its details at the top. Ryan presses Commit, which works on a phone.
+- **One post per publish.** Publishing the same item again makes a new post, and the item's page
+  gathers them.
+- **cycle-in records that it was published** (an event with the post's path), so the item shows
+  "published" and links to the post. Nothing is ever published without this step.
+
+### W3. Images for a post, with the location taken out: Proposed 2026-12-13, with W2
+*As Ryan, I want to add photos to a post from my phone, without my location going public.*
+- Phone photos carry their GPS location. On a public repo the uploaded file itself is public, so
+  the location has to come out **before** upload, not at build time.
+- **"Prepare images"** in the publish step: cycle-in re-encodes each chosen photo in the browser,
+  which drops location and all other metadata, and resizes it to web size. Then it opens GitHub's
+  upload page for the post's folder, with the cleaned files ready to save or share.
+- **Videos stay on YouTube** (or as branching-video player links) and are embedded. They don't go in
+  the repo.
+- Later options, not now: keeping photos in cycle-in itself (M1 stores photos on the device), or
+  the home service processing and pushing images. The site never serves images from the home box,
+  so it stays up when the box is down.
+
+### W4. The site: posts, item pages, categories, tags and feeds: Proposed 2026-12-13, after W1
+*As a reader, I want to read Ryan's posts, follow just the categories or tags I care about, from
+whatever I use.*
+- **Pages:** a page per post, an item's page gathering its posts, a page per category and per tag,
+  and a home page with the latest posts.
+- **An Atom feed** for everything, for each category and for each tag.
+- **Followable from Mastodon and Bluesky through Bridgy Fed:** the site's feeds and post markup
+  (microformats) are what it needs. The home page says how to follow ("search for this site's
+  address").
+- The build is small, with few dependencies, under the same supply-chain rules as cycle-in.
+
+### W5. Share links on every post: Proposed 2026-12-13, after W4
+*As Ryan, I want to send a post to Facebook, X, Bluesky, Mastodon, Threads or Pinterest in one tap,
+and to Instagram with the image and caption ready.*
+- Each post page has share links that open the platform's own post box, filled in with the title
+  and the link: Facebook, X (`x.com/intent/post`), Bluesky, Threads, Pinterest (with the image),
+  and Mastodon (asks which server). No credentials, no API.
+- **Instagram has no web share link:** the post page offers the image and a copy-caption button,
+  for posting from the app.
+- Automatic posting (Bluesky, Mastodon, then Instagram through a creator account) comes with the
+  home service (W7). X's API is paid, so X stays a share link.
+
+### W6. Subscribe by email, by category: Proposed 2026-12-13, after W4
+*As a reader, I want new posts in the categories I choose by email.*
+- **A sign-up form** on the site with a checkbox per category. Tags stay feeds-only, since each
+  emailed tag needs its own sending rule.
+- **Which service sends is the site's config:**
+  - **Buttondown** first: each checkbox is a subscriber tag, and one RSS-to-email automation per
+    category feed sends to that tag, as a draft to check or straight out.
+  - **The home service** later (W7).
+  - **None:** each category shows a "get it by email" link to a reader-side feed-to-email service
+    instead.
+- Switching from Buttondown to the home service means exporting the list and changing the config.
+- **Before building:** confirm Buttondown's free-tier limit, tag-filtered RSS automations on that
+  tier, and list export.
+
+### W7. Ryan's own sending service on the home box: Proposed 2026-12-13, a separate project
+*As Ryan, I want my own email list and automatic posting, with no subscriber cap, shared by
+cycle-in's site and the-lot.*
+- **Its own repo,** from `cr-ci-cd-rust-typescript-template`, running on the home box. It isn't
+  created yet.
+- **What it does:**
+  - keeps the subscriber list;
+  - runs sign-up with an email confirmation, and the unsubscribe links;
+  - reads the site's feeds and sends each new post to the right categories;
+  - later, posts to Bluesky and Mastodon (then Instagram) with credentials that live only there.
+- **Mail goes out through a sending relay (Amazon SES or similar), never from the home connection,**
+  whose mail is mostly blocked or marked as spam. At SES's à la carte $0.10 per 1,000, 500
+  subscribers × 8 posts a month is about $0.40.
+- **Needs:**
+  - its own domain, with email-authentication records (SPF, DKIM, DMARC);
+  - an unsubscribe link and a postal address in every email (US law; a PO box works);
+  - a way in from the internet with no open router ports (Cloudflare Tunnel or Tailscale Funnel);
+  - backups of the list.
+- **While the box is down,** sign-ups fail and sends wait.
+- **Forkers:** each runs their own copy, or uses Buttondown. Hosting lists for other people is a
+  later decision, because it means holding their subscribers' addresses and sharing a sending
+  reputation.
+
+**Order:** W1 → W2 + W3 → W4 → W5 → W6 (Buttondown). W7 runs as its own project alongside, and W6
+switches to it when it's ready.
