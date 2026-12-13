@@ -586,7 +586,7 @@ on the button to choose the amount of time?"*
 
 **Order:** after B3. It's independent of B2 and of the epics after it.
 
-### T2. Fix a logged entry: Proposed 2026-12-13 ([ADR-0029](adr/0029-a-corrected-entry-shows-its-old-value-in-the-items-log.md), Proposed)
+### T2. Fix a logged entry: Accepted 2026-12-13 ([ADR-0029](adr/0029-a-corrected-entry-shows-its-old-value-in-the-items-log.md))
 *As someone who logged the wrong amount, I want to change or remove that entry, so my totals say
 what really happened.*
 
@@ -617,7 +617,7 @@ original stays in the log either way (ADR-0003). Nothing in the app sends either
 
 **Order:** after T1. Independent of B2.
 
-### T3. Undo a Done: Proposed 2026-12-13
+### T3. Undo a Done: Done 2026-12-13 ([ADR-0030](adr/0030-undo-a-done-retracts-what-it-wrote-from-the-status-line.md))
 *As someone who tapped Done on the wrong item, I want one quiet tap to put it back, with its minutes
 taken back too.*
 

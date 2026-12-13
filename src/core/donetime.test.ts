@@ -1,7 +1,7 @@
 // Story T1 (ADR-0028): how much time a Done logs.
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
-import { DONE_AMOUNTS, doneChoices, minutesLogged, plainDoneMinutes, sinceStartMinutes } from "./donetime";
+import { DONE_AMOUNTS, doneChoices, minutesLogged, plainDoneMinutes, sinceStartMinutes, undoDone } from "./donetime";
 import type { CycleEvent } from "./events";
 import { reduce } from "./reduce";
 import { minutesByCategory } from "./rollup";
@@ -114,6 +114,54 @@ describe("a Done's log (ADR-0028)", () => {
           expect(strip(withDoneLogs)).toEqual(strip(plain));
         }
       )
+    );
+  });
+});
+
+describe("undoDone (story T3, ADR-0030)", () => {
+  const retract = (written: CycleEvent[], m: number): CycleEvent[] =>
+    undoDone(written.map((e) => e.id)).map((r, i) => ({ ...base(m + i * 0.01), ...r }));
+
+  it("retracts exactly the events it's given", () => {
+    expect(undoDone(["a", "b"])).toEqual([
+      { kind: "event-retracted", targetEventId: "a" },
+      { kind: "event-retracted", targetEventId: "b" },
+    ]);
+  });
+
+  it("puts the item back where it was, and takes the minutes back", () => {
+    const before = [added, started(-20)];
+    const written = [done(0), logged(0.5, 5, "done")];
+    const after = [...before, ...written, ...retract(written, 1)];
+    expect(reduce(after)).toEqual(reduce(before));
+    expect(sinceStartMinutes(after, "plants", NOON, 180)).toBe(sinceStartMinutes(before, "plants", NOON, 180));
+  });
+
+  it("property: a Done then its Undo folds to the same items, sums and visits as no Done", () => {
+    const step = fc.oneof(
+      fc.record({ k: fc.constant("start" as const) }),
+      fc.record({ k: fc.constant("open" as const) }),
+      fc.record({ k: fc.constant("log" as const), min: fc.integer({ min: 1, max: 120 }) }),
+      fc.record({ k: fc.constant("done" as const) })
+    );
+    fc.assert(
+      fc.property(fc.array(step, { maxLength: 8 }), fc.option(fc.integer({ min: 1, max: 60 }), { nil: undefined }), (steps, minutes) => {
+        let m = -300;
+        const before: CycleEvent[] = [added];
+        for (const s of steps) {
+          m += 10;
+          before.push(
+            s.k === "start" ? started(m) : s.k === "open" ? started(m, true) : s.k === "log" ? logged(m, s.min) : done(m)
+          );
+        }
+        const written: CycleEvent[] = [done(m + 5), ...(minutes !== undefined ? [logged(m + 5.5, minutes, "done")] : [])];
+        const after = [...before, ...written, ...retract(written, m + 6)];
+        const now = new Date(NOON.getTime() + (m + 7) * 60_000);
+        expect(reduce(after)).toEqual(reduce(before));
+        expect(minutesByCategory(reduce(after).logEntries, "day", now)).toEqual(minutesByCategory(reduce(before).logEntries, "day", now));
+        expect(deriveVisits(after)).toEqual(deriveVisits(before));
+        expect(sinceStartMinutes(after, "plants", now, 180)).toBe(sinceStartMinutes(before, "plants", now, 180));
+      })
     );
   });
 });

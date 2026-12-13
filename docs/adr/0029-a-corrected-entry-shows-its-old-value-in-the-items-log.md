@@ -1,6 +1,6 @@
 # ADR-0029: A corrected or removed entry shows its old value wherever entries are listed
-- Status: Proposed
-- Date: 2026-12-13
+- Status: Accepted
+- Date: 2026-12-13 (accepted the same day: Ryan's *"Yes, start T3"* answered "accept ADR-0029 and start building T3?")
 - Deciders: Ryan (story T2, 2026-12-13: *"wondering if we have a way to update entries like if a three
   hour entry we want to change to 1 hour"*, then yes to adding T2 and this ADR, then *"the removed entry should show in the log right?"*, then, on History as the master log,
   *"Yes, plus item events"*);

@@ -69,6 +69,9 @@ button { font: inherit; }
 .top nav a:focus-visible, .top nav button:focus-visible { color: var(--ink); text-decoration: underline; }
 .status { margin: 0.5rem 0 0; font-size: 0.8rem; color: var(--ink-2); min-height: 1.2em; }
 .status.error { color: var(--overdue); }
+/* Story T3: Undo beside a Done's message, quiet like the line it sits in. */
+.status .undo { font: inherit; color: var(--ink); background: none; border: 0; padding: 0 0.25rem; margin-left: 0.35rem; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; min-height: 1.5rem; }
+.status .undo:hover { color: var(--ink); text-decoration-thickness: 2px; }
 
 /* ── balance bar ──────────────────────────────────────────────────────── */
 .balance {

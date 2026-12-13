@@ -71,3 +71,9 @@ export function doneChoices(sinceStart: number | undefined): DoneChoice[] {
     { kind: "other" as const },
   ];
 }
+
+/** Story T3 (ADR-0030): what Undo writes for a Done: one retraction for each event the Done
+ * wrote (its `item-done`, and T1's `via: "done"` log when there was one), and nothing else. */
+export function undoDone(writtenIds: readonly string[]): { kind: "event-retracted"; targetEventId: string }[] {
+  return writtenIds.map((targetEventId) => ({ kind: "event-retracted", targetEventId }));
+}

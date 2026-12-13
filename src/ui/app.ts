@@ -9,7 +9,7 @@ import { stepProgress } from "../core/steps";
 import type { CadenceRefusal } from "../core/cadence";
 import { MAX_LEAD_DAYS, cadenceFrom, dueDate, leadDays } from "../core/cadence";
 import type { DueStatus } from "../core/due";
-import { MAX_DONE_MINUTES, doneChoices, minutesLogged, plainDoneMinutes, sinceStartMinutes } from "../core/donetime";
+import { MAX_DONE_MINUTES, doneChoices, minutesLogged, plainDoneMinutes, sinceStartMinutes, undoDone } from "../core/donetime";
 import type { Visit } from "../core/visits";
 import { deriveVisits, visitedToday } from "../core/visits";
 import type { Period } from "../core/rollup";
@@ -61,6 +61,9 @@ interface UiState {
   addOpen: boolean;
   status: string;
   statusError: boolean;
+  /** Story T3 (ADR-0030): the last Done, for the status line's Undo. Shown only while the status
+   * line still says what that Done wrote (`status`), so any later message hides it. */
+  undo?: { status: string; ids: string[]; itemId: string; minutes?: number };
   /** Active branching-video import (ADR-0004); undefined = not importing. */
   picker?: PickerState;
   /** History view controls (the log itself is the durable part). */
@@ -185,14 +188,17 @@ export async function startApp(
     v: 1,
   });
 
-  async function dispatch(...inputs: EventInput[]): Promise<void> {
+  async function dispatch(...inputs: EventInput[]): Promise<CycleEvent[]> {
+    const written: CycleEvent[] = [];
     for (const input of inputs) {
       const e = mkEvent(input);
       await store.append(e);
       events.push(e);
+      written.push(e);
     }
     state = reduce(events);
     render();
+    return written;
   }
 
   /** Opening an item's page is a visit (story C3, ADR-0022): record a start,
@@ -205,6 +211,16 @@ export async function startApp(
     if (visitedToday(deriveVisits(events).get(itemId), now)) return;
     opening.add(itemId);
     void dispatch({ kind: "item-started", itemId, via: "opened" }).finally(() => opening.delete(itemId));
+  }
+
+  /** The status line, with T3's Undo beside a Done's message while it's still the one showing. */
+  function statusHtml(): string {
+    const u = ui.undo;
+    const undo =
+      u !== undefined && u.status === ui.status && !ui.statusError
+        ? ` <button class="undo" data-action="undo-done" aria-label="Undo: put back ${esc(state.items[u.itemId]?.name ?? "the item")}">Undo</button>`
+        : "";
+    return `<p class="status${ui.statusError ? " error" : ""}" role="status">${esc(ui.status)}${undo}</p>`;
   }
 
   function say(status: string, isError = false): void {
@@ -656,7 +672,7 @@ export async function startApp(
             <input id="video-file" type="file" accept=".json,application/json" hidden />
           </nav>
         </div>
-        <p class="status${ui.statusError ? " error" : ""}" role="status">${esc(ui.status)}</p>
+        ${statusHtml()}
         ${addForm(cats)}
         ${
           anyItems || state.logEntries.length > 0
@@ -728,7 +744,7 @@ export async function startApp(
           <span class="date">import a video</span>
           <nav><button data-action="close-picker">← board</button></nav>
         </div>
-        <p class="status${ui.statusError ? " error" : ""}" role="status">${esc(ui.status)}</p>
+        ${statusHtml()}
         ${pickerHtml(p, cats)}
       </div>`;
   }
@@ -919,7 +935,7 @@ export async function startApp(
         <span class="date">time-option</span>
         <nav><a href="#">← board</a></nav>
       </div>
-      <p class="status${ui.statusError ? " error" : ""}" role="status">${esc(ui.status)}</p>`;
+      ${statusHtml()}`;
     if (item === undefined) {
       root.innerHTML = `
         <div class="board">
@@ -1010,7 +1026,7 @@ export async function startApp(
             <input id="import-file" type="file" accept=".json,application/json" hidden />
           </nav>
         </div>
-        <p class="status${ui.statusError ? " error" : ""}" role="status">${esc(ui.status)}</p>
+        ${statusHtml()}
         ${historyHtml(model)}
         <footer class="page">
           <span>${String(events.length)} events in the log</span>
@@ -1093,7 +1109,25 @@ export async function startApp(
             },
           ]
         : [])
-    );
+    ).then((written) => {
+      ui.undo = { status: message, ids: written.map((e) => e.id), itemId: item.id, ...(minutes !== undefined ? { minutes } : {}) };
+      render();
+    });
+  }
+
+  /** Story T3 (ADR-0030): take back the last Done: retract exactly what it wrote. */
+  function undoLastDone(): void {
+    const u = ui.undo;
+    if (u === undefined || u.status !== ui.status) return;
+    delete ui.undo;
+    const name = state.items[u.itemId]?.name ?? "item";
+    const cat = state.items[u.itemId]?.category;
+    ui.status =
+      u.minutes !== undefined && cat !== undefined
+        ? `put back "${name}" · ${fmtMin(u.minutes)} taken back from ${cat}`
+        : `put back "${name}"`;
+    ui.statusError = false;
+    void dispatch(...undoDone(u.ids));
   }
 
   function closeForms(): void {
@@ -1195,6 +1229,9 @@ export async function startApp(
     };
 
     switch (action) {
+      case "undo-done":
+        undoLastDone();
+        break;
       case "done": {
         // Story T1 (ADR-0028): a plain Done logs the default minutes, unless some are logged already today.
         const it = itemId !== undefined ? state.items[itemId] : undefined;
