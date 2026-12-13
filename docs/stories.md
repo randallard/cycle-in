@@ -794,5 +794,50 @@ cycle-in's site and the-lot.*
   later decision, because it means holding their subscribers' addresses and sharing a sending
   reputation.
 
+### W8. Banners and ads on the site: Proposed 2026-12-13, after W4
+*As Ryan, I want to put my own banners on my site, and later turn on an ad service, without either
+being forced on anyone who copies the template.*
+- Ryan, 2026-12-13: *"some custom banners as well as the option for ad services"*.
+- **Custom banners first.** They're a `banners` list in the site's config: an image, a link, alt
+  text, a slot (top, after the post, sidebar) and, optionally, the categories they show on.
+  - The build places them, so there's no script, no tracking and no consent banner.
+  - They can go in emails too (W6, W7), since a banner is just an image and a link.
+- **An ad service behind config.** An `ads` section takes the service and the person's own
+  publisher ID, and the build adds the service's script only when that's filled in. A copy of the
+  template shows no ads until its owner adds theirs.
+- **Before an ad service goes on:**
+  - **A custom domain.** AdSense reads `ads.txt` at the domain's root, which a project site
+    (`<user>.github.io/<repo>/`) can't serve. cycle-in-site ADR-0004 already allows a custom domain
+    through config.
+  - **A consent banner for readers in the EU and UK**, since ad networks set tracking cookies.
+    Google requires a certified consent tool there.
+  - **Enough real posts for the service's review.**
+  - **GitHub Pages' terms:** Pages isn't for sites "primarily directed at" commerce. Ads on a
+    personal blog aren't clearly covered. If ads ever become the site's main purpose, move host;
+    the site is static, so that's easy.
+- Every theme's layouts keep the banner and ad slots, so switching theme never drops them
+  (cycle-in-site's themes ADR).
+
+### W9. A "Made with cycle-in" credit, and a cycle-in splash page: Proposed 2026-12-13, with W4
+*As Ryan, I want readers of a site to be able to find cycle-in, without making the credit a
+condition of using it.*
+- Ryan, 2026-12-13: *"Maybe not required... but maybe -... a Simple link to a cycle in splash
+  page?"*
+- **The licence doesn't require it.** MIT and Apache ask only that the licence notice stays in
+  copies of the code, so the credit is a default, not a condition.
+- **The footer line "Made with cycle-in".**
+  - It's on by default in the template, and one config line (`credit: false`) turns it off.
+  - It's plain text with a link: no logo, no script, and no tracking or referral code on the link.
+  - It points at Ryan's splash page, and a forker can leave it there or point it at their own.
+- **The splash page.** A short static page in the cycle-in repo, served next to the app on its
+  Pages site. It says:
+  - what cycle-in is: a habit and practice log whose data stays on your device;
+  - **Open the app;**
+  - **Start your own public site** (the cycle-in-site template);
+  - **Make your own cycle-in** (fork the repo).
+- The app itself stays where it is; the splash is a separate page, so nobody's links to the app
+  change.
+
 **Order:** W1 → W2 + W3 → W4 → W5 → W6 (Buttondown). W7 runs as its own project alongside, and W6
-switches to it when it's ready.
+switches to it when it's ready. W9 lands with W4; W8's banners after W4, its ad service once there's
+a custom domain and enough posts.
