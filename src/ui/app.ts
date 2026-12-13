@@ -22,8 +22,12 @@ import { checkinFields, checkinShows } from "../core/checkin";
 import { loopLink, startLink } from "../core/loop";
 import { DEFAULT_CONFIG } from "../core/config";
 import type { Planned, Walk, WalkAction } from "../core/quickstart";
-import { MAX_CATEGORY, parseTime, plan, startWalk, walk, youtubeId } from "../core/quickstart";
-import { quickstartHtml } from "./quickstart";
+import { MAX_CATEGORY, beginWalk, parseTime, plan, walk, youtubeId } from "../core/quickstart";
+import type { BackgroundHow } from "../core/quickstart";
+import { exampleByKey } from "../core/photosearch";
+import { searchPhotos } from "../shell/openverse";
+import { SEARCH_START, quickstartHtml } from "./quickstart";
+import type { BgSearch } from "./quickstart";
 import { catColor, checkinHtml, esc, fmtClock, fmtMin } from "./format";
 import type { HistoryModel } from "./history";
 import type { Backdrop } from "./backdrop";
@@ -72,6 +76,9 @@ interface UiState {
   quickError: string;
   /** What the walkthrough wrote, for its last screen. */
   quickAdded?: Planned;
+  /** Story M3: the background step's photo search, and whether a photo is being added. */
+  bgSearch: BgSearch;
+  bgAdding: boolean;
 }
 
 /** Set once the QuickStart has been finished or put away, so an empty cycle-in doesn't open on it
@@ -171,10 +178,14 @@ export async function startApp(
     histFocus: "all",
     quickRows: 1,
     quickError: "",
+    bgSearch: SEARCH_START,
+    bgAdding: false,
   };
+  /** Story M3: the walkthrough opens on choosing a background, unless this device has a photo. */
+  const firstStep = (): Walk => beginWalk(backdrop === undefined || backdrop.has());
   // Story O1: an empty cycle-in opens on the welcome, until it has been answered once.
   if (Object.keys(state.items).length === 0 && state.logEntries.length === 0 && !quickstartSeen()) {
-    ui.quick = startWalk;
+    ui.quick = firstStep();
   }
   let histModel: HistoryModel | undefined;
 
@@ -685,7 +696,14 @@ export async function startApp(
 
   function renderQuickstart(w: Walk): void {
     const planned = w.step === "done" ? (ui.quickAdded ?? { items: [], loops: [] }) : plan(w.answers, DEFAULT_CONFIG.playerBase, () => "preview");
-    root.innerHTML = quickstartHtml(w, { rows: ui.quickRows, error: ui.quickError, planned });
+    root.innerHTML = quickstartHtml(w, {
+      rows: ui.quickRows,
+      error: ui.quickError,
+      planned,
+      base: import.meta.env.BASE_URL,
+      search: ui.bgSearch,
+      adding: ui.bgAdding,
+    });
     // Each step's first field, or else its first button, takes the focus, so the keyboard (and a
     // screen reader) starts on the question.
     root.querySelector<HTMLElement>(".qs-card input, .qs-card button.primary")?.focus();
@@ -725,6 +743,31 @@ export async function startApp(
     }
     ui.quick = next;
     render();
+  }
+
+  /** Story M3: add the chosen background, then go on; a failure stays on the step, said. */
+  async function addBackground(how: BackgroundHow, run: (b: Backdrop) => Promise<string | undefined>): Promise<void> {
+    if (backdrop === undefined || ui.bgAdding) return;
+    ui.bgAdding = true;
+    ui.quickError = "";
+    render();
+    const fail = await run(backdrop);
+    ui.bgAdding = false;
+    if (fail !== undefined) {
+      ui.quickError = fail;
+      render();
+      return;
+    }
+    answer({ type: "bg-chosen", how }, "");
+  }
+
+  async function searchBackground(query: string): Promise<void> {
+    ui.bgSearch = { query, hits: [], state: "busy" };
+    render();
+    const r = await searchPhotos(query);
+    if (ui.bgSearch.query !== query) return; // a newer search has started
+    ui.bgSearch = "hits" in r ? { query, hits: r.hits, state: "done" } : { query, hits: [], state: "failed", error: r.fail };
+    if (ui.quick?.step === "bg-search") render();
   }
 
   function renderPicker(p: PickerState): void {
@@ -1319,9 +1362,10 @@ export async function startApp(
         break;
       case "open-quickstart":
         closeForms();
-        ui.quick = startWalk;
+        ui.quick = firstStep();
         ui.quickRows = 1;
         ui.quickError = "";
+        ui.bgSearch = SEARCH_START;
         delete ui.quickAdded;
         render();
         break;
@@ -1342,6 +1386,14 @@ export async function startApp(
           ui.quickRows = Math.min(ui.quickRows + 1, 6);
           render();
         } else if (verb === "whole") answer({ type: "range" }, "");
+        else if (head === "bg" && (arg === "example" || arg === "search")) answer({ type: "background", how: arg }, "");
+        else if (head === "example" && arg !== undefined) {
+          const ex = exampleByKey(arg);
+          if (ex !== undefined) void addBackground("example", (b) => b.addExample(ex, import.meta.env.BASE_URL));
+        } else if (head === "hit" && arg !== undefined) {
+          const hit = ui.bgSearch.hits[Number(arg)];
+          if (hit !== undefined) void addBackground("search", (b) => b.addHit(hit));
+        }
         else if (head === "often" && arg !== undefined && isCadenceKind(arg)) answer({ type: "often", often: arg }, "");
         else if (head === "what" && (arg === "task" || arg === "video" || arg === "none")) answer({ type: "what", kind: arg }, "");
         else if (head === "shape") answer({ type: "shape", inParts: arg === "parts" }, "");
@@ -1413,6 +1465,12 @@ export async function startApp(
       render();
       return;
     }
+    if (input.dataset["qsUpload"] !== undefined) {
+      const pf = input.files?.[0];
+      input.value = "";
+      if (pf) void addBackground("upload", (b) => b.addFile(pf));
+      return;
+    }
     if (input.id === "video-file") {
       const vf = input.files?.[0];
       input.value = ""; // let the same file be re-picked later
@@ -1462,7 +1520,16 @@ export async function startApp(
 
     if (kind === "qs") {
       const step = ui.quick?.step;
-      if (step === "skill") answer({ type: "skill", name: str("skill") }, "Type the skill, or choose Not right now.");
+      if (step === "bg-search") {
+        const q = str("q").trim();
+        if (q === "") {
+          ui.quickError = "Type a word or two to search for.";
+          render();
+        } else {
+          ui.quickError = "";
+          void searchBackground(q);
+        }
+      } else if (step === "skill") answer({ type: "skill", name: str("skill") }, "Type the skill, or choose Not right now.");
       else if (step === "task") answer({ type: "task", name: str("task") }, "Type the task in a few words.");
       else if (step === "task-parts") {
         const parts = partsOf(data, ui.quickRows);

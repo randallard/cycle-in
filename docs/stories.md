@@ -77,7 +77,7 @@ and the same one while I'm using it.*
 - It never repeats the last photo shown when there's more than one.
 - A small **next photo** control on the home page shows another on request.
 
-### M3. "Let's pick a background" opens the QuickStart: Accepted 2026-12-13, after M1
+### M3. "Let's pick a background" opens the QuickStart: Built 2026-12-13 on branch `m-what-moves-me`, except the QR code (a decision for Ryan)
 *As someone new, I want to start by choosing something that keeps me going, and to skip it if I
 like.*
 - The first QuickStart step: *"Let's pick a fun background: something that moves you, keeps you

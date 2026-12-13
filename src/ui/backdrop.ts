@@ -17,10 +17,11 @@ import {
 } from "../core/backdrop";
 import type { BackdropStyle, DialogAction, DialogState, Subject } from "../core/backdrop";
 import { dayKey } from "../core/time";
+import type { Credit, Example, Hit } from "../core/photosearch";
 import { readLink, readPhoto } from "../shell/images";
 import { newId } from "../shell/ids";
 import type { PhotoStore, StoredPhoto } from "../shell/photos";
-import { esc } from "./format";
+import { creditHtml, esc } from "./format";
 
 /**
  * Stories M1 and M2: a photo behind the app (shell). It owns three things outside `#app`, so the
@@ -32,6 +33,13 @@ export interface Backdrop {
   peek(): void;
   /** Story M2: show another photo now. */
   next(): void;
+  /** Whether this device has a photo yet (story M3). */
+  has(): boolean;
+  /** Story M3, from the QuickStart: add a photo and show it. Each resolves to undefined once it's
+   * added, or to what went wrong, in words for the person. */
+  addFile(file: Blob): Promise<string | undefined>;
+  addExample(ex: Example, base: string): Promise<string | undefined>;
+  addHit(hit: Hit): Promise<string | undefined>;
 }
 
 const STYLE_KEY = "cycle-in.backdrop-style";
@@ -111,6 +119,11 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
   layer.setAttribute("aria-hidden", "true");
   layer.innerHTML = `<img class="fill" alt="" /><img class="img" alt="" />`;
   document.body.prepend(layer);
+  // Story M3: an example's or a search result's credit, shown on peek. Outside the hidden layer,
+  // so its links can be read and followed.
+  const credit = document.createElement("p");
+  credit.className = "bg-credit";
+  document.body.append(credit);
   const fill = layer.querySelector<HTMLImageElement>(".fill");
   const img = layer.querySelector<HTMLImageElement>(".img");
 
@@ -143,6 +156,9 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
       fill.src = src;
     }
     html.dataset.bg = style;
+    const c = p.credit;
+    credit.innerHTML = c === undefined ? "" : creditHtml(c);
+    credit.hidden = c === undefined;
     if (photos.length > 1) html.dataset.bgMany = "";
     else delete html.dataset.bgMany;
     // ADR-0032: the photo dimmed (dark theme) or lifted (light) behind see-through panels, just
@@ -170,7 +186,10 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
   });
 
   // ── peek: the app steps aside until the next tap or key ───────────────────────────────────
-  function endPeek(): void {
+  function endPeek(e: Event): void {
+    // The credit's links stay usable while peeking: a tap on them, or Tab to reach them, doesn't end it.
+    if (e.target instanceof Element && e.target.closest(".bg-credit") !== null) return;
+    if (e instanceof KeyboardEvent && (e.key === "Tab" || e.key === "Shift")) return;
     html.classList.remove("peek");
     document.removeEventListener("pointerdown", endPeek, true);
     document.removeEventListener("keydown", endPeek, true);
@@ -207,6 +226,8 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
       minute: "2-digit",
       second: "2-digit",
     });
+    const c = p.credit;
+    if (c !== undefined) return `${c.title ?? "A photo"}${c.by !== undefined ? ` by ${c.by}` : ""}, from ${c.site}, ${when}`;
     if (p.link === undefined) return `Uploaded ${when}`;
     let host = p.link;
     try {
@@ -287,30 +308,64 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
       ${photos.length > 0 ? `<h3>Your photos</h3><ul class="bgd-list">${list}</ul>` : ""}`;
   }
 
-  async function add(make: () => Promise<{ photo?: StoredPhoto; note?: string; fail?: string }>): Promise<void> {
-    step({ type: "add-started" });
+  type Made = { photo?: StoredPhoto; note?: string; fail?: string };
+  /** Add a photo and show it. From the dialog, the dialog follows along and goes on to its
+   * subject; from the QuickStart (`quiet`), only the answer comes back. */
+  async function add(make: () => Promise<Made>, quiet = false): Promise<string | undefined> {
+    const say = (a: DialogAction): void => {
+      if (!quiet) step(a);
+    };
+    say({ type: "add-started" });
     try {
       const r = await make();
       if (r.photo === undefined) {
-        step({ type: "add-failed", text: r.fail ?? "That photo couldn't be added." });
-        return;
+        const text = r.fail ?? "That photo couldn't be added.";
+        say({ type: "add-failed", text });
+        return text;
       }
       await store.put(r.photo);
       photos = [...photos, r.photo];
       show(r.photo.id); // the photo just added is the one to see
       apply();
-      step({ type: "added", id: r.photo.id, ...(r.note !== undefined ? { note: r.note } : {}) });
-      dialog.querySelector<HTMLElement>('[data-bg="pick"]')?.focus();
+      say({ type: "added", id: r.photo.id, ...(r.note !== undefined ? { note: r.note } : {}) });
+      if (!quiet) dialog.querySelector<HTMLElement>('[data-bg="pick"]')?.focus();
+      return undefined;
     } catch (e) {
-      step({ type: "add-failed", text: e instanceof Error ? e.message : "That photo couldn't be added." });
+      const text = e instanceof Error ? e.message : "That photo couldn't be added.";
+      say({ type: "add-failed", text });
+      return text;
     }
   }
 
-  const fresh = (): Pick<StoredPhoto, "id" | "addedAt" | "subject"> => ({
+  const fresh = (subject: Subject = CENTRE, credit?: Credit): Pick<StoredPhoto, "id" | "addedAt" | "subject" | "credit"> => ({
     id: newId(),
     addedAt: new Date().toISOString(),
-    subject: CENTRE,
+    subject,
+    ...(credit !== undefined ? { credit } : {}),
   });
+
+  /** A photo from a link: a copy when its site shares one, else shown from the link. */
+  async function fromLink(url: string, subject: Subject = CENTRE, credit?: Credit): Promise<Made> {
+    const r = await readLink(url);
+    switch (r.kind) {
+      case "copied":
+        return { photo: { ...fresh(subject, credit), link: url, blob: r.photo.blob, width: r.photo.width, height: r.photo.height, tone: r.photo.tone } };
+      case "link-only":
+        return {
+          photo: { ...fresh(subject, credit), link: url, width: r.width, height: r.height },
+          note: "Added, but its site won't let cycle-in keep a copy, so it shows from the link and may stop working. To keep it, save it and upload it. Tap where the subject is.",
+        };
+      case "page":
+        return { fail: "That link opens a web page, not a photo. Open the photo on its own and copy that link, or save it and upload it." };
+      case "failed":
+        return { fail: r.why };
+    }
+  }
+
+  async function fromFile(file: Blob, subject: Subject = CENTRE, credit?: Credit): Promise<Made> {
+    const r = await readPhoto(file);
+    return { photo: { ...fresh(subject, credit), blob: r.blob, width: r.width, height: r.height, tone: r.tone } };
+  }
 
   async function setSubject(id: string, s: Subject): Promise<void> {
     const p = photos.find((x) => x.id === id);
@@ -400,10 +455,7 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
     if (t.dataset.bg === "upload") {
       const file = t.files?.[0];
       if (file === undefined) return;
-      void add(async () => {
-        const r = await readPhoto(file);
-        return { photo: { ...fresh(), blob: r.blob, width: r.width, height: r.height, tone: r.tone } };
-      });
+      void add(() => fromFile(file));
     }
   });
 
@@ -424,22 +476,7 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
       });
       return;
     }
-    void add(async () => {
-      const r = await readLink(k.url);
-      switch (r.kind) {
-        case "copied":
-          return { photo: { ...fresh(), link: k.url, blob: r.photo.blob, width: r.photo.width, height: r.photo.height, tone: r.photo.tone } };
-        case "link-only":
-          return {
-            photo: { ...fresh(), link: k.url, width: r.width, height: r.height },
-            note: "Added, but its site won't let cycle-in keep a copy, so it shows from the link and may stop working. To keep it, save it and upload it. Tap where the subject is.",
-          };
-        case "page":
-          return { fail: "That link opens a web page, not a photo. Open the photo on its own and copy that link, or save it and upload it." };
-        case "failed":
-          return { fail: r.why };
-      }
-    });
+    void add(() => fromLink(k.url));
   });
 
   dialog.addEventListener("close", () => {
@@ -458,5 +495,19 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
       another();
       apply();
     },
+    has: () => photos.length > 0,
+    addFile: (file) => add(() => fromFile(file), true),
+    addExample: (ex, base) =>
+      add(async () => {
+        let res: Response;
+        try {
+          res = await fetch(`${base}backgrounds/${ex.key}.jpg`);
+        } catch {
+          return { fail: "The example couldn't be loaded. Check the connection and try again." };
+        }
+        if (!res.ok) return { fail: "The example couldn't be loaded. Check the connection and try again." };
+        return fromFile(await res.blob(), ex.subject, ex.credit);
+      }, true),
+    addHit: (hit) => add(() => fromLink(hit.url, CENTRE, hit.credit), true),
   };
 }

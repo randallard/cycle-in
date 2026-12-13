@@ -34,3 +34,7 @@ its own thumbnails are too small for a computer background.
 fourteenth pick, garden-5 (Flowers Garden by Brooke Cagle, `stocksnap.io/photo/flowers-garden-E4DIVBGUHS`),
 was dropped the same day: its StockSnap page now redirects to the home page. Ryan chose to leave it off
 rather than replace it.
+
+**In the app (M3, 2026-12-13):** each is listed with its alt text and credit in `src/core/photosearch.ts`
+(`EXAMPLES`), and a unit test checks that list against this table. The QuickStart's grid shows small
+copies in `public/backgrounds/thumbs/` (480 pixels on the long side, quality 75, 276 KB in all).

@@ -4,7 +4,7 @@ import fc from "fast-check";
 import type { CycleEvent } from "./events";
 import { startLink } from "./loop";
 import type { Walk, WalkAction } from "./quickstart";
-import { finished, parseTime, plan, startWalk, walk, youtubeId } from "./quickstart";
+import { beginWalk, finished, parseTime, plan, startWalk, walk, youtubeId } from "./quickstart";
 import { reduce } from "./reduce";
 
 const PLAYER = "https://randallard.github.io/branching-video/player.html";
@@ -29,7 +29,12 @@ const action: fc.Arbitrary<WalkAction> = fc.oneof(
     { type: "shape", inParts: false },
     { type: "what", kind: "task" },
     { type: "what", kind: "video" },
-    { type: "what", kind: "none" }
+    { type: "what", kind: "none" },
+    { type: "background", how: "example" },
+    { type: "background", how: "search" },
+    { type: "bg-chosen", how: "upload" },
+    { type: "bg-chosen", how: "example" },
+    { type: "bg-chosen", how: "search" }
   ),
   text.map((name): WalkAction => ({ type: "skill", name })),
   text.map((name): WalkAction => ({ type: "task", name })),
@@ -42,7 +47,10 @@ const action: fc.Arbitrary<WalkAction> = fc.oneof(
 );
 
 const run = (actions: readonly WalkAction[], from: Walk = startWalk): Walk => actions.reduce(walk, from);
-const reachable = fc.array(action, { maxLength: 25 }).map((as) => run(as));
+/** From either start: the welcome (a device with a photo) or story M3's background step. */
+const reachable = fc
+  .tuple(fc.boolean(), fc.array(action, { maxLength: 25 }))
+  .map(([hasPhoto, as]) => run(as, beginWalk(hasPhoto)));
 
 /** A walkthrough answered all the way through with valid answers, any branch, possibly with some
  * going back on the way (which keeps answers, so the finish is the same). */
@@ -119,6 +127,9 @@ describe("the walkthrough reducer (O1–O3)", () => {
 
   it("every step it reaches has a way on: answering it with something valid moves it", () => {
     const answer: Record<string, WalkAction> = {
+      background: { type: "skip" },
+      "bg-examples": { type: "bg-chosen", how: "example" },
+      "bg-search": { type: "bg-chosen", how: "search" },
       welcome: { type: "walk" },
       skill: { type: "skill", name: "Cello" },
       "skill-often": { type: "often", often: "daily" },
@@ -160,6 +171,48 @@ describe("the walkthrough reducer (O1–O3)", () => {
     ]);
     expect(walk(parts, { type: "parts", parts: [] })).toBe(parts);
     expect(walk(parts, { type: "parts", parts: [{ name: "Drink", time: { hour: 24, minute: 0 } }] })).toBe(parts);
+  });
+});
+
+describe("choosing a background first (M3)", () => {
+  it("starts on the background only on a device with no photo yet", () => {
+    expect(beginWalk(false).step).toBe("background");
+    expect(beginWalk(true)).toBe(startWalk);
+  });
+
+  it("every way through the background step reaches the welcome, keeping how it was chosen", () => {
+    const bg = beginWalk(false);
+    expect(walk(bg, { type: "skip" }).step).toBe("welcome");
+    expect(walk(bg, { type: "skip" }).answers.background).toBeUndefined();
+    expect(walk(bg, { type: "bg-chosen", how: "upload" }).answers.background).toBe("upload");
+    for (const how of ["example", "search"] as const) {
+      const sub = walk(bg, { type: "background", how });
+      expect(sub.step).toBe(how === "example" ? "bg-examples" : "bg-search");
+      expect(walk(sub, { type: "skip" })).toBe(sub);
+      const on = walk(sub, { type: "bg-chosen", how });
+      expect(on.step).toBe("welcome");
+      expect(on.answers.background).toBe(how);
+      // Back from the welcome returns to the photos, then to the first step.
+      expect(walk(walk(on, { type: "back" }), { type: "back" }).step).toBe("background");
+    }
+  });
+
+  it("skipping at the welcome after the background still closes the walkthrough", () => {
+    const w = walk(walk(beginWalk(false), { type: "skip" }), { type: "skip" });
+    expect(w.step).toBe("closed");
+  });
+
+  it("the background adds nothing to the log: the plan is the same however it was chosen", () => {
+    fc.assert(
+      fc.property(completed, fc.constantFrom(undefined, "upload" as const, "example" as const, "search" as const), (w, how) => {
+        const a = { ...w.answers };
+        if (how === undefined) delete a.background;
+        else a.background = how;
+        let n = 0;
+        let m = 0;
+        expect(plan(a, PLAYER, () => `i-${String(++n)}`)).toEqual(plan(w.answers, PLAYER, () => `i-${String(++m)}`));
+      })
+    );
   });
 });
 

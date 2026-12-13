@@ -18,6 +18,9 @@ test("an empty cycle-in opens on the welcome, and I'll find my way is remembered
   await page.goto("./");
   await expect(heading(page)).toHaveText("Welcome to cycle-in");
   await expectNoViolations(page);
+  await choose(page, "Skip");
+  await expect(heading(page)).toHaveText("Want help getting started?");
+  await expectNoViolations(page);
   await choose(page, "I'll find my way");
   await expect(page.getByText("Nothing in rotation yet")).toBeVisible();
   await page.reload();
@@ -29,6 +32,7 @@ test("an empty cycle-in opens on the welcome, and I'll find my way is remembered
 
 test("Ryan's water habit: two daily parts at 9 pm and 7 am, in one category (his first test)", async ({ page }) => {
   await page.goto("./");
+  await choose(page, "Skip"); // story M3's background step comes first
   await choose(page, "Walk me through it");
   await expect(heading(page)).toHaveText("Got a skill you'd like to build?");
   await choose(page, "Not right now");
@@ -67,6 +71,7 @@ test("Ryan's water habit: two daily parts at 9 pm and 7 am, in one category (his
 
 test("a skill with a video: Start opens branching-video looping that part (O3b)", async ({ page, context }) => {
   await page.goto("./");
+  await choose(page, "Skip"); // story M3's background step comes first
   await choose(page, "Walk me through it");
   await card(page).getByLabel("Skill").fill("Cello");
   await choose(page, "Next");
@@ -107,6 +112,7 @@ test("a skill with a video: Start opens branching-video looping that part (O3b)"
 
 test("Back keeps what was typed, and Close puts it away without adding anything", async ({ page }) => {
   await page.goto("./");
+  await choose(page, "Skip"); // story M3's background step comes first
   await choose(page, "Walk me through it");
   await card(page).getByLabel("Skill").fill("Piano");
   await choose(page, "Next");
@@ -127,6 +133,7 @@ test("Add these works where the page isn't a secure context (a phone on the dev 
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("./");
+  await choose(page, "Skip"); // story M3's background step comes first
   await choose(page, "Walk me through it");
   await choose(page, "Not right now");
   await choose(page, "A task");
@@ -150,6 +157,7 @@ test("Add these works where the page isn't a secure context (a phone on the dev 
 // Examples are now marked "e.g.", a blank part is skipped, and no parts at all says why.
 test("a part left blank is skipped, and no parts at all says the grey text is only an example", async ({ page }) => {
   await page.goto("./");
+  await choose(page, "Skip"); // story M3's background step comes first
   await choose(page, "Walk me through it");
   await choose(page, "Not right now");
   await choose(page, "A task");

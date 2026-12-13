@@ -201,6 +201,21 @@ button.more:hover, button.more:focus-visible { border-color: var(--line); color:
 .qs-card button.do { font-size: 0.95rem; padding: 0.6rem 1rem; min-height: 2.75rem; }
 .qs-card button.do.primary { border-color: #1f62b8; background: #1f62b8; color: #fff; }
 .qs-plan { margin: 0 0 1rem; padding-left: 1.2rem; line-height: 1.5; }
+/* Story M3: choosing a background. Four choices of equal weight; photos in a grid of buttons. */
+.qs-card .qs-even { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
+.qs-card .qs-even > * { text-align: center; }
+.qs-card label.qs-upload { position: relative; font-size: 0.95rem; font-weight: 600; padding: 0.6rem 1rem; min-height: 2.75rem; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; }
+.qs-card label.qs-upload:focus-within { outline: 2px solid var(--ink-2); outline-offset: 2px; }
+.qs-upload input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.qs-photos { list-style: none; margin: 0.75rem 0 0; padding: 0; display: grid; gap: 0.6rem; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
+.qs-photos li { display: flex; flex-direction: column; gap: 0.25rem; }
+.qs-photos small { font-size: 0.75rem; color: var(--ink-2); line-height: 1.35; overflow-wrap: anywhere; }
+.qs-photos small a { color: inherit; }
+.qs-photo { padding: 0; border: 2px solid transparent; border-radius: 6px; background: none; cursor: pointer; aspect-ratio: 4 / 3; overflow: hidden; }
+.qs-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.qs-photo:hover, .qs-photo:focus-visible { border-color: var(--ink-2); }
+.qs-photo:focus-visible { outline: 2px solid var(--ink-2); outline-offset: 2px; }
+.qs-photo:disabled { opacity: 0.5; cursor: wait; }
 .quickstart .top nav button { font: inherit; }
 
 /* ── time-option detail view ──────────────────────────────────────────── */
@@ -440,3 +455,12 @@ dialog.bgd::backdrop { background: rgb(0 0 0 / 0.55); }
 }
 .bgd .qs-actions { margin: 0; justify-content: flex-end; }
 .bgd .do.primary { border-color: #1f62b8; background: #1f62b8; color: #fff; }
+
+/* Story M3: a photo's credit, only while peeking. */
+.bg-credit { display: none; }
+html.peek .bg-credit:not([hidden]) {
+  display: block; position: fixed; left: 0.75rem; bottom: 0.75rem; z-index: 2; margin: 0;
+  max-width: calc(100vw - 1.5rem); padding: 0.4rem 0.7rem; border-radius: 6px;
+  background: rgba(0, 0, 0, 0.72); color: #fff; font-size: 0.8rem; line-height: 1.4;
+}
+html.peek .bg-credit a { color: #fff; }

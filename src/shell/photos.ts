@@ -1,4 +1,5 @@
 import type { Subject, Tone } from "../core/backdrop";
+import type { Credit } from "../core/photosearch";
 
 /**
  * Story M1's photos (shell), in a database of their own (ADR-0031): never in the event log, the
@@ -18,6 +19,8 @@ export interface StoredPhoto {
   readonly subject: Subject;
   /** Its lightest and darkest colours once blurred; absent when its pixels couldn't be read. */
   readonly tone?: Tone;
+  /** Who made it and where it's from, for an example or a search result (story M3). */
+  readonly credit?: Credit;
 }
 
 export interface PhotoStore {
