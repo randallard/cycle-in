@@ -215,3 +215,150 @@ personal choices in the repo are the defaults in `core/config.ts`.
 
 **Order:** D5 can go any time, since it's mostly docs and one CI check. D1 → D2 → D3 → D4 come after B2 (concerns
 exist in cycle-in) and B1 (not-started tasks).
+
+## Epic O: a QuickStart for someone new
+Ryan, 2026-12-12, opening cycle-in on his phone for the first time: *"I just want a smooth
+QuickStart like - welcome to cycle-in - do you already know what you're doing [or] want a
+QuickStart walkthrough?"*, then *"got a skill you'd like to build?"*, *"I'm working on cello"*,
+*"do you have a video or a task you want to keep up on?"*, *"i have a video of the song im working
+on"*, and it *"could help me get the video set up and the cycle-in item going all the way through"*.
+
+Today a new user gets one panel with three buttons (`ui/app.ts` `firstRun`): Add an item, Import a
+video and Import bundle. On a phone, both imports open a file picker for files a new user doesn't have.
+
+**Order:** O1 → O2 → O3, with O3b in branching-video, is the scripted walkthrough, and it works with
+no network and no AI. O4 (Haiku) comes later over the same steps, and O5 (a full show) is parked.
+
+### O1. A welcome that offers help or gets out of the way: Accepted 2026-12-12
+*As someone opening cycle-in for the first time, I want to be asked whether I'd like help, so I'm
+walked through it or left alone, as I choose.*
+- An empty cycle-in opens on **"Welcome to cycle-in. Want help getting started?"** with **Walk me
+  through it** and **I'll find my way**.
+- *I'll find my way* shows today's first-run panel. Either answer is remembered, and the
+  walkthrough can be reopened from the menu.
+- The walkthrough is one pure reducer (question, answers so far, next question), with property
+  tests: every path ends at a finished time-option or at a clean exit, and going back never loses an
+  answer.
+
+### O2. "Got a skill you'd like to build?": Accepted 2026-12-12
+*As someone new, I want to name what I'm working on in my own words, and have it become my first
+time-option.*
+- The walkthrough asks **"Got a skill you'd like to build?"**. The answer ("cello") becomes the
+  time-option's name and a new category, both of which can be changed.
+- It asks how often: **"How often do you want to come back to it?"**, with the cadence choices the
+  add form already has, and a suggested default.
+- The time-option is written through the same events the add form writes. Nothing new goes in the log.
+
+### O3. "A video or a task to keep up with?": Accepted 2026-12-12
+*As someone new, I want to say what I want to keep up with, a habit or a piece of music, and be
+taken all the way to a time-option I can start.*
+
+The walkthrough asks **"Is there a video or a task you want to keep up with?"** The answers are **A
+task**, **A video** and **Not yet**.
+
+**A task.** Ryan's example: *"im trying to remember to set a glass of water out each night and drink
+it first thing in the morning"*.
+- **"What's the task?"** → "Set out a glass of water at night, drink it in the morning."
+- **"Does it happen at one time of day, or is it in parts?"** The answers are **One time** and
+  **In parts**. *In parts* asks for each part and its time, and each part becomes a daily timed
+  time-option ("Set out a glass of water", 21:00, and "Drink the glass of water", 07:00), both in
+  one category named after the task.
+- **"How often?"** Every day is suggested. The choices are the add form's cadences, and a timed part
+  is daily (cadence's `atTime`, daily only).
+- It ends on the time-options with one line saying when each shows up as due. **It also says
+  plainly that cycle-in doesn't send reminders yet (B4)**: it shows the task as due when it's opened.
+- **The first real test is Ryan's water habit** (Ryan, 2026-12-12: *"Save the water habit as my first
+  test"*). It isn't added by hand beforehand. O3 is done when Ryan runs the walkthrough on his phone
+  and it ends with those two timed time-options.
+
+**A video.**
+- **"Paste the YouTube link."** → **"Which part do you want to practise?"** with a start and end
+  time, or **The whole thing**.
+- The time-option's Start opens branching-video's player on that part, looping (O3b). There's no
+  show, no file and no repo, so it works on a phone.
+- A branching-video **player link** for a published show also works here. It imports the show from
+  its `?config=` URL with no file picker, and keeps the link, so C2's "loop this" doesn't ask again.
+
+### O3b. Loop part of a video straight from its link (branching-video): Accepted 2026-12-12
+*As a learner with only a YouTube link, I want branching-video's player to loop one part of it,
+so I don't have to build a show first.*
+- `player.html?v=<videoId>&start=<s>&end=<e>&loop=1` plays that range on a loop, through the same
+  `playback.ts` reducer and loop mode as C1. The player builds a one-step show in memory, and no
+  file is fetched.
+- With no `start` or `end`, the whole video loops. A bad id or range says so, as a missing config
+  does now.
+- `?config=` keeps its same-origin rule. `v` is a YouTube id and never a URL, so the player still
+  fetches only its own files.
+
+### O5. Turn a looped video into a show: Parked 2026-12-12
+Ryan, 2026-12-12, on O3b: *"Loop now is a great option to have - might be able to do without the
+full show and might have to option to use a part of full show?"*
+- **Looping a part of a full show is C2** ("loop this" on an imported step). It's built and waits
+  on Ryan's try. The walkthrough's video path takes a show's player link for that (O3).
+- Making a show from a looped video waits until looping alone isn't enough. If it comes back, the
+  open question comes with it: a show's link only plays anywhere once the show is committed to
+  branching-video's `public/live/`.
+
+### O4. A helper that understands plain answers (Haiku): Proposed 2026-12-12, after O1–O3
+*As someone new, I want to answer in a sentence ("I'm learning cello and have a backing track on
+YouTube") and have the walkthrough fill in its steps for me.*
+- **Opt-in, with a full path without it:** the scripted walkthrough (O1–O3) is the experience for
+  anyone who says no, or when the helper can't be reached. This is the-lot's ADR-0006 pattern.
+- A free-text answer goes to Claude Haiku, which returns the walkthrough's own answers through a
+  forced tool call. The user confirms them before anything is written, and the helper writes no
+  events itself.
+- It can look up cycle-in's own docs (words, how loops work, moving between devices) to answer a
+  question mid-walkthrough. This is the-lot's `docs/plans/npc-documentation-lookup.md` plan: a
+  keyword index over markdown, not embeddings.
+- cycle-in's Pages site has no server, so this needs a key-holding proxy hosted somewhere else. That
+  is an ADR before any code, because it is cycle-in's first network dependency and its first data
+  sent off the device.
+
+## Epic P: work through a piece over weeks, section by section (cello)
+Ryan, 2026-12-13: *"a flow where i find a video i want to start either in an existing skill or a new
+skill and i can start a branching video for it and go back and forth as i progress through the
+video over time set sections of the video until i come to one i want to work on for a while as a
+loop then save it as i work on the section for a few days then update it with a new looping section
+to work on for a while"*, with cycle-in *"helping remind me to go back and play the first section
+through the second or next sections every once in a while"*. And *"the cello songs there's a whole
+playlist to work through all would be the same skill but separate branching videos"*.
+
+**The shape:** a **piece** is one video, held by a time-option under a skill. A skill can have many
+pieces, such as one per song in a playlist. A piece has **sections**, marked a few at a time as you
+get to them. One section is the **current loop**. The others are done or not yet reached.
+
+**The design point these stories share:** sections live in **cycle-in's log**, as events. Every link
+is a branching-video `?v=` link (O3b, branching-video ADR-0042), so nothing needs publishing.
+- A **loop** is `?v=<id>&start=<s>&end=<e>&loop=1`.
+- A **play-through** is the same link from the first section's start to the current section's end,
+  without `loop`.
+- branching-video's Studio, which already scrubs and marks times, is the comfortable place to
+  *mark* a section. Its time can also be typed in cycle-in.
+
+*Open:* how a mark made in Studio comes back to cycle-in. On Pages both apps are on one origin
+(`randallard.github.io`), so a handoff through the browser's storage is possible, like Studio's
+own `?config=transfer`. On the dev servers they are on two ports, so it isn't.
+
+### P1. A piece: a video under a skill: Proposed 2026-12-13
+- From a skill, new or existing, **Add a piece** takes a YouTube link. The time-option holds the
+  video id. Several pieces under one skill each keep their own sections and history.
+- It's the video path of the QuickStart (O3) when the user says they're working through a piece.
+
+### P2. Mark sections as you go: Proposed 2026-12-13
+- On a piece, **Mark the next section** adds a section after the last one. Its times are typed, or
+  marked in branching-video's Studio (the open question above).
+- Sections are events (`section-marked`, `section-changed`), so earlier ones stay in the history.
+
+### P3. One section on a loop for a while, then the next: Proposed 2026-12-13
+- One section is the current loop, and the time-option's **Start** opens it looping.
+- **Move on to the next section** makes the next one current, and marks one if there isn't one. The
+  days spent on each section show in the history.
+
+### P4. Play it through now and then: Proposed 2026-12-13
+- Every so often, cycle-in suggests a **play-through** instead of the loop: from the start of the
+  piece to the end of the current section, played once. How often follows the cadence rules, and it
+  needs a rule of its own (an ADR) when built.
+- A play-through is a visit like any other (C3), so it shows in the history.
+
+**Order:** after the QuickStart (O1–O3). P1 → P3 give a piece with one looping section at a time.
+P2's Studio handoff and P4's play-through rule each need a decision when they're reached.
