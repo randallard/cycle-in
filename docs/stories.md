@@ -549,7 +549,7 @@ and the balance bar, add up only logged time (`time-logged` minutes, `rollup.ts`
 `minutesByCategory`). C3 records a Start-to-Done visit's range, but nothing turns it into minutes.
 So most Done clicks count for nothing in the balance.
 
-### T1. Done logs time: five minutes, or what you choose: Built 2026-12-13 on branch `t1-done-logs-time-build` ([ADR-0028](adr/0028-a-done-logs-time-five-minutes-unless-chosen-or-already-logged.md))
+### T1. Done logs time: five minutes, or what you choose: Done 2026-12-13, #78 ([ADR-0028](adr/0028-a-done-logs-time-five-minutes-unless-chosen-or-already-logged.md))
 *As someone marking things done, I want each Done to count toward its category's time, without
 being asked every time, and to say how long it took when it was more than a moment.*
 
@@ -569,7 +569,8 @@ on the button to choose the amount of time?"*
   - **no time**, for a Done that shouldn't count;
   - **other…**, which opens the existing minutes box.
 - **Taking it back:** the logged minutes are an ordinary log entry, so they can be corrected or
-  removed like any other (`log-corrected`, `event-retracted`), and History shows them.
+  removed like any other (`log-corrected`, `event-retracted`), and History shows them. (Those events
+  exist in the core; nothing in the app sends them until T2.)
 - Only Dones from now on log time. Past Dones stay as they were: this adds no entries to old data.
 
 **For the ADR when it's built:**
@@ -584,3 +585,48 @@ on the button to choose the amount of time?"*
 - Held items, and a Done on the board's strip versus a category panel, behave the same.
 
 **Order:** after B3. It's independent of B2 and of the epics after it.
+
+### T2. Fix a logged entry: Proposed 2026-12-13 ([ADR-0029](adr/0029-a-corrected-entry-shows-its-old-value-in-the-items-log.md), Proposed)
+*As someone who logged the wrong amount, I want to change or remove that entry, so my totals say
+what really happened.*
+
+Ryan, 2026-12-13: *"wondering if we have a way to update entries like if a three hour entry we want
+to change to 1 hour"*. The core already has both halves: `log-corrected` patches an entry's minutes,
+category, date, notes, tags and the rest, and `event-retracted` takes an event out of the fold; the
+original stays in the log either way (ADR-0003). Nothing in the app sends either one.
+- **Edit:** each time entry in an item's log list gets a small edit control. It opens a box with the
+  entry's minutes and date. Saving writes one `log-corrected` with only the fields that changed, and
+  the status line says what changed ("home: 3h00 → 1h00 on Dec 13").
+- **Remove:** writes an `event-retracted` for the entry, with Undo in the status line (T3's pattern),
+  since a remove is easy to tap by accident.
+- **Covers every time entry**, including a Done's own minutes (T1), so a plain Done that logged the
+  wrong amount is fixed the same way.
+- **Tests:** a property that the rollups after a correction equal the rollups of a log where the
+  entry was written with the new values; an e2e that corrects 180 to 60 and checks home's minutes.
+- **For the ADR:** whether the item's log shows the trail ("1h00 (was 3h00)") or only the current
+  value. [ADR-0029](adr/0029-a-corrected-entry-shows-its-old-value-in-the-items-log.md) proposes the
+  trail, in the item's log only.
+
+**Order:** after T1. Independent of B2.
+
+### T3. Undo a Done: Proposed 2026-12-13
+*As someone who tapped Done on the wrong item, I want one quiet tap to put it back, with its minutes
+taken back too.*
+
+Ryan, 2026-12-13: *"an unobtrusive confirmation like a [toast] that has a link where you can undo and
+have the item added back if you accidentally clicked done"*.
+- **Where:** the status line that already confirms each Done ("marked "Pay the plumber" done · 5m to
+  home") gets an **Undo** button beside it. No new toast component: the status line is already the
+  app's quiet confirmation, and it's a `role="status"` live region, so screen readers hear it too.
+- **What Undo reverses:** everything that Done wrote, and nothing else: an `event-retracted` for the
+  `item-done`, and one for T1's `time-logged` (`via: "done"`) when there was one. The item comes back
+  where it was, its cadence clock and visits as they were, and the minutes leave the category.
+  A Start before the Done isn't touched, so "since Start" works again on the next Done.
+- **How long it stays:** until the next action replaces the status line, or a page change. No
+  timer: a timer that hides the button while you're reading it is the opposite of unobtrusive.
+- **Undo is itself a status line** ("put back "Pay the plumber" · 5m taken back"), with no redo.
+- The same Undo serves T2's Remove.
+- **Tests:** a property that Done then Undo folds to the same state as never having pressed Done
+  (items, rollups, visits); an e2e on the strip and a category panel.
+
+**Order:** before T2, since T2's Remove reuses it. Small: one button and two retractions.
