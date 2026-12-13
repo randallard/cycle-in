@@ -537,3 +537,47 @@ slower and then cycle up that way"*.
 **Order:** after the QuickStart (O1–O3). P1 → P3 give a piece with one looping section at a time.
 P2's Studio handoff and P4's play-through rule each need a decision when they're reached. P5
 (speed) comes after P4.
+
+## Epic T: time that counts itself
+Ryan, 2026-12-13, looking at B3's board: *"when one of those is clicked - how much time and how is
+that determined gets added to the allotments for that category"*. Today the answer is none. **Done**
+records only that the item was done (`item-done`), and a category's today, week and month minutes,
+and the balance bar, add up only logged time (`time-logged` minutes, `rollup.ts`
+`minutesByCategory`). C3 records a Start-to-Done visit's range, but nothing turns it into minutes.
+So most Done clicks count for nothing in the balance.
+
+### T1. Done logs time: five minutes, or what you choose: Accepted 2026-12-13
+*As someone marking things done, I want each Done to count toward its category's time, without
+being asked every time, and to say how long it took when it was more than a moment.*
+
+Ryan, 2026-12-13: *"go with a default of 5 minutes with an optional log time when clicking done -
+like if you just press done it logs 5 minutes but if you ... i don't know long press or a dropdown
+on the button to choose the amount of time?"*
+- **A plain Done logs 5 minutes** to the item's category (and sub-category), as a `time-logged`
+  entry against the item, on the day Done counts for. The 5 is a config value (`doneMinutes` in
+  `core/config.ts`), so a fork can change it, and the status line says what was logged ("done — 5m
+  to home").
+- **Choosing the time: a small menu beside Done** (a split button: `Done ▾`), rather than a long
+  press. A long press can't be discovered, has no keyboard or screen-reader equivalent, and on a
+  phone it competes with the browser's own long-press menu. The menu lists:
+  - **since Start**, when the item has an open visit today (C3), with its minutes ("since Start —
+    25m");
+  - a few amounts: 5, 10, 15, 30, 45 and 60 minutes;
+  - **no time**, for a Done that shouldn't count;
+  - **other…**, which opens the existing minutes box.
+- **Taking it back:** the logged minutes are an ordinary log entry, so they can be corrected or
+  removed like any other (`log-corrected`, `event-retracted`), and History shows them.
+- Only Dones from now on log time. Past Dones stay as they were: this adds no entries to old data.
+
+**For the ADR when it's built:**
+- **Double counting:** if time was already logged against the item during the same visit (Start, then
+  Log time…, then Done), should a plain Done still add 5 minutes? The proposal is no: Done adds
+  nothing when the visit already has logged time.
+- **A forgotten Start:** "since Start" on a visit left open all day would offer hours. The proposal is
+  to leave it off the menu past a cap (say 3 hours), so it's never one tap away.
+- **Whether Done writes one event or two:** `item-done` plus a `time-logged` keeps today's events
+  and lets older copies of the app count the minutes too. Adding minutes to `item-done` would be one
+  event, but older copies would ignore them.
+- Held items, and a Done on the board's strip versus a category panel, behave the same.
+
+**Order:** after B3. It's independent of B2 and of the epics after it.
