@@ -9,6 +9,7 @@ import { stepProgress } from "../core/steps";
 import type { CadenceRefusal } from "../core/cadence";
 import { MAX_LEAD_DAYS, cadenceFrom, dueDate, leadDays } from "../core/cadence";
 import type { DueStatus } from "../core/due";
+import { MAX_DONE_MINUTES, doneChoices, minutesLogged, plainDoneMinutes, sinceStartMinutes } from "../core/donetime";
 import type { Visit } from "../core/visits";
 import { deriveVisits, visitedToday } from "../core/visits";
 import type { Period } from "../core/rollup";
@@ -52,6 +53,8 @@ interface UiState {
   logItem?: string;
   cadenceItem?: string;
   checkinItem?: string;
+  /** The item whose Done menu is open, and whether its "other…" minutes box is showing (story T1). */
+  doneMenu?: { itemId: string; other: boolean };
   /** The step whose "practise on a loop" form is open (story C2). */
   loopForm?: { itemId: string; nodeId: string };
   logPanelCat?: string;
@@ -350,17 +353,57 @@ export async function startApp(
       </span>`;
   }
 
+  /** Done as a split button (story T1, ADR-0028): Done logs the default minutes, and ▾ opens a menu
+   * to choose the time. */
+  function doneControl(item: ItemState): string {
+    const open = ui.doneMenu?.itemId === item.id;
+    return `<span class="donesplit"><button class="do" data-action="done" data-item="${esc(item.id)}">Done</button><button class="do caret"
+      data-action="toggle-done-menu" data-item="${esc(item.id)}" aria-expanded="${String(open)}"
+      aria-label="Choose how long ${esc(item.name)} took">▾</button></span>`;
+  }
+
+  /** The open Done menu for `item`, or "" (story T1, ADR-0028). */
+  function doneMenuFor(item: ItemState): string {
+    const menu = ui.doneMenu;
+    if (menu?.itemId !== item.id) return "";
+    if (menu.other) {
+      return `
+        <form class="inline-form donemenu" data-form="done-other" data-item="${esc(item.id)}">
+          <label>minutes <input type="number" name="minutes" min="1" max="${String(MAX_DONE_MINUTES)}" step="1" required /></label>
+          <button class="do" type="submit">Done</button>
+          <button class="do" type="button" data-action="close-forms">Cancel</button>
+        </form>`;
+    }
+    const since = sinceStartMinutes(events, item.id, new Date(), DEFAULT_CONFIG.sinceStartCapMinutes);
+    const buttons = doneChoices(since)
+      .map((c) => {
+        switch (c.kind) {
+          case "since-start":
+            return `<button class="do" data-action="done-with" data-item="${esc(item.id)}" data-minutes="${String(c.minutes)}">since Start · ${fmtMin(c.minutes)}</button>`;
+          case "amount":
+            return `<button class="do" data-action="done-with" data-item="${esc(item.id)}" data-minutes="${String(c.minutes)}">${fmtMin(c.minutes)}</button>`;
+          case "none":
+            return `<button class="do" data-action="done-with" data-item="${esc(item.id)}" data-minutes="0">no time</button>`;
+          case "other":
+            return `<button class="do" data-action="done-other" data-item="${esc(item.id)}">other…</button>`;
+        }
+      })
+      .join("");
+    return `<span class="allverbs donemenu" role="group" aria-label="How long ${esc(item.name)} took">${buttons}</span>`;
+  }
+
   function itemRow(entry: SelectionEntry, sub: string): string {
     const it = entry.item;
     return `
       <li class="item">
-        <button class="do" data-action="done" data-item="${esc(it.id)}">Done</button>
+        ${doneControl(it)}
         <span class="name"><a class="itemlink" href="#item/${encodeURIComponent(it.id)}"><b>${esc(it.name)}</b></a><small>${esc(sub)}</small></span>
         ${stepChip(it)}
         ${chipFor(entry)}
         <button class="more" data-action="toggle-verbs" data-item="${esc(it.id)}"
           aria-label="More actions for ${esc(it.name)}" aria-expanded="${String(ui.openItem === it.id)}">⋯</button>
         ${verbsFor(it)}
+        ${doneMenuFor(it)}
       </li>`;
   }
 
@@ -573,10 +616,11 @@ export async function startApp(
             <span class="dot" style="background:${catColor(it.category, cats)}"></span>
             <span class="what"><a class="itemlink" href="#item/${encodeURIComponent(it.id)}"><b>${esc(it.name)}</b></a><small>${flavor}</small></span>
             ${stepChip(it)}
-            <button class="do" data-action="done" data-item="${esc(it.id)}">Done</button>
+            ${doneControl(it)}
             <button class="more" data-action="toggle-verbs" data-item="${esc(it.id)}"
               aria-label="More actions for ${esc(it.name)}" aria-expanded="${String(ui.openItem === it.id)}">⋯</button>
             ${verbsFor(it)}
+            ${doneMenuFor(it)}
           </div>`;
       })
       .join("");
@@ -915,13 +959,14 @@ export async function startApp(
           </h2>
           <p class="detmeta">${esc(item.category)}${sub} · ${esc(cadenceLabel(item.cadence))} ${show}</p>
           <div class="allverbs">
-            <button class="do" data-action="done" data-item="${esc(item.id)}">Done</button>
+            ${doneControl(item)}
             <button class="do" data-action="start" data-item="${esc(item.id)}">Start</button>
             ${holdVerb}
             <button class="do" data-action="open-log" data-item="${esc(item.id)}">Log time…</button>
             <button class="do" data-action="open-cadence" data-item="${esc(item.id)}">Change cadence…</button>
             ${archiveVerb}
           </div>
+          ${doneMenuFor(item)}
           ${verbsFor(item)}
         </section>
         ${stepsPanel(item)}
@@ -1025,6 +1070,32 @@ export async function startApp(
 
   // ── actions ──────────────────────────────────────────────────────────────
 
+  /** A Done, logging `minutes` to the item's category when given (story T1, ADR-0028): `item-done`,
+   * then a `time-logged` marked `via: "done"`, so the Done stays one visit. */
+  function markDone(item: ItemState, minutes: number | undefined, message: string): void {
+    const day = dayKey(new Date());
+    closeForms();
+    ui.status = message;
+    ui.statusError = false;
+    void dispatch(
+      { kind: "item-done", itemId: item.id, effectiveDate: day },
+      ...(minutes !== undefined
+        ? [
+            {
+              kind: "time-logged" as const,
+              entryId: newId(),
+              category: item.category,
+              itemId: item.id,
+              effectiveDate: day,
+              minutes,
+              via: "done" as const,
+              ...(item.subCategory !== undefined ? { subCategory: item.subCategory } : {}),
+            },
+          ]
+        : [])
+    );
+  }
+
   function closeForms(): void {
     delete ui.openItem;
     delete ui.logItem;
@@ -1032,6 +1103,7 @@ export async function startApp(
     delete ui.checkinItem;
     delete ui.loopForm;
     delete ui.logPanelCat;
+    delete ui.doneMenu;
     ui.addOpen = false;
   }
 
@@ -1123,12 +1195,47 @@ export async function startApp(
     };
 
     switch (action) {
-      case "done":
-        if (itemId !== undefined)
-          run(
-            { kind: "item-done", itemId, effectiveDate: dayKey(now) },
-            `marked "${nameOf(itemId)}" done for today`
-          );
+      case "done": {
+        // Story T1 (ADR-0028): a plain Done logs the default minutes, unless some are logged already today.
+        const it = itemId !== undefined ? state.items[itemId] : undefined;
+        if (it === undefined) break;
+        const minutes = plainDoneMinutes(state.logEntries, it.id, dayKey(now), DEFAULT_CONFIG.doneMinutes);
+        const already = minutesLogged(state.logEntries, it.id, dayKey(now));
+        markDone(
+          it,
+          minutes,
+          minutes !== undefined
+            ? `marked "${it.name}" done · ${fmtMin(minutes)} to ${it.category}`
+            : already > 0
+              ? `marked "${it.name}" done · ${fmtMin(already)} already logged today`
+              : `marked "${it.name}" done`
+        );
+        break;
+      }
+      case "done-with": {
+        const it = itemId !== undefined ? state.items[itemId] : undefined;
+        const minutes = Number(target.dataset["minutes"]);
+        if (it === undefined || !Number.isInteger(minutes) || minutes < 0 || minutes > MAX_DONE_MINUTES) break;
+        markDone(
+          it,
+          minutes > 0 ? minutes : undefined,
+          minutes > 0 ? `marked "${it.name}" done · ${fmtMin(minutes)} to ${it.category}` : `marked "${it.name}" done, no time logged`
+        );
+        break;
+      }
+      case "toggle-done-menu":
+        if (itemId !== undefined) {
+          const wasOpen = ui.doneMenu?.itemId === itemId;
+          closeForms();
+          if (!wasOpen) ui.doneMenu = { itemId, other: false };
+          render();
+        }
+        break;
+      case "done-other":
+        if (itemId !== undefined) {
+          ui.doneMenu = { itemId, other: true };
+          render();
+        }
         break;
       case "start": {
         if (itemId === undefined) break;
@@ -1462,6 +1569,15 @@ export async function startApp(
         ...(item !== undefined ? { itemId: item.id } : {}),
         ...(notes !== undefined ? { notes } : {}),
       });
+    } else if (kind === "done-other") {
+      const itemId = form.dataset["item"];
+      const item = itemId !== undefined ? state.items[itemId] : undefined;
+      const minutes = num("minutes");
+      if (item === undefined || minutes === undefined || !Number.isInteger(minutes) || minutes > MAX_DONE_MINUTES) {
+        sayInPlace(`minutes is a whole number from 1 to ${String(MAX_DONE_MINUTES)}`);
+        return;
+      }
+      markDone(item, minutes, `marked "${item.name}" done · ${fmtMin(minutes)} to ${item.category}`);
     } else if (kind === "cadence") {
       const itemId = form.dataset["item"];
       if (itemId === undefined) return;
