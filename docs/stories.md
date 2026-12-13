@@ -40,8 +40,22 @@ for M1 records this.
 ### M1. A photo behind the app, styled per device: Accepted 2026-12-13
 *As someone who wants the app to lift my mood, I want one of my own photos behind it, while
 everything on it stays easy to read.*
-- Add photos from the device (a phone's gallery or a computer's files). Each is resized on the
-  device to at most 2000 pixels on its long side before it's stored, so the original never leaves.
+- **Add a photo by upload or by link.** Ryan, 2026-12-13: *"adding photos can be an upload or just
+  a photo link like the Discord photo links or Instagram or just a web URL"*.
+  - **Upload:** from a phone's gallery or a computer's files.
+  - **Link:** paste any web address of an image. cycle-in fetches it and **keeps its own copy**, so
+    it still shows offline and after the link stops working. This needs the image's host to let
+    other sites read it (CORS). Discord's image links do (checked 2026-12-13:
+    `access-control-allow-origin: *`), and they **expire about a day after they're copied** (the
+    `ex=` in the link), so keeping a copy is what makes them usable at all.
+  - **A host that won't share** (no CORS): the photo can still show straight from its link, but it
+    can't be resized or kept, and cycle-in says it may stop working, with "save it and upload" as
+    the way to keep it.
+  - **A page rather than an image** (an Instagram post, a Google Photos share): those links point at
+    a page, and the page won't let another site read it, so cycle-in says so and suggests saving the
+    photo from the app and uploading it. Confirm both hosts' behaviour when building.
+  - Either way, the photo is resized on the device to at most 2000 pixels on its long side before
+    it's stored, and its source link (if any) is kept with it.
 - **Style, chosen per device** (it's a setting of this browser, not an event): **frosted panels**
   (the photo sharp, panels frosted glass) or **window** (the app on its own background, the photo in
   a frame: a band across the top on a phone, a column on the left on a computer), or **none**.
