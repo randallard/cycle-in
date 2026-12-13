@@ -64,7 +64,7 @@ so writing something down is never the barrier.*
   service works.
 - Existing check-ins with links read and display as before.
 
-### C5. History shows each check-in as what it is: Accepted 2026-11-22
+### C5. History shows each check-in as what it is: Done 2026-12-13, #73
 *As a cello learner looking back, I want each check-in shown as its link, its note, or just its
 time, so the history reads at a glance.*
 - A check-in with a link shows the link. One with a note shows the note. One with both shows both.
@@ -157,13 +157,16 @@ add one at a time, so a big goal turns into things I actually do.*
   - Haiku can suggest the split (O4), but nothing is written without a confirm, and it all works by
     hand without the helper.
 
-### B3. Due dates on one-off time-options: Accepted 2026-11-22
+### B3. Due dates on one-off time-options: Done 2026-12-13, #75 ([ADR-0026](adr/0026-a-due-date-is-part-of-a-one-off-cadence.md), [ADR-0027](adr/0027-a-dated-one-off-comes-to-the-top-its-own-number-of-days-ahead.md))
 *As someone with things that must happen by a date, I want a one-off time-option to have a due date,
 so it rises to the top as the date nears and stands out once it's overdue.*
 - A one-off time-option takes an optional due date.
 - The board orders due items by date, ahead of cadence suggestions as the date nears. An overdue
   item is marked as overdue, the way a passed time-of-day shows orange today.
 - Done clears it, as one-off items clear today.
+- **Built with each item's own lead time** (Ryan, 2026-12-13: *"We need to allow people to set their
+  own timeframe for when an individual item comes to the top"*): "days before" on the add form and
+  Change cadence, 3 when blank.
 
 ### B4. A reminder for due items: Accepted 2026-11-22 (after ADR-0005's reminders)
 *As someone who forgets, I want my phone to remind me when a due item is close.*
@@ -313,7 +316,7 @@ effort and tasks into my cycle-in.*
 - A fork keeps an "originally from <repo>" reference, and never links into the original owner's
   cycle-in.
 
-### D5. Forking cycle-in starts clean: Accepted 2026-11-22
+### D5. Forking cycle-in starts clean: Done 2026-12-13, #72
 *As a new user, I want my own cycle-in by forking Ryan's, starting with none of his progress, and still
 able to pull his later fixes.*
 
