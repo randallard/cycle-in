@@ -4,8 +4,13 @@ import type { Weekday } from "../core/time";
 import { fromDayKey } from "../core/time";
 import type { CheckinShows, VisitSpan } from "../core/checkin";
 import { checkinShows } from "../core/checkin";
+import type { ItemChange, ItemRow } from "../core/itemlog";
+import { foldedEntryIds } from "../core/itemlog";
 import type { LogEntryState, State } from "../core/types";
-import { catColor, checkinHtml, esc, fmtMin } from "./format";
+import { cadenceLabel, catColor, checkinHtml, esc, fmtDay, fmtMin, wasHtml } from "./format";
+
+/** Story T4: which rows History's list shows. */
+export type HistKind = "all" | "time" | "items";
 
 /** The history view: minutes over the last N days/weeks/months/years as
  * stacked columns, switchable between all categories, one category by
@@ -23,10 +28,31 @@ const RANGE: Record<Period, { count: number; label: string }> = {
   year: { count: 5, label: "last 5 years" },
 };
 
-interface TableRow {
+/** Story T4 (ADR-0033): a change to an item, listed beside time entries. */
+interface ItemTableRow {
+  kind: "item";
+  day: string;
+  itemId: string;
+  /** Whether the item still exists, so its name can link to its page. */
+  linked: boolean;
+  name: string;
+  category: string;
+  change: ItemChange;
+}
+
+type TableRow = TimeTableRow | ItemTableRow;
+
+interface TimeTableRow {
+  kind: "time";
+  entryId: string;
   day: string;
   /** The time-option the entry was logged against, when it still exists. */
   item?: string;
+  /** Its id, for the link to its page (story T2), archived and finished items included. */
+  itemId?: string;
+  /** Story T2 (ADR-0029): removed (listed struck through, with Put back), and the trail. */
+  removed: boolean;
+  was?: { minutes?: number; effectiveDay?: string; category?: string };
   /** Its step, for a check-in on a branching-video step ("step 2 · Bowing"). */
   step?: string;
   /** What the entry is: its link, note, both, or its time (story C5). */
@@ -52,6 +78,8 @@ export interface HistoryModel {
   tags: string[];
   rows: TableRow[];
   totalEntries: number;
+  /** Story T4: Everything, Time only or Item changes. */
+  kind: HistKind;
 }
 
 export function historyModel(
@@ -62,7 +90,13 @@ export function historyModel(
   now: Date,
   weekStartsOn: Weekday = 1,
   /** Each item's visits (`deriveVisits`), so a bare check-in can show the range it closed. */
-  visits: ReadonlyMap<string, readonly VisitSpan[]> = new Map()
+  visits: ReadonlyMap<string, readonly VisitSpan[]> = new Map(),
+  /** Story T2: list every entry in the range, not only the 15 most recent. */
+  showAll = false,
+  /** Story T4: which rows the list shows. */
+  kind: HistKind = "all",
+  /** Story T4 (ADR-0033): `itemHistory(events, state)`, the item changes to list. */
+  itemRows: readonly ItemRow[] = []
 ): HistoryModel {
   const tags = [
     ...new Set(state.logEntries.flatMap((e) => e.tags ?? [])),
@@ -111,32 +145,68 @@ export function historyModel(
       groupBy(e) !== undefined
   );
 
-  const rows = [...inRange]
-    .sort((a, b) =>
-      a.effectiveDay !== b.effectiveDay
-        ? a.effectiveDay < b.effectiveDay ? 1 : -1
-        : a.at < b.at ? 1 : -1
-    )
-    .slice(0, 15)
-    .map((e): TableRow => {
-      const item = e.itemId !== undefined ? state.items[e.itemId] : undefined;
-      const stepIndex =
-        e.nodeId !== undefined
-          ? (item?.bvSource?.steps.findIndex((st) => st.nodeId === e.nodeId) ?? -1)
-          : -1;
-      const step = item?.bvSource?.steps[stepIndex];
-      const shows = checkinShows(e, (e.itemId !== undefined ? visits.get(e.itemId) : undefined) ?? []);
-      return {
-        day: e.effectiveDay,
-        category: e.category,
-        tags: e.tags ?? [],
-        shows,
-        ...(item !== undefined ? { item: item.name } : {}),
-        ...(step !== undefined ? { step: `step ${String(stepIndex + 1)} · ${step.title}` } : {}),
-        ...(e.subCategory !== undefined ? { subCategory: e.subCategory } : {}),
-        ...(e.minutes !== undefined ? { minutes: e.minutes } : {}),
-      };
-    });
+  // Story T2 (ADR-0029): removed entries are listed too (struck through), but never summed.
+  const removedIds = new Set(state.removedEntries.map((e) => e.id));
+  const removedInRange = state.removedEntries.filter(
+    (e) => keys.has(periodKey(period, fromDayKey(e.effectiveDay), weekStartsOn)) && groupBy(e) !== undefined
+  );
+  // Story T4 (ADR-0033): under Everything, a Done's own log is part of its Done row, not a row too.
+  const folded = kind === "all" ? foldedEntryIds(itemRows) : new Set<string>();
+  const timeListed =
+    kind === "items" ? [] : [...inRange, ...removedInRange].filter((e) => !folded.has(e.id));
+  const itemListed =
+    kind === "time" || focus.startsWith("tag:")
+      ? []
+      : itemRows.filter(
+          (r) =>
+            keys.has(periodKey(period, fromDayKey(r.day), weekStartsOn)) &&
+            (!focus.startsWith("cat:") || r.category === focus.slice(4))
+        );
+  const listed: { day: string; at: string; row: () => TableRow }[] = [
+    ...timeListed.map((e) => ({ day: e.effectiveDay, at: e.at, row: () => timeRow(e) })),
+    ...itemListed.map((r) => ({
+      day: r.day,
+      at: r.at,
+      row: (): TableRow => ({
+        kind: "item",
+        day: r.day,
+        itemId: r.itemId,
+        linked: state.items[r.itemId] !== undefined,
+        name: r.name,
+        category: r.category,
+        change: r.change,
+      }),
+    })),
+  ];
+  const rows = listed
+    .sort((a, b) => (a.day !== b.day ? (a.day < b.day ? 1 : -1) : a.at < b.at ? 1 : a.at > b.at ? -1 : 0))
+    .slice(0, showAll ? undefined : 15)
+    .map((x) => x.row());
+
+  function timeRow(e: LogEntryState): TableRow {
+    const item = e.itemId !== undefined ? state.items[e.itemId] : undefined;
+    const stepIndex =
+      e.nodeId !== undefined
+        ? (item?.bvSource?.steps.findIndex((st) => st.nodeId === e.nodeId) ?? -1)
+        : -1;
+    const step = item?.bvSource?.steps[stepIndex];
+    const shows = checkinShows(e, (e.itemId !== undefined ? visits.get(e.itemId) : undefined) ?? []);
+    return {
+      kind: "time",
+      entryId: e.id,
+      removed: removedIds.has(e.id),
+      ...(e.was !== undefined ? { was: e.was } : {}),
+      ...(e.itemId !== undefined && item !== undefined ? { itemId: e.itemId } : {}),
+      day: e.effectiveDay,
+      category: e.category,
+      tags: e.tags ?? [],
+      shows,
+      ...(item !== undefined ? { item: item.name } : {}),
+      ...(step !== undefined ? { step: `step ${String(stepIndex + 1)} · ${step.title}` } : {}),
+      ...(e.subCategory !== undefined ? { subCategory: e.subCategory } : {}),
+      ...(e.minutes !== undefined ? { minutes: e.minutes } : {}),
+    };
+  }
 
   return {
     period,
@@ -149,7 +219,8 @@ export function historyModel(
     cats: [...cats],
     tags,
     rows,
-    totalEntries: inRange.length,
+    totalEntries: listed.length,
+    kind,
   };
 }
 
@@ -357,32 +428,88 @@ function byTagHtml(m: HistoryModel): string {
     </section>`;
 }
 
+/** Story T4: an item change, in words ("done", "renamed from Plumber", "cadence: daily → weekly"). */
+export function changeText(c: ItemChange): string {
+  switch (c.kind) {
+    case "added":
+      return "added";
+    case "renamed":
+      return `renamed from ${c.from}`;
+    case "moved":
+      return `moved from ${c.from}`;
+    case "cadence":
+      return `cadence: ${cadenceLabel(c.from)} → ${cadenceLabel(c.to)}`;
+    case "done":
+      return "done";
+    case "archived":
+      return "archived";
+    case "unarchived":
+      return "unarchived";
+    case "held":
+      return "held on list";
+    case "released":
+      return "released from hold";
+  }
+}
+
+function itemRowHtml(r: ItemTableRow, m: HistoryModel): string {
+  const name = r.linked
+    ? `<a class="itemlink" href="#item/${encodeURIComponent(r.itemId)}"><b>${esc(r.name)}</b></a>`
+    : `<b>${esc(r.name)}</b>`;
+  const c = r.change;
+  const time =
+    c.kind === "done" && c.minutes !== undefined
+      ? `${esc(fmtMin(c.minutes))}${wasHtml(c.wasMinutes !== undefined ? fmtMin(c.wasMinutes) : undefined)}`
+      : "—";
+  return `
+        <tr class="change">
+          <td class="mono">${esc(fmtDay(r.day))}</td>
+          <td class="what">${name} <span class="change">${esc(changeText(c))}</span></td>
+          <td><span class="dot" style="background:${catColor(r.category, m.cats)}"></span>${esc(r.category)}</td>
+          <td>—</td>
+          <td>—</td>
+          <td class="min mono">${time}</td>
+        </tr>`;
+}
+
+/** Story T4: Everything · Time only · Item changes. */
+function kindHtml(kind: HistKind): string {
+  const seg = (k: HistKind, label: string): string =>
+    `<button data-action="hist-kind" data-k="${k}" aria-pressed="${String(k === kind)}">${label}</button>`;
+  return `<div class="segctl" role="group" aria-label="Which entries">${seg("all", "Everything")}${seg("time", "Time only")}${seg("items", "Item changes")}</div>`;
+}
+
 function tableHtml(m: HistoryModel): string {
   const rows = m.rows
     .map((r) => {
-      const d = fromDayKey(r.day);
-      const dateStr = d.toLocaleDateString(undefined, {
-        month: "short",
-        day: "numeric",
-      });
+      if (r.kind === "item") return itemRowHtml(r, m);
+      const dateStr = fmtDay(r.day);
+      const name =
+        r.item !== undefined && r.itemId !== undefined
+          ? `<a class="itemlink" href="#item/${encodeURIComponent(r.itemId)}"><b>${esc(r.item)}</b></a> `
+          : "";
+      const min = r.minutes !== undefined ? fmtMin(r.minutes) : "—";
+      const time = r.removed
+        ? `<s>${esc(min)}</s> <span class="chip">removed</span> <button class="do small" data-action="put-back" data-entry="${esc(r.entryId)}" aria-label="Put back ${esc(r.item ?? r.category)}'s ${esc(min)} on ${esc(dateStr)}">Put back</button>`
+        : `${esc(min)}${wasHtml(r.was?.minutes !== undefined ? fmtMin(r.was.minutes) : undefined)}`;
       const tags =
         r.tags.length > 0
           ? `<span class="tags">${r.tags.map((t) => `<span class="chip tag">${esc(t)}</span>`).join("")}</span>`
           : "—";
       return `
-        <tr>
-          <td class="mono">${esc(dateStr)}</td>
-          <td class="what">${r.item !== undefined ? `<b>${esc(r.item)}</b> ` : ""}${r.step !== undefined ? `<span class="chip step">${esc(r.step)}</span> ` : ""}${checkinHtml(r.shows)}</td>
-          <td><span class="dot" style="background:${catColor(r.category, m.cats)}"></span>${esc(r.category)}</td>
+        <tr${r.removed ? ` class="removed"` : ""}>
+          <td class="mono">${esc(dateStr)}${wasHtml(r.was?.effectiveDay !== undefined ? fmtDay(r.was.effectiveDay) : undefined)}</td>
+          <td class="what">${name}${r.step !== undefined ? `<span class="chip step">${esc(r.step)}</span> ` : ""}${checkinHtml(r.shows)}</td>
+          <td><span class="dot" style="background:${catColor(r.category, m.cats)}"></span>${esc(r.category)}${wasHtml(r.was?.category)}</td>
           <td>${r.subCategory !== undefined ? esc(r.subCategory) : "—"}</td>
           <td>${tags}</td>
-          <td class="min mono">${r.minutes !== undefined ? fmtMin(r.minutes) : "—"}</td>
+          <td class="min mono">${time}</td>
         </tr>`;
     })
     .join("");
   return `
     <section class="panelbox" aria-label="Log entries">
-      <header><h2>Entries</h2><span class="sub">${String(m.rows.length)} most recent of ${String(m.totalEntries)} in range</span></header>
+      <header><h2>Entries</h2>${kindHtml(m.kind)}<span class="sub">${m.rows.length < m.totalEntries ? `${String(m.rows.length)} most recent of ${String(m.totalEntries)} in range` : `all ${String(m.totalEntries)} in range`}</span></header>
       <div class="tablewrap">
         <table>
           <thead><tr>
@@ -390,7 +517,11 @@ function tableHtml(m: HistoryModel): string {
           </tr></thead>
           <tbody>${rows}</tbody>
         </table>
-      </div>
+      </div>${
+        m.rows.length < m.totalEntries
+          ? `<p class="more"><button class="do" data-action="hist-all">Show all ${String(m.totalEntries)} entries</button></p>`
+          : ""
+      }
     </section>`;
 }
 

@@ -10,10 +10,12 @@ import { stepProgress } from "../core/steps";
 import type { CadenceRefusal } from "../core/cadence";
 import { MAX_LEAD_DAYS, cadenceFrom, dueDate, leadDays } from "../core/cadence";
 import type { DueStatus } from "../core/due";
+import { MAX_DONE_MINUTES, doneChoices, minutesLogged, plainDoneMinutes, sinceStartMinutes, undoDone } from "../core/donetime";
+import { itemHistory } from "../core/itemlog";
 import type { Visit } from "../core/visits";
 import { deriveVisits, visitedToday } from "../core/visits";
 import type { Period } from "../core/rollup";
-import { dayKey, fromDayKey } from "../core/time";
+import { dayKey, fromDayKey, isDayKey } from "../core/time";
 import type { BvStep, Cadence, ItemState, LogEntryState, State } from "../core/types";
 import { CADENCE_KINDS, isCadenceKind } from "../core/types";
 import { newId } from "../shell/ids";
@@ -29,8 +31,8 @@ import { PHOTOS_FORMAT, formatOf } from "../core/photobundle";
 import { searchPhotos } from "../shell/openverse";
 import { SEARCH_START, quickstartHtml } from "./quickstart";
 import type { BgSearch } from "./quickstart";
-import { catColor, checkinHtml, esc, fmtClock, fmtMin } from "./format";
-import type { HistoryModel } from "./history";
+import { cadenceLabel, catColor, checkinHtml, esc, fmtClock, fmtDay, fmtMin, wasHtml } from "./format";
+import type { HistKind, HistoryModel } from "./history";
 import type { Backdrop } from "./backdrop";
 import { chartSvg, historyHtml, historyModel, tooltipHtml } from "./history";
 import type { PickerState } from "./picker";
@@ -59,12 +61,27 @@ interface UiState {
   logItem?: string;
   cadenceItem?: string;
   checkinItem?: string;
+  /** The item whose Done menu is open, and whether its "other…" minutes box is showing (story T1). */
+  doneMenu?: { itemId: string; other: boolean };
   /** The step whose "practise on a loop" form is open (story C2). */
   loopForm?: { itemId: string; nodeId: string };
   logPanelCat?: string;
   addOpen: boolean;
   status: string;
   statusError: boolean;
+  /** Story T3 (ADR-0030): the last Done, for the status line's Undo. Shown only while the status
+   * line still says what that Done wrote (`status`), so any later message hides it. */
+  undo?: { status: string; label: string } & (
+    | { kind: "done"; ids: string[]; itemId: string; minutes?: number }
+    /** Story T2: a removed entry, put back by a `log-corrected` (ADR-0029), not a retraction. */
+    | { kind: "remove"; entryId: string; what: string }
+  );
+  /** Story T2: the log entry whose edit box is open. */
+  editEntry?: string;
+  /** Story T2: History lists every entry in the period, not only the 15 most recent. */
+  histAll?: boolean;
+  /** Story T4: History's list shows Everything, Time only or Item changes, for the session. */
+  histKind: HistKind;
   /** Active branching-video import (ADR-0004); undefined = not importing. */
   picker?: PickerState;
   /** History view controls (the log itself is the durable part). */
@@ -100,21 +117,6 @@ function markQuickstartSeen(): void {
   } catch {
     // Storage refused (private mode): the welcome shows again next time, which is harmless.
   }
-}
-
-function cadenceLabel(c: Cadence): string {
-  const t = c.atTime;
-  const time =
-    t !== undefined
-      ? ` · ${String(t.hour)}:${String(t.minute).padStart(2, "0")}`
-      : "";
-  const due = dueDate(c);
-  const lead = leadDays(c);
-  const dueText =
-    due === undefined
-      ? ""
-      : ` · due ${shortDay(due)}${lead !== undefined ? `, on top ${String(lead)} ${lead === 1 ? "day" : "days"} ahead` : ""}`;
-  return `${c.kind}${time}${dueText}`;
 }
 
 /** A day key as "Dec 15". */
@@ -177,6 +179,7 @@ export async function startApp(
     statusError: false,
     histPeriod: "week",
     histFocus: "all",
+    histKind: "all",
     quickRows: 1,
     quickError: "",
     bgSearch: SEARCH_START,
@@ -197,14 +200,17 @@ export async function startApp(
     v: 1,
   });
 
-  async function dispatch(...inputs: EventInput[]): Promise<void> {
+  async function dispatch(...inputs: EventInput[]): Promise<CycleEvent[]> {
+    const written: CycleEvent[] = [];
     for (const input of inputs) {
       const e = mkEvent(input);
       await store.append(e);
       events.push(e);
+      written.push(e);
     }
     state = reduce(events);
     render();
+    return written;
   }
 
   /** Opening an item's page is a visit (story C3, ADR-0022): record a start,
@@ -217,6 +223,16 @@ export async function startApp(
     if (visitedToday(deriveVisits(events).get(itemId), now)) return;
     opening.add(itemId);
     void dispatch({ kind: "item-started", itemId, via: "opened" }).finally(() => opening.delete(itemId));
+  }
+
+  /** The status line, with T3's Undo beside a Done's message while it's still the one showing. */
+  function statusHtml(): string {
+    const u = ui.undo;
+    const undo =
+      u !== undefined && u.status === ui.status && !ui.statusError
+        ? ` <button class="undo" data-action="undo" aria-label="${esc(u.label)}">Undo</button>`
+        : "";
+    return `<p class="status${ui.statusError ? " error" : ""}" role="status">${esc(ui.status)}${undo}</p>`;
   }
 
   function say(status: string, isError = false): void {
@@ -393,17 +409,57 @@ export async function startApp(
       </span>`;
   }
 
+  /** Done as a split button (story T1, ADR-0028): Done logs the default minutes, and ▾ opens a menu
+   * to choose the time. */
+  function doneControl(item: ItemState): string {
+    const open = ui.doneMenu?.itemId === item.id;
+    return `<span class="donesplit"><button class="do" data-action="done" data-item="${esc(item.id)}">Done</button><button class="do caret"
+      data-action="toggle-done-menu" data-item="${esc(item.id)}" aria-expanded="${String(open)}"
+      aria-label="Choose how long ${esc(item.name)} took">▾</button></span>`;
+  }
+
+  /** The open Done menu for `item`, or "" (story T1, ADR-0028). */
+  function doneMenuFor(item: ItemState): string {
+    const menu = ui.doneMenu;
+    if (menu?.itemId !== item.id) return "";
+    if (menu.other) {
+      return `
+        <form class="inline-form donemenu" data-form="done-other" data-item="${esc(item.id)}">
+          <label>minutes <input type="number" name="minutes" min="1" max="${String(MAX_DONE_MINUTES)}" step="1" required /></label>
+          <button class="do" type="submit">Done</button>
+          <button class="do" type="button" data-action="close-forms">Cancel</button>
+        </form>`;
+    }
+    const since = sinceStartMinutes(events, item.id, new Date(), DEFAULT_CONFIG.sinceStartCapMinutes);
+    const buttons = doneChoices(since)
+      .map((c) => {
+        switch (c.kind) {
+          case "since-start":
+            return `<button class="do" data-action="done-with" data-item="${esc(item.id)}" data-minutes="${String(c.minutes)}">since Start · ${fmtMin(c.minutes)}</button>`;
+          case "amount":
+            return `<button class="do" data-action="done-with" data-item="${esc(item.id)}" data-minutes="${String(c.minutes)}">${fmtMin(c.minutes)}</button>`;
+          case "none":
+            return `<button class="do" data-action="done-with" data-item="${esc(item.id)}" data-minutes="0">no time</button>`;
+          case "other":
+            return `<button class="do" data-action="done-other" data-item="${esc(item.id)}">other…</button>`;
+        }
+      })
+      .join("");
+    return `<span class="allverbs donemenu" role="group" aria-label="How long ${esc(item.name)} took">${buttons}</span>`;
+  }
+
   function itemRow(entry: SelectionEntry, sub: string): string {
     const it = entry.item;
     return `
       <li class="item">
-        <button class="do" data-action="done" data-item="${esc(it.id)}">Done</button>
+        ${doneControl(it)}
         <span class="name"><a class="itemlink" href="#item/${encodeURIComponent(it.id)}"><b>${esc(it.name)}</b></a><small>${esc(sub)}</small></span>
         ${stepChip(it)}
         ${chipFor(entry)}
         <button class="more" data-action="toggle-verbs" data-item="${esc(it.id)}"
           aria-label="More actions for ${esc(it.name)}" aria-expanded="${String(ui.openItem === it.id)}">⋯</button>
         ${verbsFor(it)}
+        ${doneMenuFor(it)}
       </li>`;
   }
 
@@ -634,10 +690,11 @@ export async function startApp(
             <span class="dot" style="background:${catColor(it.category, cats)}"></span>
             <span class="what"><a class="itemlink" href="#item/${encodeURIComponent(it.id)}"><b>${esc(it.name)}</b></a><small>${flavor}</small></span>
             ${stepChip(it)}
-            <button class="do" data-action="done" data-item="${esc(it.id)}">Done</button>
+            ${doneControl(it)}
             <button class="more" data-action="toggle-verbs" data-item="${esc(it.id)}"
               aria-label="More actions for ${esc(it.name)}" aria-expanded="${String(ui.openItem === it.id)}">⋯</button>
             ${verbsFor(it)}
+            ${doneMenuFor(it)}
           </div>`;
       })
       .join("");
@@ -676,7 +733,7 @@ export async function startApp(
             <input id="video-file" type="file" accept=".json,application/json" hidden />
           </nav>
         </div>
-        <p class="status${ui.statusError ? " error" : ""}" role="status">${esc(ui.status)}</p>
+        ${statusHtml()}
         ${addForm(cats)}
         ${
           anyItems || state.logEntries.length > 0
@@ -780,7 +837,7 @@ export async function startApp(
           <span class="date">import a video</span>
           <nav><button data-action="close-picker">← board</button></nav>
         </div>
-        <p class="status${ui.statusError ? " error" : ""}" role="status">${esc(ui.status)}</p>
+        ${statusHtml()}
         ${pickerHtml(p, cats)}
       </div>`;
   }
@@ -893,7 +950,9 @@ export async function startApp(
    * that step, in step order, as branching-video check-ins do (ADR-0004), with entries on no
    * step after them. */
   function itemLogList(item: ItemState): string {
-    const entries = state.logEntries
+    // Story T2 (ADR-0029): removed entries stay listed, struck through, with Put back.
+    const removedIds = new Set(state.removedEntries.map((l) => l.id));
+    const entries = [...state.logEntries, ...state.removedEntries]
       .filter((l) => l.itemId === item.id)
       .sort((a, b) =>
         a.effectiveDay !== b.effectiveDay ? (a.effectiveDay < b.effectiveDay ? 1 : -1) : a.at < b.at ? 1 : -1
@@ -903,14 +962,22 @@ export async function startApp(
     }
     const visits = deriveVisits(events).get(item.id) ?? [];
     const row = (l: LogEntryState): string => {
-      const amount = [
-        l.minutes !== undefined ? fmtMin(l.minutes) : "",
-        l.reps !== undefined ? `${String(l.reps)} reps` : "",
-      ]
-        .filter((x) => x !== "")
-        .join(" · ");
-      return `<li><span class="when mono">${esc(l.effectiveDay)}</span> <span class="what">${checkinHtml(checkinShows(l, visits))}</span>${
-        amount !== "" ? ` <span class="amount mono">${esc(amount)}</span>` : ""
+      const amount = entryAmount(l);
+      const what = `<span class="what">${checkinHtml(checkinShows(l, visits))}</span>`;
+      if (removedIds.has(l.id)) {
+        return `<li class="removed"><span class="when mono">${esc(l.effectiveDay)}</span> ${what}${
+          amount !== "" ? ` <s class="amount mono">${esc(amount)}</s>` : ""
+        } <span class="chip">removed</span> <button class="do small" data-action="put-back" data-entry="${esc(l.id)}" aria-label="Put back ${esc(entryWhat(l))}">Put back</button></li>`;
+      }
+      const editing = ui.editEntry === l.id;
+      return `<li><span class="when mono">${esc(l.effectiveDay)}</span>${wasHtml(
+        l.was?.effectiveDay
+      )} ${what}${amount !== "" ? ` <span class="amount mono">${esc(amount)}</span>${wasHtml(l.was?.minutes !== undefined ? fmtMin(l.was.minutes) : undefined)}` : ""}${wasHtml(
+        l.was?.category
+      )}${
+        editing
+          ? editEntryForm(l)
+          : ` <button class="do small" data-action="edit-entry" data-entry="${esc(l.id)}" aria-label="Edit ${esc(entryWhat(l))}">edit</button>`
       }</li>`;
     };
     const steps = item.bvSource?.steps ?? [];
@@ -929,6 +996,34 @@ export async function startApp(
     const grouped = groups !== "" ? `<ul class="detlog stepgroups">${groups}</ul>` : "";
     const rest = loose.length > 0 ? `<ul class="detlog">${loose.map(row).join("")}</ul>` : "";
     return grouped + rest;
+  }
+
+  /** An entry's amount: "3h00", "12 reps", both, or "" (a bare check-in). */
+  function entryAmount(l: LogEntryState): string {
+    return [l.minutes !== undefined ? fmtMin(l.minutes) : "", l.reps !== undefined ? `${String(l.reps)} reps` : ""]
+      .filter((x) => x !== "")
+      .join(" · ");
+  }
+
+  /** Story T2: an entry named in words, for status lines and labels: "Sweep's 3h00 on Dec 13". */
+  function entryWhat(l: LogEntryState): string {
+    const owner = (l.itemId !== undefined ? state.items[l.itemId]?.name : undefined) ?? l.category;
+    const amount = entryAmount(l);
+    return `${owner}'s ${amount !== "" ? amount : "check-in"} on ${fmtDay(l.effectiveDay)}`;
+  }
+
+  /** Story T2: the edit box for one entry: its minutes and its day, Save, Remove, Cancel. */
+  function editEntryForm(l: LogEntryState): string {
+    return `
+      <form class="inline-form" data-form="edit-entry" data-entry="${esc(l.id)}">
+        <label>minutes <input type="number" name="minutes" min="1" max="1440" step="1" value="${
+          l.minutes !== undefined ? String(l.minutes) : ""
+        }"${l.minutes !== undefined ? " required" : ""} /></label>
+        <label>day <input type="date" name="day" value="${esc(l.effectiveDay)}" max="${esc(dayKey(new Date()))}" required /></label>
+        <button class="do" type="submit">Save</button>
+        <button class="do" type="button" data-action="remove-entry" data-entry="${esc(l.id)}">Remove</button>
+        <button class="do" type="button" data-action="close-forms">Cancel</button>
+      </form>`;
   }
 
   /** The step a new check-in documents: the looping step when the item loops one it still has
@@ -971,7 +1066,7 @@ export async function startApp(
         <span class="date">time-option</span>
         <nav><a href="#">← board</a></nav>
       </div>
-      <p class="status${ui.statusError ? " error" : ""}" role="status">${esc(ui.status)}</p>`;
+      ${statusHtml()}`;
     if (item === undefined) {
       root.innerHTML = `
         <div class="board">
@@ -1011,13 +1106,14 @@ export async function startApp(
           </h2>
           <p class="detmeta">${esc(item.category)}${sub} · ${esc(cadenceLabel(item.cadence))} ${show}</p>
           <div class="allverbs">
-            <button class="do" data-action="done" data-item="${esc(item.id)}">Done</button>
+            ${doneControl(item)}
             <button class="do" data-action="start" data-item="${esc(item.id)}">Start</button>
             ${holdVerb}
             <button class="do" data-action="open-log" data-item="${esc(item.id)}">Log time…</button>
             <button class="do" data-action="open-cadence" data-item="${esc(item.id)}">Change cadence…</button>
             ${archiveVerb}
           </div>
+          ${doneMenuFor(item)}
           ${verbsFor(item)}
         </section>
         ${stepsPanel(item)}
@@ -1042,7 +1138,7 @@ export async function startApp(
 
   function renderHistory(now: Date): void {
     const cats = categoriesOf(state);
-    const model = historyModel(state, cats, ui.histPeriod, ui.histFocus, now, 1, deriveVisits(events));
+    const model = historyModel(state, cats, ui.histPeriod, ui.histFocus, now, 1, deriveVisits(events), ui.histAll === true, ui.histKind, itemHistory(events, state));
     histModel = model;
     const dateStr = now.toLocaleDateString(undefined, {
       weekday: "short",
@@ -1061,7 +1157,7 @@ export async function startApp(
             <input id="import-file" type="file" accept=".json,application/json" hidden />
           </nav>
         </div>
-        <p class="status${ui.statusError ? " error" : ""}" role="status">${esc(ui.status)}</p>
+        ${statusHtml()}
         ${historyHtml(model)}
         <footer class="page">
           <span>${String(events.length)} events in the log</span>
@@ -1121,6 +1217,64 @@ export async function startApp(
 
   // ── actions ──────────────────────────────────────────────────────────────
 
+  /** A Done, logging `minutes` to the item's category when given (story T1, ADR-0028): `item-done`,
+   * then a `time-logged` marked `via: "done"`, so the Done stays one visit. */
+  function markDone(item: ItemState, minutes: number | undefined, message: string): void {
+    const day = dayKey(new Date());
+    closeForms();
+    ui.status = message;
+    ui.statusError = false;
+    void dispatch(
+      { kind: "item-done", itemId: item.id, effectiveDate: day },
+      ...(minutes !== undefined
+        ? [
+            {
+              kind: "time-logged" as const,
+              entryId: newId(),
+              category: item.category,
+              itemId: item.id,
+              effectiveDate: day,
+              minutes,
+              via: "done" as const,
+              ...(item.subCategory !== undefined ? { subCategory: item.subCategory } : {}),
+            },
+          ]
+        : [])
+    ).then((written) => {
+      ui.undo = {
+        kind: "done",
+        status: message,
+        label: `Undo: put back ${item.name}`,
+        ids: written.map((e) => e.id),
+        itemId: item.id,
+        ...(minutes !== undefined ? { minutes } : {}),
+      };
+      render();
+    });
+  }
+
+  /** Story T3 (ADR-0030): take back the last Done: retract exactly what it wrote. */
+  function undoLast(): void {
+    const u = ui.undo;
+    if (u === undefined || u.status !== ui.status) return;
+    delete ui.undo;
+    if (u.kind === "remove") {
+      // Story T2 (ADR-0029): a remove is undone by putting the entry back.
+      ui.status = `put back ${u.what}`;
+      ui.statusError = false;
+      void dispatch({ kind: "log-corrected", targetEntryId: u.entryId, patch: { removed: false } });
+      return;
+    }
+    const name = state.items[u.itemId]?.name ?? "item";
+    const cat = state.items[u.itemId]?.category;
+    ui.status =
+      u.minutes !== undefined && cat !== undefined
+        ? `put back "${name}" · ${fmtMin(u.minutes)} taken back from ${cat}`
+        : `put back "${name}"`;
+    ui.statusError = false;
+    void dispatch(...undoDone(u.ids));
+  }
+
   function closeForms(): void {
     delete ui.openItem;
     delete ui.logItem;
@@ -1128,6 +1282,8 @@ export async function startApp(
     delete ui.checkinItem;
     delete ui.loopForm;
     delete ui.logPanelCat;
+    delete ui.doneMenu;
+    delete ui.editEntry;
     ui.addOpen = false;
   }
 
@@ -1242,12 +1398,91 @@ export async function startApp(
     };
 
     switch (action) {
-      case "done":
-        if (itemId !== undefined)
-          run(
-            { kind: "item-done", itemId, effectiveDate: dayKey(now) },
-            `marked "${nameOf(itemId)}" done for today`
-          );
+      case "undo":
+        undoLast();
+        break;
+      case "edit-entry": {
+        const entryId = target.dataset["entry"];
+        if (entryId === undefined) break;
+        closeForms();
+        ui.editEntry = entryId;
+        render();
+        root.querySelector<HTMLInputElement>('form[data-form="edit-entry"] input[name="minutes"]')?.focus();
+        break;
+      }
+      case "remove-entry": {
+        const entry = state.logEntries.find((l) => l.id === target.dataset["entry"]);
+        if (entry === undefined) break;
+        const what = entryWhat(entry);
+        closeForms();
+        ui.status = `removed ${what}`;
+        ui.statusError = false;
+        ui.undo = { kind: "remove", status: ui.status, label: `Undo: put back ${what}`, entryId: entry.id, what };
+        void dispatch({ kind: "log-corrected", targetEntryId: entry.id, patch: { removed: true } });
+        break;
+      }
+      case "put-back": {
+        const entry = state.removedEntries.find((l) => l.id === target.dataset["entry"]);
+        if (entry === undefined) break;
+        ui.status = `put back ${entryWhat(entry)}`;
+        ui.statusError = false;
+        void dispatch({ kind: "log-corrected", targetEntryId: entry.id, patch: { removed: false } });
+        break;
+      }
+      case "hist-kind": {
+        const k = target.dataset["k"];
+        if (k === "all" || k === "time" || k === "items") {
+          ui.histKind = k;
+          delete ui.histAll;
+          render();
+        }
+        break;
+      }
+      case "hist-all":
+        ui.histAll = true;
+        render();
+        break;
+      case "done": {
+        // Story T1 (ADR-0028): a plain Done logs the default minutes, unless some are logged already today.
+        const it = itemId !== undefined ? state.items[itemId] : undefined;
+        if (it === undefined) break;
+        const minutes = plainDoneMinutes(state.logEntries, it.id, dayKey(now), DEFAULT_CONFIG.doneMinutes);
+        const already = minutesLogged(state.logEntries, it.id, dayKey(now));
+        markDone(
+          it,
+          minutes,
+          minutes !== undefined
+            ? `marked "${it.name}" done · ${fmtMin(minutes)} to ${it.category}`
+            : already > 0
+              ? `marked "${it.name}" done · ${fmtMin(already)} already logged today`
+              : `marked "${it.name}" done`
+        );
+        break;
+      }
+      case "done-with": {
+        const it = itemId !== undefined ? state.items[itemId] : undefined;
+        const minutes = Number(target.dataset["minutes"]);
+        if (it === undefined || !Number.isInteger(minutes) || minutes < 0 || minutes > MAX_DONE_MINUTES) break;
+        markDone(
+          it,
+          minutes > 0 ? minutes : undefined,
+          minutes > 0 ? `marked "${it.name}" done · ${fmtMin(minutes)} to ${it.category}` : `marked "${it.name}" done, no time logged`
+        );
+        break;
+      }
+      case "toggle-done-menu":
+        if (itemId !== undefined) {
+          const wasOpen = ui.doneMenu?.itemId === itemId;
+          closeForms();
+          if (!wasOpen) ui.doneMenu = { itemId, other: false };
+          render();
+        }
+        break;
+      case "done-other":
+        if (itemId !== undefined) {
+          ui.doneMenu = { itemId, other: true };
+          render();
+        }
         break;
       case "start": {
         if (itemId === undefined) break;
@@ -1455,6 +1690,7 @@ export async function startApp(
         const g = target.dataset["g"];
         if (g !== undefined && isPeriod(g)) {
           ui.histPeriod = g;
+          delete ui.histAll;
           render();
         }
         break;
@@ -1479,6 +1715,7 @@ export async function startApp(
     }
     if (input.id === "hist-focus") {
       ui.histFocus = input.value;
+      delete ui.histAll;
       render();
       return;
     }
@@ -1635,6 +1872,45 @@ export async function startApp(
         ...(item !== undefined ? { itemId: item.id } : {}),
         ...(notes !== undefined ? { notes } : {}),
       });
+    } else if (kind === "edit-entry") {
+      // Story T2 (ADR-0029): one log-corrected with only the fields that changed.
+      const entry = state.logEntries.find((l) => l.id === form.dataset["entry"]);
+      if (entry === undefined) return;
+      const minutes = str("minutes") !== "" ? num("minutes") : undefined;
+      if (str("minutes") !== "" && (minutes === undefined || !Number.isInteger(minutes) || minutes < 1 || minutes > 1440)) {
+        sayInPlace("minutes is a whole number from 1 to 1440");
+        return;
+      }
+      const day = str("day");
+      if (!isDayKey(day) || day > dayKey(new Date())) {
+        sayInPlace("choose a day up to today");
+        return;
+      }
+      const patch: { minutes?: number; effectiveDate?: string } = {
+        ...(minutes !== undefined && minutes !== entry.minutes ? { minutes } : {}),
+        ...(day !== entry.effectiveDay ? { effectiveDate: day } : {}),
+      };
+      closeForms();
+      if (Object.keys(patch).length === 0) {
+        say("nothing changed");
+        return;
+      }
+      const changes = [
+        patch.minutes !== undefined ? `${entry.minutes !== undefined ? fmtMin(entry.minutes) : "—"} → ${fmtMin(patch.minutes)}` : "",
+        patch.effectiveDate !== undefined ? `${fmtDay(entry.effectiveDay)} → ${fmtDay(patch.effectiveDate)}` : "",
+      ].filter((x) => x !== "");
+      ui.status = `${entry.category}: ${changes.join(", ")}${patch.effectiveDate === undefined ? ` on ${fmtDay(entry.effectiveDay)}` : ""}`;
+      ui.statusError = false;
+      void dispatch({ kind: "log-corrected", targetEntryId: entry.id, patch });
+    } else if (kind === "done-other") {
+      const itemId = form.dataset["item"];
+      const item = itemId !== undefined ? state.items[itemId] : undefined;
+      const minutes = num("minutes");
+      if (item === undefined || minutes === undefined || !Number.isInteger(minutes) || minutes > MAX_DONE_MINUTES) {
+        sayInPlace(`minutes is a whole number from 1 to ${String(MAX_DONE_MINUTES)}`);
+        return;
+      }
+      markDone(item, minutes, `marked "${item.name}" done · ${fmtMin(minutes)} to ${item.category}`);
     } else if (kind === "cadence") {
       const itemId = form.dataset["item"];
       if (itemId === undefined) return;

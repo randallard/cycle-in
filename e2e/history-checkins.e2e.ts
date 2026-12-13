@@ -11,11 +11,13 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-// Noon today, local time (or yesterday's, before noon), so a visit's start and end share a day
+// Noon today, local time (or yesterday's, until 1 pm), so a visit's start and end share a day
 // and everything sits inside History's last 14 days.
 const noon = new Date();
 noon.setHours(12, 0, 0, 0);
-if (noon.getTime() > Date.now()) noon.setDate(noon.getDate() - 1);
+// The fixture spans noon to 12:25, so use yesterday unless all of it is already past (it failed
+// between noon and 12:25 local, when the check-in was still in the future).
+if (noon.getTime() + 60 * 60_000 > Date.now()) noon.setDate(noon.getDate() - 1);
 const at = (minutes: number): string => new Date(noon.getTime() + minutes * 60_000).toISOString();
 
 const logged = (id: string, minutes: number, extra: Record<string, string>) => ({
@@ -118,6 +120,7 @@ test("each check-in shows its link, note, both or time, grouped under its step",
 
   // The History page's entries table shows the same, with the item and its step.
   await page.goto("./#history");
+  await page.getByRole("button", { name: "Time only" }).click(); // T4: time entries, not item changes
   const rows = page.locator('section[aria-label="Log entries"] tbody tr');
   await expect(rows).toHaveCount(5);
   const bare = rows.filter({ has: page.locator(".citime") });

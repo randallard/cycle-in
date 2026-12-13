@@ -4,6 +4,9 @@
 import type { CheckinShows } from "../core/checkin";
 import { isWebLink } from "../core/checkin";
 import type { Credit } from "../core/photosearch";
+import { dueDate, leadDays } from "../core/cadence";
+import { fromDayKey } from "../core/time";
+import type { Cadence } from "../core/types";
 
 export { isWebLink };
 
@@ -90,4 +93,30 @@ export function creditHtml(c: Credit): string {
       : esc(text);
   const by = c.by !== undefined ? ` by ${a(c.byUrl, c.by)}` : "";
   return `${a(c.pageUrl, c.title ?? "Photo")}${by} on ${a(c.siteUrl, c.site)} · ${a(c.licenceUrl, c.licence)}`;
+}
+
+/** A day key as a short date: "Dec 13". */
+export function fmtDay(key: string): string {
+  return fromDayKey(key).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+/** Story T2 (ADR-0029): the quiet trail after a corrected value, " (was 3h00)", or "". */
+export function wasHtml(was: string | undefined): string {
+  return was !== undefined ? `<span class="was"> (was ${esc(was)})</span>` : "";
+}
+
+/** A cadence in words: "daily · 7:00", "one-off · due Dec 15, on top 3 days ahead". */
+export function cadenceLabel(c: Cadence): string {
+  const t = c.atTime;
+  const time =
+    t !== undefined
+      ? ` · ${String(t.hour)}:${String(t.minute).padStart(2, "0")}`
+      : "";
+  const due = dueDate(c);
+  const lead = leadDays(c);
+  const dueText =
+    due === undefined
+      ? ""
+      : ` · due ${fmtDay(due)}${lead !== undefined ? `, on top ${String(lead)} ${lead === 1 ? "day" : "days"} ahead` : ""}`;
+  return `${c.kind}${time}${dueText}`;
 }

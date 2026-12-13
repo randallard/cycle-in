@@ -17,6 +17,10 @@ export interface CycleConfig {
   /** How many days before its due date a dated one-off comes to the front of the board, when the
    * item doesn't set its own (story B3, ADR-0027). 0 means only on the day itself. */
   dueSoonDays: number;
+  /** Minutes a plain Done logs to the item's category (story T1, ADR-0028). */
+  doneMinutes: number;
+  /** The longest "since Start" the Done menu offers, so a Start left running isn't one tap away. */
+  sinceStartCapMinutes: number;
 }
 
 export const DEFAULT_CONFIG: CycleConfig = {
@@ -24,4 +28,6 @@ export const DEFAULT_CONFIG: CycleConfig = {
   weekStartsOn: 1,
   playerBase: "https://randallard.github.io/branching-video/player.html",
   dueSoonDays: 3,
+  doneMinutes: 5,
+  sinceStartCapMinutes: 180,
 };

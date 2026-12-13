@@ -69,6 +69,9 @@ button { font: inherit; }
 .top nav a:focus-visible, .top nav button:focus-visible { color: var(--ink); text-decoration: underline; }
 .status { margin: 0.5rem 0 0; font-size: 0.8rem; color: var(--ink-2); min-height: 1.2em; }
 .status.error { color: var(--overdue); }
+/* Story T3: Undo beside a Done's message, quiet like the line it sits in. */
+.status .undo { font: inherit; color: var(--ink); background: none; border: 0; padding: 0 0.25rem; margin-left: 0.35rem; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; min-height: 1.5rem; }
+.status .undo:hover { color: var(--ink); text-decoration-thickness: 2px; }
 
 /* ── balance bar ──────────────────────────────────────────────────────── */
 .balance {
@@ -101,6 +104,9 @@ button { font: inherit; }
 .card .what small { display: block; color: var(--ink-2); font-size: 0.75rem; }
 .card.overdue .what small { color: var(--overdue); font-weight: 600; }
 .card .do { margin-left: auto; }
+/* A card with a menu or form open (⋯, Done ▾, other…, Log time…) wraps, so it takes its own row under the item. */
+.card:has(.allverbs, .inline-form) { flex-wrap: wrap; }
+.card:has(.allverbs, .inline-form) .what { flex: 1; }
 
 /* ── panels ───────────────────────────────────────────────────────────── */
 .panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0.75rem; margin-top: 1.25rem; }
@@ -472,3 +478,19 @@ html.peek .bg-credit a { color: #fff; }
 .bgd-ask p { margin: 0 0 0.5rem; }
 .bgd-ask p:last-child { margin: 0; }
 .bgd-ask .bgd-add { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+/* Story T1: Done as a split button, Done ▾, and its menu of times. */
+.donesplit { display: inline-flex; flex: none; }
+.card .donesplit { margin-left: auto; }
+.card .donesplit .do, .card .donemenu .do { margin-left: 0; }
+.donesplit .do:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.donesplit .do.caret { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left-width: 0; padding-left: 0.4rem; padding-right: 0.4rem; }
+/* Story T2 (ADR-0029): a corrected value's quiet trail, and removed entries, struck through. */
+.was { color: var(--ink-2); font-size: 0.9em; }
+li.removed, tr.removed { color: var(--ink-2); }
+li.removed .what, tr.removed .what { text-decoration: line-through; }
+.do.small { font-size: 0.75rem; padding: 0.1rem 0.45rem; }
+.panelbox .more { margin: 0.6rem 0 0; }
+/* Story T4: item changes in History's list, and its Everything / Time only / Item changes switch. */
+.panelbox > header .segctl { margin-left: 0.75rem; }
+td.what .change { color: var(--ink-2); margin-left: 0.25rem; }

@@ -336,6 +336,9 @@ so it rises to the top as the date nears and stands out once it's overdue.*
 - The board orders due items by date, ahead of cadence suggestions as the date nears. An overdue
   item is marked as overdue, the way a passed time-of-day shows orange today.
 - Done clears it, as one-off items clear today.
+- **Built with each item's own lead time** (Ryan, 2026-12-13: *"We need to allow people to set their
+  own timeframe for when an individual item comes to the top"*): "days before" on the add form and
+  Change cadence, 3 when blank.
 
 ### B4. A reminder for due items: Accepted 2026-11-22 (after ADR-0005's reminders)
 *As someone who forgets, I want my phone to remind me when a due item is close.*
@@ -718,7 +721,7 @@ and the balance bar, add up only logged time (`time-logged` minutes, `rollup.ts`
 `minutesByCategory`). C3 records a Start-to-Done visit's range, but nothing turns it into minutes.
 So most Done clicks count for nothing in the balance.
 
-### T1. Done logs time: five minutes, or what you choose: Accepted 2026-12-13
+### T1. Done logs time: five minutes, or what you choose: Done 2026-12-13, #78 ([ADR-0028](adr/0028-a-done-logs-time-five-minutes-unless-chosen-or-already-logged.md))
 *As someone marking things done, I want each Done to count toward its category's time, without
 being asked every time, and to say how long it took when it was more than a moment.*
 
@@ -738,7 +741,8 @@ on the button to choose the amount of time?"*
   - **no time**, for a Done that shouldn't count;
   - **other…**, which opens the existing minutes box.
 - **Taking it back:** the logged minutes are an ordinary log entry, so they can be corrected or
-  removed like any other (`log-corrected`, `event-retracted`), and History shows them.
+  removed like any other (`log-corrected`, `event-retracted`), and History shows them. (Those events
+  exist in the core; nothing in the app sends them until T2.)
 - Only Dones from now on log time. Past Dones stay as they were: this adds no entries to old data.
 
 **For the ADR when it's built:**
@@ -753,3 +757,259 @@ on the button to choose the amount of time?"*
 - Held items, and a Done on the board's strip versus a category panel, behave the same.
 
 **Order:** after B3. It's independent of B2 and of the epics after it.
+
+### T2. Fix a logged entry: Done 2026-12-13 ([ADR-0029](adr/0029-a-corrected-entry-shows-its-old-value-in-the-items-log.md))
+*As someone who logged the wrong amount, I want to change or remove that entry, so my totals say
+what really happened.*
+
+Ryan, 2026-12-13: *"wondering if we have a way to update entries like if a three hour entry we want
+to change to 1 hour"*. The core already has both halves: `log-corrected` patches an entry's minutes,
+category, date, notes, tags and the rest, and `event-retracted` takes an event out of the fold; the
+original stays in the log either way (ADR-0003). Nothing in the app sends either one.
+- **Edit:** each time entry in an item's log list gets a small edit control. It opens a box with the
+  entry's minutes and date. Saving writes one `log-corrected` with only the fields that changed, and
+  the status line says what changed ("home: 3h00 → 1h00 on Dec 13").
+- **Remove:** marks the entry removed with a `log-corrected` (`removed: true`), not a retraction,
+  so it stays in the item's log struck through, with **Put back**, and Undo in the status line (T3's
+  pattern). A retraction can't be put back (ADR-0029).
+- **History's Entries list is the master log**, and shows the same trail: corrected entries as
+  `1h00 (was 3h00)`, removed ones struck through with Put back (ADR-0029). Ryan, 2026-12-13: *"Is
+  there a master log? That's what i was thinking of where the item removal should appear"*.
+- **Every item name in History links to the item's page**, archived and finished items included.
+  Their pages already work (they show the log and Unarchive); today nothing links to them.
+- **"Show all in this period"** under History's list, which today stops at the 15 most recent, so an
+  older correction or removal can still be found.
+- **Covers every time entry**, including a Done's own minutes (T1), so a plain Done that logged the
+  wrong amount is fixed the same way.
+- **Tests:** a property that the rollups after a correction equal the rollups of a log where the
+  entry was written with the new values; an e2e that corrects 180 to 60 and checks home's minutes.
+- **For the ADR:** whether the lists show the trail ("1h00 (was 3h00)") or only the current value,
+  and whether a removed entry stays. [ADR-0029](adr/0029-a-corrected-entry-shows-its-old-value-in-the-items-log.md)
+  proposes both, in the item's log and History's list.
+
+**Order:** after T1. Independent of B2.
+
+### T3. Undo a Done: Done 2026-12-13 ([ADR-0030](adr/0030-undo-a-done-retracts-what-it-wrote-from-the-status-line.md))
+*As someone who tapped Done on the wrong item, I want one quiet tap to put it back, with its minutes
+taken back too.*
+
+Ryan, 2026-12-13: *"an unobtrusive confirmation like a [toast] that has a link where you can undo and
+have the item added back if you accidentally clicked done"*.
+- **Where:** the status line that already confirms each Done ("marked "Pay the plumber" done · 5m to
+  home") gets an **Undo** button beside it. No new toast component: the status line is already the
+  app's quiet confirmation, and it's a `role="status"` live region, so screen readers hear it too.
+- **What Undo reverses:** everything that Done wrote, and nothing else: an `event-retracted` for the
+  `item-done`, and one for T1's `time-logged` (`via: "done"`) when there was one. The item comes back
+  where it was, its cadence clock and visits as they were, and the minutes leave the category.
+  A Start before the Done isn't touched, so "since Start" works again on the next Done.
+- **How long it stays:** until the next action replaces the status line, or a page change. No
+  timer: a timer that hides the button while you're reading it is the opposite of unobtrusive.
+- **Undo is itself a status line** ("put back "Pay the plumber" · 5m taken back"), with no redo.
+- The same status-line Undo serves T2's Remove, where it writes a `log-corrected` that puts the
+  entry back rather than a retraction.
+- **Tests:** a property that Done then Undo folds to the same state as never having pressed Done
+  (items, rollups, visits); an e2e on the strip and a category panel.
+
+**Order:** before T2, since T2's Remove reuses it. Small: one button and two retractions.
+
+### T4. The master log shows what happened to items: Done 2026-12-13 ([ADR-0033](adr/0033-the-master-log-lists-item-events-from-the-live-event-log.md), [ADR-0034](adr/0034-the-master-log-shows-each-item-change-as-its-own-row.md), both Accepted)
+*As someone looking back over a week, I want History's list to show what I did to items, not only
+the time I logged, so I can find when something was done, archived or changed.*
+
+Ryan, 2026-12-13, asked whether item events like archived and done should be in the master log too:
+*"Yes, plus item events"*. Today History's Entries list holds only time entries (`time-logged`,
+check-ins); item events are in the event log but on no list except an item's own page.
+- **Which events get a row:** added, renamed, moved to another category, cadence changed, done,
+  archived and unarchived, held and released. Not: page-open Starts, impressions, dismiss-for-today
+  or priority bumps. Those are many, automatic or momentary, and would bury the rest.
+- **How a row reads:** the date, the item (a link to its page, as in T2), and what happened, in
+  words ("done", "archived", "renamed from Plumber", "cadence: daily → weekly"), with no minutes.
+- **A Done that logged time is one row,** "done · 5m", not two: T1's `via: "done"` log is folded
+  into its Done.
+- **A filter above the list:** Everything, Time only (today's list) and Item changes, remembered
+  for the session. It starts on Everything.
+- **Sums don't change:** the chart, tiles and totals still count only minutes.
+- **For its ADR:**
+  - whether a Done taken back with Undo (T3) leaves a row ("done, undone") or none. The proposal is
+    none: Undo is for a slip moments after it happened, and a row would record the slip, not the
+    day;
+  - whether rows for one item's quick run of changes (renamed twice in a minute) collapse into one.
+- **Tests:** a property that every listed row comes from a live event of a listed kind, and that the
+  minute totals are the same with item rows shown or hidden; an e2e that archives an item and finds
+  it, linked, in History.
+
+**Order:** after T2, which builds the list's links and "show all".
+
+## Epic W: a public web people can follow
+Ryan, 2026-12-13: *"I want to be able to have a public page that I publish chosen selected items to
+that people can subscribe to different categories and maybe even tags"*, and *"I do want this
+worked in so that anybody that forks a project for their own cycle in has the means to start their
+own public site"*.
+
+**The shape: publish on your own site, then send copies elsewhere (POSSE).** One public site, on
+GitHub Pages, holds every post. Every other platform is a channel pointing back to it, so no
+platform owns the posts and a fork gets the same setup. Decided with Ryan the same day:
+- **One public site,** not one per effort.
+- **One post per publish.** Each item's page on the site gathers its posts.
+- **A post is a small blog post:** the video, the images and the notes, with the item's name,
+  category, tags and date.
+- **The free channels come first:** feeds, Bridgy Fed, and share links (including X).
+- **Email starts on Buttondown,** with Ryan's own email service to follow.
+- **The home-box service is its own project** (*"yes on #3"*), shared with the-lot. It isn't
+  created yet; it starts from `cr-ci-cd-rust-typescript-template` when Ryan says so.
+
+Checked on 2026-12-13, to confirm again when each story is built:
+- Bridgy Fed makes a site with an Atom or RSS feed followable from Mastodon and Bluesky, with no
+  account (fed.brid.gy/docs).
+- Instagram's publishing API needs a professional (creator or business) account and a Meta app with
+  `instagram_content_publish`, and allows 50 posts a day.
+- Amazon SES sends at $0.10 per 1,000 emails à la carte. New accounts start on a plan introduced in
+  July 2026, whose rate wasn't confirmed.
+- Buttondown's RSS-to-email can send to subscribers by tag. Its free tier (reported as 100
+  subscribers) and its list export weren't confirmed from Buttondown itself.
+
+### W1. Start your public site: Proposed 2026-12-13 ([ADR-0035](adr/0035-the-public-site-is-its-own-repo-from-a-template-written-with-no-token.md), Accepted)
+*As someone with a cycle-in, mine or a fork, I want to start my own public site in a few clicks, with
+no server and no password in cycle-in.*
+- **A template repo, `cycle-in-site`.** It carries the site build (GitHub Actions to Pages) and a
+  config file: the site's title, its author, and its email setting (Buttondown, the home service,
+  or none).
+- **"Start your public site" in cycle-in** opens GitHub's "Use this template" page for it, then
+  shows the one-time steps: turn on Pages, with Source set to GitHub Actions.
+- **The site's address is stored in the person's own log** (an event), not in the code. So a fork
+  never points at Ryan's site (D5), and every fork can start its own.
+- **For its ADR:** the public site is a separate repo from a template, written through
+  prefilled-file links with no token (as R2 decided for effort repos). Its posts are never in the
+  cycle-in repo, which forks copy.
+
+### W2. Publish a post: Proposed 2026-12-13, after W1
+*As Ryan, I want to publish an item or one of its check-ins as a post, see exactly what will be
+public first, and have it on my site in one commit.*
+- **Publish** on an item, or on one check-in, opens a preview of the post: title, category, tags,
+  date, the video (embedded from its link), the notes as the body, and the images (W3).
+- **Confirming opens a prefilled-file link:** GitHub's editor, already holding the post's Markdown
+  file with its details at the top. Ryan presses Commit, which works on a phone.
+- **One post per publish.** Publishing the same item again makes a new post, and the item's page
+  gathers them.
+- **cycle-in records that it was published** (an event with the post's path), so the item shows
+  "published" and links to the post. Nothing is ever published without this step.
+
+### W3. Images for a post, with the location taken out: Proposed 2026-12-13, with W2
+*As Ryan, I want to add photos to a post from my phone, without my location going public.*
+- Phone photos carry their GPS location. On a public repo the uploaded file itself is public, so
+  the location has to come out **before** upload, not at build time.
+- **"Prepare images"** in the publish step: cycle-in re-encodes each chosen photo in the browser,
+  which drops location and all other metadata, and resizes it to web size. Then it opens GitHub's
+  upload page for the post's folder, with the cleaned files ready to save or share.
+- **Videos stay on YouTube** (or as branching-video player links) and are embedded. They don't go in
+  the repo.
+- Later options, not now: keeping photos in cycle-in itself (M1 stores photos on the device), or
+  the home service processing and pushing images. The site never serves images from the home box,
+  so it stays up when the box is down.
+
+### W4. The site: posts, item pages, categories, tags and feeds: Proposed 2026-12-13, after W1
+*As a reader, I want to read Ryan's posts, follow just the categories or tags I care about, from
+whatever I use.*
+- **Pages:** a page per post, an item's page gathering its posts, a page per category and per tag,
+  and a home page with the latest posts.
+- **An Atom feed** for everything, for each category and for each tag.
+- **Followable from Mastodon and Bluesky through Bridgy Fed:** the site's feeds and post markup
+  (microformats) are what it needs. The home page says how to follow ("search for this site's
+  address").
+- The build is small, with few dependencies, under the same supply-chain rules as cycle-in.
+
+### W5. Share links on every post: Proposed 2026-12-13, after W4
+*As Ryan, I want to send a post to Facebook, X, Bluesky, Mastodon, Threads or Pinterest in one tap,
+and to Instagram with the image and caption ready.*
+- Each post page has share links that open the platform's own post box, filled in with the title
+  and the link: Facebook, X (`x.com/intent/post`), Bluesky, Threads, Pinterest (with the image),
+  and Mastodon (asks which server). No credentials, no API.
+- **Instagram has no web share link:** the post page offers the image and a copy-caption button,
+  for posting from the app.
+- Automatic posting (Bluesky, Mastodon, then Instagram through a creator account) comes with the
+  home service (W7). X's API is paid, so X stays a share link.
+
+### W6. Subscribe by email, by category: Proposed 2026-12-13, after W4
+*As a reader, I want new posts in the categories I choose by email.*
+- **A sign-up form** on the site with a checkbox per category. Tags stay feeds-only, since each
+  emailed tag needs its own sending rule.
+- **Which service sends is the site's config:**
+  - **Buttondown** first: each checkbox is a subscriber tag, and one RSS-to-email automation per
+    category feed sends to that tag, as a draft to check or straight out.
+  - **The home service** later (W7).
+  - **None:** each category shows a "get it by email" link to a reader-side feed-to-email service
+    instead.
+- Switching from Buttondown to the home service means exporting the list and changing the config.
+- **Before building:** confirm Buttondown's free-tier limit, tag-filtered RSS automations on that
+  tier, and list export.
+
+### W7. Ryan's own sending service on the home box: Proposed 2026-12-13, a separate project
+*As Ryan, I want my own email list and automatic posting, with no subscriber cap, shared by
+cycle-in's site and the-lot.*
+- **Its own repo,** from `cr-ci-cd-rust-typescript-template`, running on the home box. It isn't
+  created yet.
+- **What it does:**
+  - keeps the subscriber list;
+  - runs sign-up with an email confirmation, and the unsubscribe links;
+  - reads the site's feeds and sends each new post to the right categories;
+  - later, posts to Bluesky and Mastodon (then Instagram) with credentials that live only there.
+- **Mail goes out through a sending relay (Amazon SES or similar), never from the home connection,**
+  whose mail is mostly blocked or marked as spam. At SES's à la carte $0.10 per 1,000, 500
+  subscribers × 8 posts a month is about $0.40.
+- **Needs:**
+  - its own domain, with email-authentication records (SPF, DKIM, DMARC);
+  - an unsubscribe link and a postal address in every email (US law; a PO box works);
+  - a way in from the internet with no open router ports (Cloudflare Tunnel or Tailscale Funnel);
+  - backups of the list.
+- **While the box is down,** sign-ups fail and sends wait.
+- **Forkers:** each runs their own copy, or uses Buttondown. Hosting lists for other people is a
+  later decision, because it means holding their subscribers' addresses and sharing a sending
+  reputation.
+
+### W8. Banners and ads on the site: Proposed 2026-12-13, after W4
+*As Ryan, I want to put my own banners on my site, and later turn on an ad service, without either
+being forced on anyone who copies the template.*
+- Ryan, 2026-12-13: *"some custom banners as well as the option for ad services"*.
+- **Custom banners first.** They're a `banners` list in the site's config: an image, a link, alt
+  text, a slot (top, after the post, sidebar) and, optionally, the categories they show on.
+  - The build places them, so there's no script, no tracking and no consent banner.
+  - They can go in emails too (W6, W7), since a banner is just an image and a link.
+- **An ad service behind config.** An `ads` section takes the service and the person's own
+  publisher ID, and the build adds the service's script only when that's filled in. A copy of the
+  template shows no ads until its owner adds theirs.
+- **Before an ad service goes on:**
+  - **A custom domain.** AdSense reads `ads.txt` at the domain's root, which a project site
+    (`<user>.github.io/<repo>/`) can't serve. cycle-in-site ADR-0004 already allows a custom domain
+    through config.
+  - **A consent banner for readers in the EU and UK**, since ad networks set tracking cookies.
+    Google requires a certified consent tool there.
+  - **Enough real posts for the service's review.**
+  - **GitHub Pages' terms:** Pages isn't for sites "primarily directed at" commerce. Ads on a
+    personal blog aren't clearly covered. If ads ever become the site's main purpose, move host;
+    the site is static, so that's easy.
+- Every theme's layouts keep the banner and ad slots, so switching theme never drops them
+  (cycle-in-site's themes ADR).
+
+### W9. A "Made with cycle-in" credit, and a cycle-in splash page: Proposed 2026-12-13, with W4
+*As Ryan, I want readers of a site to be able to find cycle-in, without making the credit a
+condition of using it.*
+- Ryan, 2026-12-13: *"Maybe not required... but maybe -... a Simple link to a cycle in splash
+  page?"*
+- **The licence doesn't require it.** MIT and Apache ask only that the licence notice stays in
+  copies of the code, so the credit is a default, not a condition.
+- **The footer line "Made with cycle-in".**
+  - It's on by default in the template, and one config line (`credit: false`) turns it off.
+  - It's plain text with a link: no logo, no script, and no tracking or referral code on the link.
+  - It points at Ryan's splash page, and a forker can leave it there or point it at their own.
+- **The splash page.** A short static page in the cycle-in repo, served next to the app on its
+  Pages site. It says:
+  - what cycle-in is: a habit and practice log whose data stays on your device;
+  - **Open the app;**
+  - **Start your own public site** (the cycle-in-site template);
+  - **Make your own cycle-in** (fork the repo).
+- The app itself stays where it is; the splash is a separate page, so nobody's links to the app
+  change.
+
+**Order:** W1 → W2 + W3 → W4 → W5 → W6 (Buttondown). W7 runs as its own project alongside, and W6
+switches to it when it's ready. W9 lands with W4; W8's banners after W4, its ad service once there's
+a custom domain and enough posts.
