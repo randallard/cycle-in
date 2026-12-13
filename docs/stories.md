@@ -88,11 +88,15 @@ like.*
 - **Examples:** 4–6 public-domain (CC0) photos in the repo, with their licence and source recorded:
   a wide calm landscape, an animal, a sunrise or sky, something warm and homey, water, a garden.
   Each has its subject near the middle so both a phone and a computer crop it well, is at least
-  1920 pixels on its long side, and is quiet where the top bar sits. Ryan and Claude choose them
-  together. None is shown unless picked.
+  1920 pixels on its long side, and is quiet where the top bar sits. Ryan picked **14** on 2026-12-13,
+  listed with their credits in [`example-backgrounds.md`](example-backgrounds.md). None is shown
+  unless picked.
 - **Search** uses Openverse (Creative Commons and public-domain images, no key needed, so nothing
   secret sits in the public site). Anonymous use is rate-limited, which is fine for choosing a few
   stand-ins until your own photos replace them. The photo's credit is kept with it and shown on peek.
+  Openverse indexes only a 960-pixel preview of StockSnap photos (most of its CC0 results), which is
+  too small for a computer background, so search either prefers results with larger files or says
+  that a photo will look soft on a big screen.
 
 ### M4. Export and import carry the photos, and ask about the style: Accepted 2026-12-13, after M1
 *As someone who moves between a phone and a computer, I want my photos to come across with
