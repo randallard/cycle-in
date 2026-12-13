@@ -1,5 +1,7 @@
 import { isDue, isOverdueForTime, isUpcoming } from "./cadence";
 import { DEFAULT_CONFIG, type CycleConfig } from "./config";
+import type { DueStatus } from "./due";
+import { dueStatus } from "./due";
 import { minutesByCategory, minutesBySubCategory } from "./rollup";
 import { dayKey, hashString, seededShuffle } from "./time";
 import type { ItemState, State } from "./types";
@@ -9,6 +11,8 @@ export { DEFAULT_CONFIG, type CycleConfig } from "./config";
 export type SelectionReason =
   | "held"
   | "bumped"
+  | "overdue"
+  | "due-soon"
   | "due-timed"
   | "due"
   | "early";
@@ -16,8 +20,10 @@ export type SelectionReason =
 export interface SelectionEntry {
   item: ItemState;
   reason: SelectionReason;
-  /** Render orange: optimal time already passed today, not done yet. */
+  /** Render orange: optimal time already passed today, or a due date passed, and not done yet. */
   orange: boolean;
+  /** Where a dated one-off stands against its due date (B3); `none` for everything else. */
+  due: DueStatus;
 }
 
 /**
@@ -25,7 +31,8 @@ export interface SelectionEntry {
  * (state, calendar day, config): randomness is seeded by the day, so the list
  * is stable across refreshes and varies day to day.
  *
- * Precedence: held → bumped-for-today → timed-and-due (orange) → untimed due,
+ * Precedence: held → bumped-for-today → dated one-offs overdue, then due
+ * soon, earliest date first (ADR-0027) → timed-and-due (orange) → untimed due,
  * allocated across categories by inverse attention (even split on a fresh
  * day, weighted toward less-logged categories as the day accrues; within a
  * category, least-logged sub-category first, then day-seeded shuffle) →
@@ -61,10 +68,12 @@ export function selectOptions(
   const push = (item: ItemState, reason: SelectionReason) => {
     if (taken.has(item.id) || out.length >= cfg.maxOptions) return;
     taken.add(item.id);
+    const due = dueStatus(item, now, cfg.dueSoonDays);
     out.push({
       item,
       reason,
-      orange: isOverdueForTime(item, now, weekStartsOn),
+      orange: isOverdueForTime(item, now, weekStartsOn) || due.kind === "overdue",
+      due,
     });
   };
 
@@ -82,7 +91,19 @@ export function selectOptions(
     push(it, "bumped");
   }
 
-  // 3. Timed items whose time has passed (due-at-time semantics).
+  // 3. Dated one-offs (B3, ADR-0027): overdue first, then due soon, each by date then id.
+  const dated = (kind: "overdue" | "soon") =>
+    visible
+      .flatMap((it) => {
+        const d = dueStatus(it, now, cfg.dueSoonDays);
+        return d.kind === kind ? [{ it, due: d.due }] : [];
+      })
+      .sort((a, b) => (a.due !== b.due ? (a.due < b.due ? -1 : 1) : a.it.id < b.it.id ? -1 : a.it.id > b.it.id ? 1 : 0))
+      .map((x) => x.it);
+  for (const it of dated("overdue")) push(it, "overdue");
+  for (const it of dated("soon")) push(it, "due-soon");
+
+  // 4. Timed items whose time has passed (due-at-time semantics).
   for (const it of sortStable(
     visible.filter(
       (it) =>
@@ -94,7 +115,7 @@ export function selectOptions(
     push(it, "due-timed");
   }
 
-  // 4. Untimed due items, category-balanced by inverse attention.
+  // 5. Untimed due items, category-balanced by inverse attention.
   const pool = visible.filter(
     (it) =>
       !taken.has(it.id) &&
@@ -106,7 +127,7 @@ export function selectOptions(
     push(it, "due");
   }
 
-  // 5. Backfill with upcoming ("early") items if the list ran short.
+  // 6. Backfill with upcoming ("early") items if the list ran short.
   if (out.length < cfg.maxOptions) {
     const early = visible.filter(
       (it) => !taken.has(it.id) && isUpcoming(it, now, weekStartsOn)
