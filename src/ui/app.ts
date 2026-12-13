@@ -10,6 +10,7 @@ import type { CadenceRefusal } from "../core/cadence";
 import { MAX_LEAD_DAYS, cadenceFrom, dueDate, leadDays } from "../core/cadence";
 import type { DueStatus } from "../core/due";
 import { MAX_DONE_MINUTES, doneChoices, minutesLogged, plainDoneMinutes, sinceStartMinutes, undoDone } from "../core/donetime";
+import { itemHistory } from "../core/itemlog";
 import type { Visit } from "../core/visits";
 import { deriveVisits, visitedToday } from "../core/visits";
 import type { Period } from "../core/rollup";
@@ -24,8 +25,8 @@ import { DEFAULT_CONFIG } from "../core/config";
 import type { Planned, Walk, WalkAction } from "../core/quickstart";
 import { parseTime, plan, startWalk, walk, youtubeId } from "../core/quickstart";
 import { quickstartHtml } from "./quickstart";
-import { catColor, checkinHtml, esc, fmtClock, fmtDay, fmtMin, wasHtml } from "./format";
-import type { HistoryModel } from "./history";
+import { cadenceLabel, catColor, checkinHtml, esc, fmtClock, fmtDay, fmtMin, wasHtml } from "./format";
+import type { HistKind, HistoryModel } from "./history";
 import { chartSvg, historyHtml, historyModel, tooltipHtml } from "./history";
 import type { PickerState } from "./picker";
 import {
@@ -72,6 +73,8 @@ interface UiState {
   editEntry?: string;
   /** Story T2: History lists every entry in the period, not only the 15 most recent. */
   histAll?: boolean;
+  /** Story T4: History's list shows Everything, Time only or Item changes, for the session. */
+  histKind: HistKind;
   /** Active branching-video import (ADR-0004); undefined = not importing. */
   picker?: PickerState;
   /** History view controls (the log itself is the durable part). */
@@ -104,21 +107,6 @@ function markQuickstartSeen(): void {
   } catch {
     // Storage refused (private mode): the welcome shows again next time, which is harmless.
   }
-}
-
-function cadenceLabel(c: Cadence): string {
-  const t = c.atTime;
-  const time =
-    t !== undefined
-      ? ` · ${String(t.hour)}:${String(t.minute).padStart(2, "0")}`
-      : "";
-  const due = dueDate(c);
-  const lead = leadDays(c);
-  const dueText =
-    due === undefined
-      ? ""
-      : ` · due ${shortDay(due)}${lead !== undefined ? `, on top ${String(lead)} ${lead === 1 ? "day" : "days"} ahead` : ""}`;
-  return `${c.kind}${time}${dueText}`;
 }
 
 /** A day key as "Dec 15". */
@@ -180,6 +168,7 @@ export async function startApp(
     statusError: false,
     histPeriod: "week",
     histFocus: "all",
+    histKind: "all",
     quickRows: 1,
     quickError: "",
   };
@@ -1053,7 +1042,7 @@ export async function startApp(
 
   function renderHistory(now: Date): void {
     const cats = categoriesOf(state);
-    const model = historyModel(state, cats, ui.histPeriod, ui.histFocus, now, 1, deriveVisits(events), ui.histAll === true);
+    const model = historyModel(state, cats, ui.histPeriod, ui.histFocus, now, 1, deriveVisits(events), ui.histAll === true, ui.histKind, itemHistory(events, state));
     histModel = model;
     const dateStr = now.toLocaleDateString(undefined, {
       weekday: "short",
@@ -1319,6 +1308,15 @@ export async function startApp(
         ui.status = `put back ${entryWhat(entry)}`;
         ui.statusError = false;
         void dispatch({ kind: "log-corrected", targetEntryId: entry.id, patch: { removed: false } });
+        break;
+      }
+      case "hist-kind": {
+        const k = target.dataset["k"];
+        if (k === "all" || k === "time" || k === "items") {
+          ui.histKind = k;
+          delete ui.histAll;
+          render();
+        }
         break;
       }
       case "hist-all":

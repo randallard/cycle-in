@@ -1,6 +1,6 @@
 # ADR-0033: The master log lists item events from the live event log, so an undone Done leaves no row
-- Status: Proposed
-- Date: 2026-12-13
+- Status: Accepted
+- Date: 2026-12-13 (accepted the same day: Ryan, *"Accept and start"*)
 - Deciders: Ryan (story T4, 2026-12-13: *"Yes, plus item events"*, then *"start the t4 adr"*);
   proposed by Claude, for Ryan to accept or change
 
