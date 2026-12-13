@@ -57,6 +57,9 @@ export type CycleEvent = EventBase &
         reps?: number;
         notes?: string;
         link?: string;
+        /** "done": logged by a Done (story T1, ADR-0028), so it isn't a visit of its own. Absent for
+         * Log time… and check-ins. */
+        via?: "done";
       }
     | {
         kind: "log-corrected";

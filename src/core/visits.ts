@@ -25,7 +25,8 @@ export interface Visit {
 /** The item an event engages with, if it's a visit event. */
 function engagedItem(e: CycleEvent): string | undefined {
   if (e.kind === "item-started" || e.kind === "item-done" || e.kind === "bv-node-advanced") return e.itemId;
-  if (e.kind === "time-logged") return e.itemId;
+  // A Done's own log (ADR-0028) is part of the Done, not a visit of its own.
+  if (e.kind === "time-logged") return e.via === "done" ? undefined : e.itemId;
   return undefined;
 }
 

@@ -549,7 +549,7 @@ and the balance bar, add up only logged time (`time-logged` minutes, `rollup.ts`
 `minutesByCategory`). C3 records a Start-to-Done visit's range, but nothing turns it into minutes.
 So most Done clicks count for nothing in the balance.
 
-### T1. Done logs time: five minutes, or what you choose: Accepted 2026-12-13
+### T1. Done logs time: five minutes, or what you choose: Built 2026-12-13 on branch `t1-done-logs-time-build` ([ADR-0028](adr/0028-a-done-logs-time-five-minutes-unless-chosen-or-already-logged.md))
 *As someone marking things done, I want each Done to count toward its category's time, without
 being asked every time, and to say how long it took when it was more than a moment.*
 

@@ -101,6 +101,9 @@ button { font: inherit; }
 .card .what small { display: block; color: var(--ink-2); font-size: 0.75rem; }
 .card.overdue .what small { color: var(--overdue); font-weight: 600; }
 .card .do { margin-left: auto; }
+/* A card with a menu or form open (⋯, Done ▾, other…, Log time…) wraps, so it takes its own row under the item. */
+.card:has(.allverbs, .inline-form) { flex-wrap: wrap; }
+.card:has(.allverbs, .inline-form) .what { flex: 1; }
 
 /* ── panels ───────────────────────────────────────────────────────────── */
 .panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0.75rem; margin-top: 1.25rem; }
@@ -333,3 +336,10 @@ footer.page { margin-top: 1.5rem; color: var(--ink-3); font-size: 0.75rem; displ
 .tablewrap td.min, .tablewrap th.min { text-align: right; padding-right: 0; }
 .tablewrap td .dot { display: inline-block; margin-right: 0.4rem; }
 .tablewrap td .tags { display: flex; gap: 0.3rem; flex-wrap: wrap; }
+
+/* Story T1: Done as a split button, Done ▾, and its menu of times. */
+.donesplit { display: inline-flex; flex: none; }
+.card .donesplit { margin-left: auto; }
+.card .donesplit .do, .card .donemenu .do { margin-left: 0; }
+.donesplit .do:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.donesplit .do.caret { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left-width: 0; padding-left: 0.4rem; padding-right: 0.4rem; }
