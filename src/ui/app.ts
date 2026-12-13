@@ -12,8 +12,14 @@ import type { Period } from "../core/rollup";
 import { dayKey, fromDayKey } from "../core/time";
 import type { BvStep, Cadence, ItemState, State } from "../core/types";
 import { CADENCE_KINDS, isCadenceKind } from "../core/types";
+import { newId } from "../shell/ids";
 import type { EventStore } from "../shell/storage";
 import { checkinFields } from "../core/checkin";
+import { loopLink, startLink } from "../core/loop";
+import { DEFAULT_CONFIG } from "../core/config";
+import type { Planned, Walk, WalkAction } from "../core/quickstart";
+import { parseTime, plan, startWalk, walk, youtubeId } from "../core/quickstart";
+import { quickstartHtml } from "./quickstart";
 import { catColor, esc, fmtClock, fmtMin, isWebLink, safeHref } from "./format";
 import type { HistoryModel } from "./history";
 import { chartSvg, historyHtml, historyModel, tooltipHtml } from "./history";
@@ -43,6 +49,8 @@ interface UiState {
   logItem?: string;
   cadenceItem?: string;
   checkinItem?: string;
+  /** The step whose "practise on a loop" form is open (story C2). */
+  loopForm?: { itemId: string; nodeId: string };
   logPanelCat?: string;
   addOpen: boolean;
   status: string;
@@ -52,6 +60,33 @@ interface UiState {
   /** History view controls (the log itself is the durable part). */
   histPeriod: Period;
   histFocus: string;
+  /** The QuickStart walkthrough while it's open (stories O1–O3); undefined = closed. */
+  quick?: Walk;
+  /** How many part rows the walkthrough's parts form shows. */
+  quickRows: number;
+  quickError: string;
+  /** What the walkthrough wrote, for its last screen. */
+  quickAdded?: Planned;
+}
+
+/** Set once the QuickStart has been finished or put away, so an empty cycle-in doesn't open on it
+ * again. A preference of this browser, not a fact for the log. */
+const QUICKSTART_SEEN = "cycle-in.quickstart-seen";
+
+function quickstartSeen(): boolean {
+  try {
+    return localStorage.getItem(QUICKSTART_SEEN) !== null;
+  } catch {
+    return true;
+  }
+}
+
+function markQuickstartSeen(): void {
+  try {
+    localStorage.setItem(QUICKSTART_SEEN, new Date().toISOString());
+  } catch {
+    // Storage refused (private mode): the welcome shows again next time, which is harmless.
+  }
 }
 
 function cadenceLabel(c: Cadence): string {
@@ -61,6 +96,20 @@ function cadenceLabel(c: Cadence): string {
       ? ` · ${String(t.hour)}:${String(t.minute).padStart(2, "0")}`
       : "";
   return `${c.kind}${time}`;
+}
+
+/** The walkthrough's part rows as typed, skipping rows left wholly empty. */
+function partsOf(data: FormData, rows: number): { name: string; time?: { hour: number; minute: number } }[] {
+  const out: { name: string; time?: { hour: number; minute: number } }[] = [];
+  for (let i = 0; i < rows; i++) {
+    const nameV = data.get(`part-name-${String(i)}`);
+    const timeV = data.get(`part-time-${String(i)}`);
+    const name = typeof nameV === "string" ? nameV.trim() : "";
+    const m = typeof timeV === "string" ? /^(\d{2}):(\d{2})$/.exec(timeV) : null;
+    if (name === "" && m === null) continue;
+    out.push(m !== null ? { name, time: { hour: Number(m[1]), minute: Number(m[2]) } } : { name });
+  }
+  return out;
 }
 
 export async function startApp(
@@ -75,12 +124,18 @@ export async function startApp(
     statusError: false,
     histPeriod: "week",
     histFocus: "all",
+    quickRows: 1,
+    quickError: "",
   };
+  // Story O1: an empty cycle-in opens on the welcome, until it has been answered once.
+  if (Object.keys(state.items).length === 0 && state.logEntries.length === 0 && !quickstartSeen()) {
+    ui.quick = startWalk;
+  }
   let histModel: HistoryModel | undefined;
 
   const mkEvent = (e: EventInput): CycleEvent => ({
     ...e,
-    id: crypto.randomUUID(),
+    id: newId(),
     at: new Date().toISOString(),
     v: 1,
   });
@@ -174,7 +229,12 @@ export async function startApp(
       p.current !== undefined
         ? `step ${String(p.index + 1)}/${String(p.total)}`
         : `${String(p.total)} steps`;
-    return `<span class="chip step" title="${esc(p.current?.title ?? "")}">${label}</span>`;
+    const looped = item.loop !== undefined ? p.steps.find((s) => s.nodeId === item.loop?.nodeId) : undefined;
+    const loopChip =
+      looped !== undefined
+        ? ` <span class="chip step" title="Start opens ${esc(looped.title)} on a loop">⟲ ${esc(looped.title)}</span>`
+        : "";
+    return `<span class="chip step" title="${esc(p.current?.title ?? "")}">${label}</span>${loopChip}`;
   }
 
   /** The step context + advance control shown inside a BV item's expanded
@@ -396,6 +456,7 @@ export async function startApp(
         in, new ones building momentum. Add your first item, import a branching-video, or
         import an event bundle exported from another device.</p>
         <p>
+          <button class="do" data-action="open-quickstart">Walk me through it</button>
           <button class="do" data-action="open-add">Add an item…</button>
           <button class="do" data-action="import-video">Import a video…</button>
           <button class="do" data-action="import">Import bundle…</button>
@@ -409,6 +470,10 @@ export async function startApp(
     const now = new Date();
     if (ui.picker !== undefined) {
       renderPicker(ui.picker);
+      return;
+    }
+    if (ui.quick !== undefined) {
+      renderQuickstart(ui.quick);
       return;
     }
     if (location.hash === "#history") {
@@ -484,6 +549,7 @@ export async function startApp(
           <nav>
             ${focusNav}
             <a href="#history">History</a>
+            <button data-action="open-quickstart">QuickStart</button>
             <button data-action="open-add">Add item…</button>
             <button data-action="import-video">Import video…</button>
             <button data-action="export">Export events</button>
@@ -509,6 +575,50 @@ export async function startApp(
       </div>`;
 
     recordImpressions(selection, now);
+  }
+
+  function renderQuickstart(w: Walk): void {
+    const planned = w.step === "done" ? (ui.quickAdded ?? { items: [], loops: [] }) : plan(w.answers, DEFAULT_CONFIG.playerBase, () => "preview");
+    root.innerHTML = quickstartHtml(w, { rows: ui.quickRows, error: ui.quickError, planned });
+    // Each step's first field, or else its first button, takes the focus, so the keyboard (and a
+    // screen reader) starts on the question.
+    root.querySelector<HTMLElement>(".qs-card input, .qs-card button.primary")?.focus();
+  }
+
+  /** One walkthrough answer. A step that doesn't move means the answer wasn't valid; `why` says so. */
+  function answer(a: WalkAction, why: string): void {
+    const w = ui.quick;
+    if (w === undefined) return;
+    const next = walk(w, a);
+    if (next === w && a.type !== "back" && a.type !== "close") {
+      ui.quickError = why;
+      render();
+      return;
+    }
+    ui.quickError = "";
+    if (next.step === "task-parts" && w.step !== "task-parts") {
+      ui.quickRows = Math.max(next.answers.inParts ? 2 : 1, next.answers.inParts ? next.answers.parts.length : 1);
+    }
+    if (next.step === "done" && w.step === "review") {
+      const p = plan(w.answers, DEFAULT_CONFIG.playerBase, () => newId());
+      ui.quickAdded = p;
+      ui.quick = next;
+      markQuickstartSeen();
+      void dispatch(
+        ...p.items.map((item): EventInput => ({ kind: "item-added", item })),
+        ...p.loops.map((l): EventInput => ({ kind: "loop-step-set", ...l }))
+      );
+      return;
+    }
+    if (next.step === "closed") {
+      markQuickstartSeen();
+      delete ui.quick;
+      delete ui.quickAdded;
+      render();
+      return;
+    }
+    ui.quick = next;
+    render();
   }
 
   function renderPicker(p: PickerState): void {
@@ -555,11 +665,21 @@ export async function startApp(
         const ctl = on
           ? `<span class="chip step">current</span>`
           : `<button class="do" data-action="set-step" data-item="${esc(item.id)}" data-node="${esc(s.nodeId)}">go here</button>`;
+        // Story C2: one step at a time can be the one Start opens on a loop.
+        const looping = item.loop?.nodeId === s.nodeId;
+        const loopCtl = looping
+          ? `<span class="chip step">⟲ looping</span>`
+          : `<button class="do" data-action="open-loop" data-item="${esc(item.id)}" data-node="${esc(s.nodeId)}"
+              aria-label="loop this step: ${esc(s.title)}">loop this</button>`;
+        const form =
+          ui.loopForm?.itemId === item.id && ui.loopForm.nodeId === s.nodeId ? loopForm(item, s) : "";
         return `
           <li class="detstep${on ? " on" : ""}">
             <span class="stepno mono">${String(i + 1)}</span>
             <span class="name"><b>${esc(s.title)}</b>${coords !== "" ? `<small>${esc(coords)}</small>` : ""}</span>
             ${ctl}
+            ${loopCtl}
+            ${form}
           </li>`;
       })
       .join("");
@@ -571,12 +691,33 @@ export async function startApp(
       p.current !== undefined
         ? `on step ${String(p.index + 1)} of ${String(p.total)}`
         : `${String(p.total)} steps · not started`;
+    const looped = item.loop !== undefined ? p.steps.find((s) => s.nodeId === item.loop?.nodeId) : undefined;
+    const loopTools =
+      looped !== undefined
+        ? `<span class="stepnow">Start opens <b>${esc(looped.title)}</b> on a loop</span>
+           <button class="do" data-action="clear-loop" data-item="${esc(item.id)}">Stop looping</button>`
+        : "";
     return `
       <section class="panel steps">
         <header><h2>steps</h2><span class="sub">${where}</span></header>
         <ol class="detsteps">${rows}</ol>
-        <p class="paneltools">${advance}</p>
+        <p class="paneltools">${advance}${loopTools}</p>
       </section>`;
+  }
+
+  /** Story C2 (ADR-0023): the show's player link, asked for once and kept, so Start can open
+   * this step looping. */
+  function loopForm(item: ItemState, step: BvStep): string {
+    const known = item.loop?.playerUrl ?? "";
+    return `
+      <form class="inline-form" data-form="loop" data-item="${esc(item.id)}" data-node="${esc(step.nodeId)}">
+        <label>player link <input type="url" name="playerUrl" required pattern="https?://.*" value="${esc(known)}"
+          title="the show's branching-video player link, starting with http:// or https://"
+          placeholder="https://…/player.html?config=…" /></label>
+        <button class="do" type="submit">Loop this step</button>
+        <button class="do" type="button" data-action="close-forms">Cancel</button>
+        <span class="checkin-hint micro">Start will open ${esc(step.title)} looping, in a new tab</span>
+      </form>`;
   }
 
   /** An item's visits, newest first: the day, then a time range when the
@@ -824,6 +965,7 @@ export async function startApp(
     delete ui.logItem;
     delete ui.cadenceItem;
     delete ui.checkinItem;
+    delete ui.loopForm;
     delete ui.logPanelCat;
     ui.addOpen = false;
   }
@@ -923,13 +1065,22 @@ export async function startApp(
             `marked "${nameOf(itemId)}" done for today`
           );
         break;
-      case "start":
-        if (itemId !== undefined)
-          run(
-            { kind: "item-started", itemId },
-            `started "${nameOf(itemId)}" — mark it done when you finish`
-          );
+      case "start": {
+        if (itemId === undefined) break;
+        // Story C2: a time-option that loops a step opens it, already looping, in a new tab. Opened
+        // here, inside the click, so the browser doesn't treat it as a pop-up.
+        const it = state.items[itemId];
+        const link = it !== undefined ? startLink(it) : undefined;
+        if (link !== undefined) window.open(link, "_blank", "noopener,noreferrer");
+        const step = it?.bvSource?.steps.find((s) => s.nodeId === it.loop?.nodeId);
+        run(
+          { kind: "item-started", itemId },
+          link !== undefined && step !== undefined
+            ? `started "${nameOf(itemId)}" — ${step.title} is looping in a new tab`
+            : `started "${nameOf(itemId)}" — mark it done when you finish`
+        );
         break;
+      }
       case "hold":
         if (itemId !== undefined)
           run(
@@ -1016,6 +1167,17 @@ export async function startApp(
         if (itemId !== undefined) ui.cadenceItem = itemId;
         render();
         break;
+      case "open-loop": {
+        const node = target.dataset["node"];
+        closeForms();
+        if (itemId !== undefined && node !== undefined) ui.loopForm = { itemId, nodeId: node };
+        render();
+        break;
+      }
+      case "clear-loop":
+        if (itemId !== undefined)
+          run({ kind: "loop-step-cleared", itemId }, `"${nameOf(itemId)}" no longer opens a loop`);
+        break;
       case "open-checkin":
         closeForms();
         if (itemId !== undefined) ui.checkinItem = itemId;
@@ -1031,6 +1193,39 @@ export async function startApp(
         ui.addOpen = true;
         render();
         break;
+      case "open-quickstart":
+        closeForms();
+        ui.quick = startWalk;
+        ui.quickRows = 1;
+        ui.quickError = "";
+        delete ui.quickAdded;
+        render();
+        break;
+      case "qs": {
+        const verb = target.dataset["qs"] ?? "";
+        const [head, arg] = verb.split(":");
+        if (verb === "finish") {
+          delete ui.quick;
+          delete ui.quickAdded;
+          render();
+        } else if (verb === "add-part") {
+          // Keep what's typed: read the rows into the answers before adding one.
+          const form = target.closest("form");
+          if (form !== null && ui.quick !== undefined) {
+            const parts = partsOf(new FormData(form), ui.quickRows);
+            ui.quick = { ...ui.quick, answers: { ...ui.quick.answers, parts } };
+          }
+          ui.quickRows = Math.min(ui.quickRows + 1, 6);
+          render();
+        } else if (verb === "whole") answer({ type: "range" }, "");
+        else if (head === "often" && arg !== undefined && isCadenceKind(arg)) answer({ type: "often", often: arg }, "");
+        else if (head === "what" && (arg === "task" || arg === "video" || arg === "none")) answer({ type: "what", kind: arg }, "");
+        else if (head === "shape") answer({ type: "shape", inParts: arg === "parts" }, "");
+        else if (verb === "walk" || verb === "skip" || verb === "no-skill" || verb === "confirm" || verb === "back" || verb === "close") {
+          answer({ type: verb }, "");
+        }
+        break;
+      }
       case "close-forms":
         closeForms();
         render();
@@ -1141,6 +1336,33 @@ export async function startApp(
     };
     const now = new Date();
 
+    if (kind === "qs") {
+      const step = ui.quick?.step;
+      if (step === "skill") answer({ type: "skill", name: str("skill") }, "Type the skill, or choose Not right now.");
+      else if (step === "task") answer({ type: "task", name: str("task") }, "Type the task in a few words.");
+      else if (step === "task-parts") {
+        const parts = partsOf(data, ui.quickRows);
+        answer(
+          { type: "parts", parts },
+          parts.length === 0 ? "Name at least one part. The grey text is only an example." : "Give every part with a time a name too."
+        );
+      } else if (step === "video") {
+        const id = youtubeId(str("video"));
+        if (id === undefined) {
+          ui.quickError = "That doesn't look like a YouTube link. Copy it from the Share button.";
+          render();
+        } else answer({ type: "video", id }, "");
+      } else if (step === "video-part") {
+        const start = str("start") === "" ? undefined : parseTime(str("start"));
+        const end = str("end") === "" ? undefined : parseTime(str("end"));
+        if ((str("start") !== "" && start === undefined) || (str("end") !== "" && end === undefined)) {
+          ui.quickError = "Times are minutes:seconds, like 1:30.";
+          render();
+        } else answer({ type: "range", start, end }, "The end has to come after the start.");
+      }
+      return;
+    }
+
     if (kind === "log" || kind === "panel-log") {
       const minutes = num("minutes");
       if (minutes === undefined) return;
@@ -1166,7 +1388,7 @@ export async function startApp(
       ui.statusError = false;
       void dispatch({
         kind: "time-logged",
-        entryId: crypto.randomUUID(),
+        entryId: newId(),
         category,
         effectiveDate: dayKey(now),
         minutes,
@@ -1204,7 +1426,7 @@ export async function startApp(
       void dispatch({
         kind: "item-added",
         item: {
-          id: crypto.randomUUID(),
+          id: newId(),
           name,
           category,
           cadence: {
@@ -1231,7 +1453,7 @@ export async function startApp(
       void dispatch({
         kind: "item-added",
         item: {
-          id: crypto.randomUUID(),
+          id: newId(),
           name,
           category,
           cadence: {
@@ -1255,6 +1477,22 @@ export async function startApp(
           ? `added "${name}" — ${String(n)} step${n === 1 ? "" : "s"}, starting at step 1`
           : `added "${name}" — no steps chosen, so it has no step sequence`
       );
+    } else if (kind === "loop") {
+      const itemId = form.dataset["item"];
+      const nodeId = form.dataset["node"];
+      const item = itemId !== undefined ? state.items[itemId] : undefined;
+      const step = item?.bvSource?.steps.find((s) => s.nodeId === nodeId);
+      if (item === undefined || step === undefined) return;
+      const playerUrl = str("playerUrl");
+      // `type="url"` accepts javascript:/data:; the loop link must be a web address (ADR-0017).
+      if (loopLink(playerUrl, step.nodeId) === undefined) {
+        sayInPlace("the player link needs to start with http:// or https://");
+        return;
+      }
+      closeForms();
+      ui.status = `Start on "${item.name}" now opens ${step.title} on a loop`;
+      ui.statusError = false;
+      void dispatch({ kind: "loop-step-set", itemId: item.id, nodeId: step.nodeId, playerUrl });
     } else if (kind === "checkin") {
       const itemId = form.dataset["item"];
       const item = itemId !== undefined ? state.items[itemId] : undefined;
@@ -1277,7 +1515,7 @@ export async function startApp(
       closeForms();
       void dispatch({
         kind: "time-logged",
-        entryId: crypto.randomUUID(),
+        entryId: newId(),
         category: item.category,
         itemId: item.id,
         effectiveDate: dayKey(now),

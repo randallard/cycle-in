@@ -66,6 +66,9 @@ export interface ItemState {
   /** The current step, an id into `bvSource.steps` — starts at the first step
    * and moves via "advance to next step" (`bv-node-advanced`). */
   currentNodeId?: string;
+  /** The step starting this time-option opens on a loop, and the show's player link (story C2,
+   * ADR-0023). Set by `loop-step-set`, removed by `loop-step-cleared`. */
+  loop?: { nodeId: string; playerUrl: string };
 }
 
 /** Time actually spent — independent of whether it maps to a scheduled item. */

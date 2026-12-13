@@ -77,6 +77,11 @@ export type CycleEvent = EventBase &
     | { kind: "event-retracted"; targetEventId: string }
     | { kind: "impression-shown"; itemId: string; date: string }
     | { kind: "bv-node-advanced"; itemId: string; nodeId: string }
+    /** Story C2 (ADR-0023): starting this time-option opens `nodeId` looping, in the show played
+     * at `playerUrl` (the show's branching-video player link, pasted once). A later one replaces
+     * it; `loop-step-cleared` ends it. */
+    | { kind: "loop-step-set"; itemId: string; nodeId: string; playerUrl: string }
+    | { kind: "loop-step-cleared"; itemId: string }
   );
 
 /** Deterministic total order: primary `at` (ISO strings sort chronologically),

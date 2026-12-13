@@ -11,9 +11,13 @@ export interface CycleConfig {
   /** First day of the week for weekly cadences and rollups.
    * 0 = Sunday … 6 = Saturday. Default Monday (Ryan's pick, 2026-07-08). */
   weekStartsOn: Weekday;
+  /** branching-video's player page, which a video practised in the QuickStart (story O3) opens
+   * through its `?v=` link. A fork that hosts its own branching-video points this at it. */
+  playerBase: string;
 }
 
 export const DEFAULT_CONFIG: CycleConfig = {
   maxOptions: 10,
   weekStartsOn: 1,
+  playerBase: "https://randallard.github.io/branching-video/player.html",
 };

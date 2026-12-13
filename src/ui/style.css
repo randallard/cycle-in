@@ -180,6 +180,28 @@ button.more:hover, button.more:focus-visible { border-color: var(--line); color:
 .firstrun p { color: var(--ink-2); max-width: 34rem; margin: 0.5rem auto 1rem; font-size: 0.9rem; }
 .firstrun .inline-form { justify-content: center; }
 
+/* ── QuickStart walkthrough (stories O1–O3) ───────────────────────────── */
+.qs-card {
+  margin: 1.25rem auto 0; max-width: 34rem; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 0.75rem; padding: 1.75rem 1.5rem;
+}
+.qs-card h2 { margin: 0 0 0.75rem; font-size: 1.2rem; }
+.qs-card p { color: var(--ink-2); margin: 0.5rem 0 1rem; }
+.qs-hint { font-size: 0.85rem; }
+.qs-form { display: flex; flex-direction: column; gap: 0.75rem; }
+.qs-form label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.85rem; color: var(--ink-2); }
+.qs-form input {
+  font: inherit; font-size: 1rem; padding: 0.6rem 0.7rem; color: var(--ink);
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 0.5rem;
+}
+.qs-form input::placeholder { color: var(--ink-3); font-style: italic; opacity: 1; }
+.qs-part { display: grid; grid-template-columns: 1fr 7.5rem; gap: 0.5rem; }
+.qs-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.qs-card button.do { font-size: 0.95rem; padding: 0.6rem 1rem; min-height: 2.75rem; }
+.qs-card button.do.primary { border-color: #1f62b8; background: #1f62b8; color: #fff; }
+.qs-plan { margin: 0 0 1rem; padding-left: 1.2rem; line-height: 1.5; }
+.quickstart .top nav button { font: inherit; }
+
 /* ── time-option detail view ──────────────────────────────────────────── */
 .itemlink { color: inherit; text-decoration: none; }
 .itemlink:hover, .itemlink:focus-visible { text-decoration: underline; }

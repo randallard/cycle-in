@@ -2,6 +2,13 @@
 // finishing it gives the visit its end.
 import { expect, test } from "@playwright/test";
 
+// The QuickStart (O1) opens an empty cycle-in on its welcome. These tests start from the board.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("cycle-in.quickstart-seen", "e2e");
+  });
+});
+
 test("opening an item records one visit a day, and Done ends it", async ({ page }) => {
   await page.goto("./");
   await page.getByRole("button", { name: "Add item…" }).click();

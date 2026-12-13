@@ -2,6 +2,13 @@
 // save; a link that isn't http(s) is still refused.
 import { expect, test } from "@playwright/test";
 
+// The QuickStart (O1) opens an empty cycle-in on its welcome. These tests start from the board.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("cycle-in.quickstart-seen", "e2e");
+  });
+});
+
 test("a check-in saves with a link, a note, or nothing, and refuses a non-web link", async ({ page }) => {
   await page.goto("./");
   await page.getByRole("button", { name: "Add item…" }).click();
