@@ -1,9 +1,9 @@
-# ADR-0029: A corrected entry shows its old value in the item's log, and only there
+# ADR-0029: A corrected or removed entry shows its old value in the item's log, and only there
 - Status: Proposed
 - Date: 2026-12-13
 - Deciders: Ryan (story T2, 2026-12-13: *"wondering if we have a way to update entries like if a three
-  hour entry we want to change to 1 hour"*, then yes to adding T2 and this ADR); proposed by Claude,
-  for Ryan to accept or change
+  hour entry we want to change to 1 hour"*, then yes to adding T2 and this ADR, then *"the removed entry should show in the log right?"*);
+  proposed by Claude, for Ryan to accept or change
 
 ## Context
 Story T2 ([stories](../stories.md), Epic T) lets someone fix a logged entry. The core already folds
@@ -22,8 +22,14 @@ and the balance bar. The rollups and bar only ever show sums.
   (`Dec 12 (was Dec 13)`).
 - **History's list shows the current value only**, with no trail: it's for reading a period back,
   and the trail would make every row longer to help with a rare case. The item's page is one tap away.
-- **A removed entry** (`event-retracted`) disappears from every list. Its Undo (story T3) is the only
-  trail it gets.
+- **A removed entry stays in the item's log, marked removed**: muted and struck through, as
+  `~~3h00~~ removed`, with **Put back** beside it. It counts in no sum, and History's list leaves it
+  out, the same as it shows no trail.
+- **So Remove is a correction, not a retraction:** it writes a `log-corrected` whose patch sets
+  `removed: true`, and Put back (or the status line's Undo) writes one setting `removed: false`. A
+  retraction can't be taken back: `liveEvents` drops every retracted target and every retraction, so
+  retracting a retraction doesn't restore anything. `event-retracted` stays what it is for: undoing a
+  whole event moments after it was written (story T3's Undo a Done).
 
 ## Consequences
 - A wrong 3-hour entry is fixed in one place, and the totals never show both values.
@@ -31,8 +37,15 @@ and the balance bar. The rollups and bar only ever show sums.
   when an entry was fixed on another device and then synced.
 - The fold needs to keep each corrected entry's original value: a small addition to `LogEntryState`
   (for example `was?: { minutes?, effectiveDay?, category? }`), set on the first correction only.
+- `log-corrected`'s patch gains an optional `removed: boolean`, and `LogEntryState` a `removed` flag
+  that every sum (rollups, balance, History, T1's "already logged today") skips. Older copies of the
+  app ignore the unknown field and would still count the entry; that's acceptable for a one-person
+  app whose copies update together, and the event stays in the log either way.
 
 ## Alternatives considered
+- **Remove as `event-retracted`**, the entry vanishing from every list (this ADR's first draft): Ryan
+  expected a removed entry to stay in the log (*"the removed entry should show in the log right?"*),
+  and a retraction can't be put back.
 - **Current value only, everywhere:** simplest, but a fix made on another device looks like the data
   changed by itself.
 - **The full trail, every step, everywhere:** complete, but it lengthens History's list for a rare
