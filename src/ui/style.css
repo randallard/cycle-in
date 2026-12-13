@@ -130,6 +130,7 @@ button { font: inherit; }
 .chip.bumped { border-style: dashed; color: var(--ink); }
 .chip.early { opacity: 0.8; }
 .chip.overdue { background: var(--overdue-bg); border-color: transparent; color: var(--overdue); font-weight: 700; }
+.chip.due { border-color: var(--overdue); color: var(--ink); font-weight: 600; }
 .chip.pinned { border-color: var(--ink-2); color: var(--ink); }
 
 button.do {

@@ -6,6 +6,9 @@ import { isPeriod, minutesByCategory } from "../core/rollup";
 import type { SelectionEntry } from "../core/select";
 import { selectOptions } from "../core/select";
 import { stepProgress } from "../core/steps";
+import type { CadenceRefusal } from "../core/cadence";
+import { MAX_LEAD_DAYS, cadenceFrom, dueDate, leadDays } from "../core/cadence";
+import type { DueStatus } from "../core/due";
 import type { Visit } from "../core/visits";
 import { deriveVisits, visitedToday } from "../core/visits";
 import type { Period } from "../core/rollup";
@@ -95,7 +98,46 @@ function cadenceLabel(c: Cadence): string {
     t !== undefined
       ? ` · ${String(t.hour)}:${String(t.minute).padStart(2, "0")}`
       : "";
-  return `${c.kind}${time}`;
+  const due = dueDate(c);
+  const lead = leadDays(c);
+  const dueText =
+    due === undefined
+      ? ""
+      : ` · due ${shortDay(due)}${lead !== undefined ? `, on top ${String(lead)} ${lead === 1 ? "day" : "days"} ahead` : ""}`;
+  return `${c.kind}${time}${dueText}`;
+}
+
+/** A day key as "Dec 15". */
+function shortDay(key: string): string {
+  return fromDayKey(key).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+/** How a dated one-off stands, in words (story B3): "overdue since Dec 10", "due today", "due
+ * tomorrow" or "due Dec 15". Empty when it has no due date that counts. */
+function dueLabel(d: DueStatus): string {
+  switch (d.kind) {
+    case "none":
+      return "";
+    case "overdue":
+      return `overdue since ${shortDay(d.due)}`;
+    case "soon":
+    case "later":
+      return d.days === 0 ? "due today" : d.days === 1 ? "due tomorrow" : `due ${shortDay(d.due)}`;
+  }
+}
+
+/** The forms' refusal for a due date or lead time, in words. */
+function cadenceRefusal(reason: CadenceRefusal): string {
+  switch (reason) {
+    case "due-needs-one-off":
+      return "a due date is only for a one-off";
+    case "due-not-a-day":
+      return "that due date isn't a real day";
+    case "lead-needs-due":
+      return "days before needs a due date";
+    case "lead-not-days":
+      return `days before is a whole number from 0 to ${String(MAX_LEAD_DAYS)}`;
+  }
 }
 
 /** The walkthrough's part rows as typed, skipping rows left wholly empty. */
@@ -206,6 +248,8 @@ export async function startApp(
   }
 
   function chipFor(entry: SelectionEntry): string {
+    if (entry.due.kind === "overdue") return `<span class="chip overdue">${esc(dueLabel(entry.due))}</span>`;
+    if (entry.due.kind === "soon") return `<span class="chip due">${esc(dueLabel(entry.due))}</span>`;
     if (entry.orange) return `<span class="chip overdue">time went by</span>`;
     switch (entry.reason) {
       case "held":
@@ -214,6 +258,8 @@ export async function startApp(
         return `<span class="chip bumped">bumped</span>`;
       case "early":
         return `<span class="chip early">early</span>`;
+      case "overdue":
+      case "due-soon":
       case "due-timed":
       case "due":
         return "";
@@ -280,6 +326,9 @@ export async function startApp(
         <form class="inline-form" data-form="cadence" data-item="${esc(item.id)}">
           <label>cadence <select name="kind">${opts}</select></label>
           <label>at <input type="time" name="time" value="${timeVal}" /></label>
+          <label>due (one-off) <input type="date" name="due" value="${esc(dueDate(item.cadence) ?? "")}" /></label>
+          <label>days before <input type="number" name="lead" min="0" max="${String(MAX_LEAD_DAYS)}" step="1" inputmode="numeric" placeholder="${String(DEFAULT_CONFIG.dueSoonDays)}" value="${String(leadDays(item.cadence) ?? "")}"
+            title="how many days before the due date it comes to the top of the board (blank: ${String(DEFAULT_CONFIG.dueSoonDays)})" /></label>
           <button class="do" type="submit">Change</button>
           <button class="do" type="button" data-action="close-forms">Cancel</button>
         </form>`;
@@ -442,6 +491,9 @@ export async function startApp(
             <option value="one-off">one-off</option>
           </select></label>
           <label>at <input type="time" name="time" /></label>
+          <label>due (one-off) <input type="date" name="due" /></label>
+          <label>days before <input type="number" name="lead" min="0" max="${String(MAX_LEAD_DAYS)}" step="1" inputmode="numeric" placeholder="${String(DEFAULT_CONFIG.dueSoonDays)}"
+            title="how many days before the due date it comes to the top of the board (blank: ${String(DEFAULT_CONFIG.dueSoonDays)})" /></label>
           <button class="do" type="submit">Add to rotation</button>
           <button class="do" type="button" data-action="close-forms">Cancel</button>
         </form>
@@ -492,12 +544,12 @@ export async function startApp(
     const selection = selectOptions(state, now, {}, focus);
     const anyItems = Object.values(state.items).some((it) => !it.archived);
 
-    const stripEntries = selection.filter(
-      (e) => e.reason === "held" || e.reason === "due-timed"
-    );
-    const panelEntries = selection.filter(
-      (e) => e.reason !== "held" && e.reason !== "due-timed"
-    );
+    // The strip across the top: held items, dated one-offs that are overdue or due soon (story B3,
+    // ADR-0027), and timed items whose time has passed. Everything else sits in its category panel.
+    const onStrip = (e: SelectionEntry): boolean =>
+      e.reason === "held" || e.reason === "overdue" || e.reason === "due-soon" || e.reason === "due-timed";
+    const stripEntries = selection.filter(onStrip);
+    const panelEntries = selection.filter((e) => !onStrip(e));
     const byCat = new Map<string, SelectionEntry[]>();
     for (const e of panelEntries) {
       const list = byCat.get(e.item.category);
@@ -509,7 +561,9 @@ export async function startApp(
     const strip = stripEntries
       .map((e) => {
         const it = e.item;
-        const flavor = e.orange
+        const flavor = e.due.kind === "overdue" || e.due.kind === "soon"
+          ? esc(`${it.category} — ${dueLabel(e.due)}`)
+          : e.orange
           ? `${cadenceLabel(it.cadence)} — it went by`
           : e.reason === "held"
             ? `${esc(it.category)} — pinned until you release it`
@@ -1413,13 +1467,14 @@ export async function startApp(
       if (itemId === undefined) return;
       const cadKind = cadenceKind();
       if (cadKind === undefined) return;
-      const atTime = timeOf("time");
+      const made = cadenceFrom(cadKind, timeOf("time"), str("due"), str("lead"));
+      if (!made.ok) {
+        sayInPlace(cadenceRefusal(made.reason));
+        return;
+      }
       const cadName = state.items[itemId]?.name ?? "that";
       closeForms();
-      const cad: Cadence = {
-        kind: cadKind,
-        ...(atTime !== undefined ? { atTime } : {}),
-      };
+      const cad = made.cadence;
       ui.status = `"${cadName}" is now ${cadenceLabel(cad)}`;
       ui.statusError = false;
       void dispatch({ kind: "cadence-changed", itemId, cadence: cad });
@@ -1430,7 +1485,11 @@ export async function startApp(
       const addKind = cadenceKind();
       if (addKind === undefined) return;
       const subCategory = str("subCategory") !== "" ? str("subCategory") : undefined;
-      const atTime = timeOf("time");
+      const made = cadenceFrom(addKind, timeOf("time"), str("due"), str("lead"));
+      if (!made.ok) {
+        sayInPlace(cadenceRefusal(made.reason));
+        return;
+      }
       closeForms();
       ui.status = `added "${name}" to ${category}`;
       ui.statusError = false;
@@ -1440,10 +1499,7 @@ export async function startApp(
           id: newId(),
           name,
           category,
-          cadence: {
-            kind: addKind,
-            ...(atTime !== undefined ? { atTime } : {}),
-          },
+          cadence: made.cadence,
           ...(subCategory !== undefined ? { subCategory } : {}),
         },
       });
