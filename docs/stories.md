@@ -379,8 +379,10 @@ slower and then cycle up that way"*.
 - It needs branching-video's `?v=` link to take a speed (`&rate=0.75`, YouTube's
   `setPlaybackRate`, limited to the rates `getAvailablePlaybackRates` lists, typically 0.25 to 2 in quarter steps). That would be a small
   story there, like O3b.
-- *Open for Ryan:* should a section's speed go up by hand, or should cycle-in suggest the next step
-  after a few good days?
+- **cycle-in suggests the next speed step** after a few good days at the current one (Ryan,
+  2026-12-13: *"Suggest the next step"*). The suggestion is offered, never applied by itself: taking
+  it is the event. What counts as "a few good days" (how many visits, and whether a visit's note
+  can mark it rough) is a rule of its own, an ADR when P5 is built.
 
 **Order:** after the QuickStart (O1–O3). P1 → P3 give a piece with one looping section at a time.
 P2's Studio handoff and P4's play-through rule each need a decision when they're reached. P5
