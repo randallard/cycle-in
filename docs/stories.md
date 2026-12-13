@@ -68,7 +68,7 @@ everything on it stays easy to read.*
   axe check runs with a photo behind).
 - Photos can be removed. Removing the last one leaves the app as it is today.
 
-### M2. A different photo each time, but not with every click: Accepted 2026-12-13
+### M2. A different photo each time, but not with every click: Built 2026-12-13 on branch `m-what-moves-me`
 *As someone who opens the app through the day, I want a new photo when I open it and each new day,
 and the same one while I'm using it.*
 - Ryan, 2026-12-13: *"the photo should change daily and per load - but not per click"*.

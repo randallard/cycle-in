@@ -232,3 +232,58 @@ test("over the hardest photo, a panel's real pixels hold AA for every text colou
     expect(contrastOf(rgb, px), `${ink} over ${px.join(",")}`).toBeGreaterThanOrEqual(4.5);
   }
 });
+
+// Story M2: a new photo when the app opens and when the day changes, the same one while it's used,
+// never the last one twice running, and another on request.
+test("a different photo on each open and each new day, the same one while moving around", async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 11, 13, 21, 0) });
+  await page.goto("./");
+  await addItem(page, "Scales");
+  const dialog = page.getByRole("dialog", { name: "Background" });
+  const shownSrc = (): Promise<string | null> => page.locator("#bg .img").getAttribute("src");
+  /** What the device recorded as shown last. */
+  const stored = (): Promise<{ id: string; day: string }> =>
+    page.evaluate(() => {
+      const m = /"id":"([^"]*)","day":"([^"]*)"/.exec(localStorage.getItem("cycle-in.backdrop-shown") ?? "");
+      return { id: m?.[1] ?? "", day: m?.[2] ?? "" };
+    });
+  await expect(page.getByRole("button", { name: "Next photo" })).toBeHidden();
+  for (const key of ["landscape-2", "sky-3", "garden-1"]) {
+    await upload(page, key);
+    await dialog.getByRole("button", { name: "Done" }).click();
+    await dialog.getByRole("button", { name: "Close" }).click();
+  }
+  await expect(page.getByRole("button", { name: "Next photo" })).toBeVisible();
+
+  // Each open shows another, never the one before.
+  const seen = new Set<string>();
+  for (let i = 0; i < 4; i++) {
+    const was = (await stored()).id;
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-bg", "frost");
+    const now = (await stored()).id;
+    expect(now).not.toBe("");
+    expect(now).not.toBe(was);
+    seen.add(now);
+  }
+  expect(seen.size).toBeGreaterThan(1);
+
+  // Moving around inside the app keeps it.
+  let before = await shownSrc();
+  await page.getByRole("link", { name: "History" }).click();
+  await page.getByRole("link", { name: "cycle-in" }).click();
+  await page.getByRole("link", { name: "Scales" }).click();
+  expect(await shownSrc()).toBe(before);
+
+  // Next photo shows another.
+  await page.goto("./#");
+  before = await shownSrc();
+  await page.getByRole("button", { name: "Next photo" }).click();
+  await expect.poll(shownSrc).not.toBe(before);
+
+  // Past midnight, an open app moves on by itself.
+  before = await shownSrc();
+  await page.clock.fastForward("03:01:00");
+  await expect.poll(shownSrc).not.toBe(before);
+  expect((await stored()).day).toBe("2026-12-14");
+});

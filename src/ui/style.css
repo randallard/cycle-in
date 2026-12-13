@@ -354,8 +354,10 @@ html[data-bg] body { background: transparent; }
 html[data-bg] #bg { display: block; }
 html[data-fit="whole"] #bg .fill { display: block; }
 html[data-fit="whole"] #bg .img { object-fit: contain; }
-.peek-btn { display: none; }
+.peek-btn, .next-photo-btn { display: none; }
 html[data-bg] .top nav .peek-btn { display: inline; }
+/* Story M2: another photo on request, once there's more than one. */
+html[data-bg][data-bg-many] .top nav .next-photo-btn { display: inline; }
 
 /* Frosted panels (ADR-0032): the photo sharp, every surface that carries text a see-through panel
    (30%) with a light blur. Behind each panel the photo is dimmed (dark theme) or lifted (light) by

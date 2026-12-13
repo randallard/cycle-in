@@ -656,6 +656,7 @@ export async function startApp(
             <button data-action="open-add">Add item…</button>
             <button data-action="open-background">Background…</button>
             <button data-action="peek" class="peek-btn" title="See the whole photo until your next tap">Peek</button>
+            <button data-action="next-photo" class="next-photo-btn">Next photo</button>
             <button data-action="import-video">Import video…</button>
             <button data-action="export">Export events</button>
             <button data-action="import">Import bundle…</button>
@@ -1147,8 +1148,9 @@ export async function startApp(
     if (!target) return;
     const action = target.dataset["action"] ?? "";
     // Story M1: the photo behind the app lives outside #app, in its own module.
-    if (action === "open-background" || action === "peek") {
+    if (action === "open-background" || action === "peek" || action === "next-photo") {
       if (action === "peek") backdrop?.peek();
+      else if (action === "next-photo") backdrop?.next();
       else backdrop?.open();
       return;
     }

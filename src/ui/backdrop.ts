@@ -11,23 +11,27 @@ import {
   shiftCss,
   ANY_TONE,
   parseStyle,
-  shownPhoto,
+  nextPhoto,
+  parseShown,
   subjectAt,
 } from "../core/backdrop";
 import type { BackdropStyle, DialogAction, DialogState, Subject } from "../core/backdrop";
+import { dayKey } from "../core/time";
 import { readLink, readPhoto } from "../shell/images";
 import { newId } from "../shell/ids";
 import type { PhotoStore, StoredPhoto } from "../shell/photos";
 import { esc } from "./format";
 
 /**
- * Story M1: a photo behind the app (shell). It owns three things outside `#app`, so the app's own
- * renders never touch them: the photo layer, the Background dialog, and peek. The app only calls
- * `open()` and `peek()` from its top bar.
+ * Stories M1 and M2: a photo behind the app (shell). It owns three things outside `#app`, so the
+ * app's own renders never touch them: the photo layer, the Background dialog, and peek. The app
+ * only calls `open()`, `peek()` and `next()` from its top bar.
  */
 export interface Backdrop {
   open(): void;
   peek(): void;
+  /** Story M2: show another photo now. */
+  next(): void;
 }
 
 const STYLE_KEY = "cycle-in.backdrop-style";
@@ -42,6 +46,9 @@ const STYLE_HINT: Record<BackdropStyle, string> = {
   none: "no photo on this device",
 };
 const NUDGE = 0.05;
+const SHOWN_KEY = "cycle-in.backdrop-shown";
+/** How often an open app checks whether the day has changed (story M2). */
+const DAY_CHECK_MS = 60_000;
 
 function readStyle(): BackdropStyle {
   try {
@@ -57,6 +64,36 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
   let style = readStyle();
   let ds: DialogState = DIALOG_START;
   const urls = new Map<string, string>();
+
+  // Story M2: which photo shows is managed position, held here and in localStorage (so the next
+  // open can show another), never derived from the photos. It changes on open, when the day
+  // changes, on "Next photo", and when a photo is added (the new one) or the shown one removed.
+  let shown: string | undefined;
+  let shownDay = "";
+  function show(id: string | undefined, now = new Date()): void {
+    shown = id;
+    shownDay = dayKey(now);
+    try {
+      if (id === undefined) localStorage.removeItem(SHOWN_KEY);
+      else localStorage.setItem(SHOWN_KEY, JSON.stringify({ id, day: shownDay }));
+    } catch {
+      /* private mode: it holds until the page closes */
+    }
+  }
+  /** Any photo but the one shown last. */
+  function another(): void {
+    show(nextPhoto(photos.map((p) => p.id), shown, Math.random()));
+  }
+  const current = (): StoredPhoto | undefined => photos.find((p) => p.id === shown);
+  {
+    let last: string | undefined;
+    try {
+      last = parseShown(localStorage.getItem(SHOWN_KEY))?.id;
+    } catch {
+      last = undefined;
+    }
+    show(nextPhoto(photos.map((p) => p.id), last, Math.random()));
+  }
 
   const srcOf = (p: StoredPhoto): string => {
     if (p.blob === undefined) return p.link ?? "";
@@ -79,7 +116,7 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
 
   /** Where the photo sits for the box it's drawn in: the screen, or the window style's frame. */
   function place(): void {
-    const p = shownPhoto(photos);
+    const p = current();
     if (p === undefined || img === null) return;
     const box = layer.getBoundingClientRect();
     const view = { width: Math.max(1, box.width), height: Math.max(1, box.height) };
@@ -90,9 +127,10 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
   }
 
   function apply(): void {
-    const p = shownPhoto(photos);
+    const p = current();
     if (p === undefined || style === "none" || img === null || fill === null) {
       delete html.dataset.bg;
+      delete html.dataset.bgMany;
       delete html.dataset.fit;
       img?.removeAttribute("src");
       fill?.removeAttribute("src");
@@ -105,7 +143,8 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
       fill.src = src;
     }
     html.dataset.bg = style;
-    // ADR-0032:  with every text colour at AA, in each theme.
+    if (photos.length > 1) html.dataset.bgMany = "";
+    else delete html.dataset.bgMany;
     // ADR-0032: the photo dimmed (dark theme) or lifted (light) behind see-through panels, just
     // enough for every text colour to hold AA over all of it.
     const f = frostFor(p.tone ?? ANY_TONE);
@@ -115,6 +154,20 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
   }
 
   window.addEventListener("resize", place);
+
+  // A new day while the app is open brings a new photo (M2). Checked each minute, and on coming
+  // back to the tab, since a phone may have slept through the change.
+  function checkDay(): void {
+    if (dayKey(new Date()) !== shownDay && photos.length > 0) {
+      another();
+      apply();
+      if (dialog.open) render();
+    }
+  }
+  setInterval(checkDay, DAY_CHECK_MS);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") checkDay();
+  });
 
   // ── peek: the app steps aside until the next tap or key ───────────────────────────────────
   function endPeek(): void {
@@ -144,7 +197,16 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
   }
 
   function describe(p: StoredPhoto): string {
-    const when = new Date(p.addedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+    // The time as well as the day: several photos are often added on the same day, and the list's
+    // buttons are named by this (seen in Chrome, 2026-12-13).
+    const when = new Date(p.addedAt).toLocaleString(undefined, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      second: "2-digit",
+    });
     if (p.link === undefined) return `Uploaded ${when}`;
     let host = p.link;
     try {
@@ -185,7 +247,7 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
         return `
           <li>
             <img src="${esc(srcOf(p))}" alt="" />
-            <span class="bgd-what">${esc(describe(p))}${shownPhoto(photos)?.id === p.id ? " · showing now" : ""}
+            <span class="bgd-what">${esc(describe(p))}${shown === p.id ? " · showing now" : ""}
               ${linkOnly ? `<small>Shown from its link, so it may stop working. To keep it, save it and upload it.</small>` : ""}</span>
             <span class="bgd-acts">
               <button type="button" class="do" data-bg="edit" data-id="${esc(p.id)}" aria-label="Set the subject of the photo ${esc(describe(p))}">Subject…</button>
@@ -235,6 +297,7 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
       }
       await store.put(r.photo);
       photos = [...photos, r.photo];
+      show(r.photo.id); // the photo just added is the one to see
       apply();
       step({ type: "added", id: r.photo.id, ...(r.note !== undefined ? { note: r.note } : {}) });
       dialog.querySelector<HTMLElement>('[data-bg="pick"]')?.focus();
@@ -289,6 +352,7 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
         if (id !== undefined) {
           void store.remove(id).then(() => {
             photos = photos.filter((p) => p.id !== id);
+            if (shown === id) another();
             const u = urls.get(id);
             if (u !== undefined) URL.revokeObjectURL(u);
             urls.delete(id);
@@ -390,5 +454,9 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
       if (!dialog.open) dialog.showModal();
     },
     peek,
+    next: () => {
+      another();
+      apply();
+    },
   };
 }

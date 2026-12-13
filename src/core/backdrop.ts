@@ -240,22 +240,39 @@ export function classifyLink(text: string): LinkKind {
   return page !== undefined ? { kind: "page", host: page } : { kind: "image", url: u.href };
 }
 
-// ── which photo shows ─────────────────────────────────────────────────────────────────────────
+// ── which photo shows (story M2) ──────────────────────────────────────────────────────────
 
-/** What the core needs of a stored photo. */
-export interface PhotoInfo {
-  readonly id: string;
-  readonly addedAt: string;
+/**
+ * The photo to show next: any but the one shown last, when there's another to show. `r` is a
+ * number in [0, 1) from the shell, the only randomness, so the choice can be tested. Ids are
+ * sorted first, so the same `r` gives the same photo whatever order the store returns them in.
+ */
+export function nextPhoto(ids: readonly string[], last: string | undefined, r: number): string | undefined {
+  const all = [...new Set(ids)].sort();
+  const pool = all.length > 1 ? all.filter((id) => id !== last) : all;
+  if (pool.length === 0) return undefined;
+  const i = Math.min(pool.length - 1, Math.max(0, Math.floor((Number.isFinite(r) ? r : 0) * pool.length)));
+  return pool[i];
 }
 
-/** The photo behind the app: the newest one added. Story M2 replaces this with a choice per open
- * and per day. */
-export function shownPhoto<P extends PhotoInfo>(photos: readonly P[]): P | undefined {
-  let best: P | undefined;
-  for (const p of photos) {
-    if (best === undefined || p.addedAt > best.addedAt || (p.addedAt === best.addedAt && p.id > best.id)) best = p;
+/** What this device last showed, and on which day: kept so the next open can show another. */
+export interface Shown {
+  readonly id: string;
+  readonly day: string;
+}
+
+/** The stored record, if it reads as one. */
+export function parseShown(text: string | null): Shown | undefined {
+  if (text === null) return undefined;
+  try {
+    const v: unknown = JSON.parse(text);
+    if (typeof v !== "object" || v === null) return undefined;
+    const id: unknown = Reflect.get(v, "id");
+    const day: unknown = Reflect.get(v, "day");
+    return typeof id === "string" && typeof day === "string" ? { id, day } : undefined;
+  } catch {
+    return undefined;
   }
-  return best;
 }
 
 // ── the Background dialog's own state (managed position, ADR-1017) ───────────────────────────

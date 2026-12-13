@@ -21,7 +21,8 @@ import {
   shiftFor,
   shiftTone,
   parseStyle,
-  shownPhoto,
+  nextPhoto,
+  parseShown,
   subjectAt,
   toneOf,
 } from "./backdrop";
@@ -288,23 +289,40 @@ describe("style and the photo shown", () => {
     expect(parseStyle("scrim")).toBe("frost");
     expect(parseStyle("window")).toBe("window");
   });
-  it("the newest photo shows", () => {
-    const ps = [
-      { id: "a", addedAt: "2026-12-01T00:00:00.000Z" },
-      { id: "b", addedAt: "2026-12-03T00:00:00.000Z" },
-      { id: "c", addedAt: "2026-12-02T00:00:00.000Z" },
-    ];
-    expect(shownPhoto(ps)?.id).toBe("b");
-    expect(shownPhoto<{ id: string; addedAt: string }>([])).toBeUndefined();
-  });
-  it("the photo shown doesn't depend on the order they're read in", () => {
-    const photo = fc.record({ id: fc.string(), addedAt: fc.string() });
+});
+
+describe("which photo shows (story M2)", () => {
+  const ids = fc.uniqueArray(fc.constantFrom("a", "b", "c", "d", "e", "f"), { maxLength: 6 });
+  const r = fc.double({ min: 0, max: 1, maxExcluded: true, noNaN: true });
+  it("never repeats the last photo when there's another", () => {
     fc.assert(
-      fc.property(fc.array(photo, { minLength: 1 }), fc.integer(), (ps, seed) => {
-        const shuffled = [...ps].sort((a, b) => ((a.id + a.addedAt).length * seed) % 7 - ((b.id + b.addedAt).length * seed) % 7);
-        expect(shownPhoto(shuffled)).toEqual(shownPhoto(ps));
+      fc.property(ids, fc.option(fc.constantFrom("a", "b", "c", "x"), { nil: undefined }), r, (ps, last, x) => {
+        const next = nextPhoto(ps, last, x);
+        if (ps.length === 0) expect(next).toBeUndefined();
+        else expect(ps).toContain(next);
+        if (ps.length > 1) expect(next).not.toBe(last);
+        if (ps.length === 1) expect(next).toBe(ps[0]);
       })
     );
+  });
+  it("doesn't depend on the order the photos are read in", () => {
+    fc.assert(
+      fc.property(ids, r, (ps, x) => {
+        expect(nextPhoto([...ps].reverse(), undefined, x)).toBe(nextPhoto(ps, undefined, x));
+      })
+    );
+  });
+  it("can reach every other photo", () => {
+    const seen = new Set<string | undefined>();
+    for (let i = 0; i < 10; i++) seen.add(nextPhoto(["a", "b", "c", "d"], "b", i / 10));
+    expect([...seen].sort()).toEqual(["a", "c", "d"]);
+  });
+  it("reads back only a well-formed record", () => {
+    expect(parseShown('{"id":"a","day":"2026-12-13"}')).toEqual({ id: "a", day: "2026-12-13" });
+    expect(parseShown(null)).toBeUndefined();
+    expect(parseShown("not json")).toBeUndefined();
+    expect(parseShown('{"id":3}')).toBeUndefined();
+    expect(parseShown('"a"')).toBeUndefined();
   });
 });
 
