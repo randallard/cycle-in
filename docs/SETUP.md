@@ -1,43 +1,84 @@
-# Running cycle-in on your own machine
-
-From nothing to a working local app, then (optionally) to your own deployed copy. Every command
-below was run from a clean clone on 2026-07-18.
+# Your own cycle-in: fork it, run it, keep it current
 
 If you just want to *use* cycle-in, the deployed copy is at
-https://randallard.github.io/cycle-in/ — no setup at all. This guide is for running it yourself,
-which you'd want if you're changing it or hosting your own fork with your own data.
+https://randallard.github.io/cycle-in/ and needs no setup at all. This guide is for having
+**your own copy**: a fork, deployed to your own GitHub Pages, that you can run locally and change,
+and that still takes Ryan's later fixes.
 
-## Prerequisites
+## Fork it: you start clean
+
+**A fork never brings anyone's progress.** Progress isn't in the repo: it lives in your browser
+(IndexedDB, `src/shell/storage.ts`), and your fork's Pages site is its own origin
+(`<you>.github.io`), so its storage is separate from Ryan's even on the same device. Your fork opens
+empty. CI keeps it that way: a committed event export (`"format": "cycle-in-events"`) fails the
+build (`pnpm progress-check`), so nobody's history ever ends up in a repo someone else forks.
+
+1. **Fork** [randallard/cycle-in](https://github.com/randallard/cycle-in) on GitHub.
+2. **Change the base path if your fork isn't named `cycle-in`.** In `vite.config.ts`, `base` must
+   match your repository name exactly, with both slashes:
+   ```ts
+   base: "/your-repo-name/",
+   ```
+   Skip this and the deployed page loads but every asset 404s: a blank screen with console
+   errors. It's the most common fork mistake.
+3. **Your own defaults, if you want them,** are in `src/core/config.ts`: the length of the choices
+   list, the first day of the week, and the branching-video player a QuickStart video opens in.
+   Nothing else in the repo is personal.
+4. **Turn on Pages.** Settings → Pages → Source: **GitHub Actions**. Then Settings → Secrets and
+   variables → Actions → Variables: add `DEPLOY_PAGES` = `true`. The `deploy to Pages` job in
+   `.github/workflows/ci.yml` only runs when that variable is set.
+5. **Push to `main`.** CI lints, tests, builds, runs the supply-chain checks, and deploys. Your copy
+   lands at `https://<you>.github.io/<your-repo-name>/`, empty and ready.
+
+That's every change a fork needs. You only need the rest of this guide to run or change it locally.
+
+## Pulling in fixes later
+
+Your fork doesn't update itself. When Ryan's copy has fixes you want, use GitHub's **Sync fork**
+button on your fork's main page (Sync fork → Update branch). From a local clone, the same thing is:
+
+```bash
+git remote add upstream https://github.com/randallard/cycle-in.git   # once
+git fetch upstream
+git merge upstream/main
+git push
+```
+
+If you changed only `vite.config.ts`'s `base` and `src/core/config.ts`, those are the only places a
+sync can conflict. Your progress is never touched by a sync, since it isn't in the repo.
+
+## Running it locally
+
+Every command below was run from a clean clone. Versions last checked 2026-12-13.
+
+### Prerequisites
 
 | | Version | Why |
 |---|---|---|
-| **Node** | ≥ 22.13.0 | `engines` in `package.json`; pnpm 11 itself requires it |
-| **pnpm** | 11.5.3 | pinned via `packageManager` |
+| **Node** | ≥ 26.0.0 | `engines` in `package.json` ([ADR-1022](adr/1022-ci-the-engines-floor-and-types-node-share-the-active-lts.md)) |
+| **pnpm** | 12.29.0 | pinned via `packageManager` ([ADR-0021](adr/0021-move-to-pnpm-12.md)) |
 
-Node's own installer is fine; for pnpm, the least-surprising route is Corepack, which reads the
-pinned version straight out of `package.json`:
+Node 25 and later no longer ship Corepack, so install pnpm itself:
 
 ```bash
-corepack enable
-corepack prepare --activate    # installs the pinned pnpm
+npm install -g pnpm@12.29.0
 ```
 
-Check both before continuing — a Node older than 22.13 fails in a confusing way (pnpm complains
-about its *own* engine, not this project's):
+Check both before continuing:
 
 ```bash
-node --version   # v22.13.0 or newer
-pnpm --version   # 11.5.3
+node --version   # v26.0.0 or newer
+pnpm --version   # 12.29.0
 ```
 
 There is no database, no server, no API key, and no account. Your data lives in your browser.
 
-## Clone and install
+### Clone and install
 
 ```bash
-git clone https://github.com/randallard/cycle-in.git
+git clone https://github.com/<you>/cycle-in.git   # your fork, or randallard/cycle-in to try it
 cd cycle-in
-pnpm install       # ~3s on a warm store
+pnpm install --frozen-lockfile
 ```
 
 **Install scripts are blocked by default** (`ignore-scripts=true` in `.npmrc`) — that's
@@ -57,8 +98,8 @@ Then open the URL it prints — **http://localhost:5173/cycle-in/**.
 > ⚠️ **Mind the `/cycle-in/` path.** `vite.config.ts` sets `base: "/cycle-in/"` so the GitHub
 > Pages build resolves its assets. The dev server honours the same base. Plain
 > `http://localhost:5173/` redirects, but if you've bookmarked a bare-root URL from another
-> project, that's the confusion. Renaming the repo in a fork? See [Deploying your own
-> copy](#deploying-your-own-copy) — this is the one setting you must change.
+> project, that's the confusion. Renaming the repo in a fork? See
+> [Fork it](#fork-it-you-start-clean): this is the one setting you must change.
 
 First load shows the empty state — **Add an item…**, **Import a video…**, **Import bundle…**.
 Add one item and it starts working; nothing else needs configuring.
@@ -137,27 +178,6 @@ Design prototypes are served alongside the app at
 **http://localhost:5173/cycle-in/prototypes/** — static HTML mockups, no build step. New UI
 prototypes belong there rather than anywhere outside the repo.
 
-## Deploying your own copy
-
-The repo ships a GitHub Actions workflow (`.github/workflows/deploy.yml`) that lints, tests,
-builds, runs the supply-chain checks, and publishes `dist/` to Pages on every push to `main`.
-
-To host your own fork:
-
-1. **Fork the repo.**
-2. **Change the base path if your repo isn't named `cycle-in`.** In `vite.config.ts`, `base` must
-   match your repository name exactly, with both slashes:
-   ```ts
-   base: "/your-repo-name/",
-   ```
-   Skip this and the deployed page loads but every asset 404s — a blank screen with console
-   errors. It's the single most common fork mistake.
-3. **Settings → Pages → Source: GitHub Actions.**
-4. Push to `main`. The workflow builds and deploys; your copy lands at
-   `https://<you>.github.io/<your-repo-name>/`.
-
-Your fork's data is entirely your own — it's in your browser, not in the repo.
-
 ## Verifying a change
 
 Tests and typecheck aren't enough for UI work: this codebase has had bugs that were *green in
@@ -172,7 +192,9 @@ recipe if you want one.
 |---|---|
 | Blank page at `http://localhost:5173/` | Missing base path — use `/cycle-in/` |
 | Deployed page blank, assets 404 | `base` in `vite.config.ts` doesn't match the repo name |
-| pnpm complains about the Node version | Node < 22.13 — pnpm 11's own requirement |
+| pnpm complains about the Node version | Node < 26: install Node 26 or newer |
+| `corepack: command not found` | Node 25+ doesn't ship Corepack; `npm install -g pnpm@12.29.0` |
+| A fork opened with someone's items in it | It can't: progress is in the browser. Check you're on your own Pages URL, not theirs |
 | "My items are gone" | Different port, browser, profile, or cleared site data — each is its own IndexedDB |
 | Port 5173 already in use | Another copy is running; `pnpm dev --port 5199 --strictPort` |
 | A dependency wants a postinstall script | Blocked on purpose — read [ADR-0002](adr/0002-npm-supply-chain-discipline.md) before allowlisting |
