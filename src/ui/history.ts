@@ -2,8 +2,10 @@ import type { Period, PeriodBucket } from "../core/rollup";
 import { PERIODS, minutesSeries, periodKey } from "../core/rollup";
 import type { Weekday } from "../core/time";
 import { fromDayKey } from "../core/time";
+import type { CheckinShows, VisitSpan } from "../core/checkin";
+import { checkinShows } from "../core/checkin";
 import type { LogEntryState, State } from "../core/types";
-import { catColor, esc, fmtMin } from "./format";
+import { catColor, checkinHtml, esc, fmtMin } from "./format";
 
 /** The history view: minutes over the last N days/weeks/months/years as
  * stacked columns, switchable between all categories, one category by
@@ -23,7 +25,12 @@ const RANGE: Record<Period, { count: number; label: string }> = {
 
 interface TableRow {
   day: string;
-  what?: string;
+  /** The time-option the entry was logged against, when it still exists. */
+  item?: string;
+  /** Its step, for a check-in on a branching-video step ("step 2 · Bowing"). */
+  step?: string;
+  /** What the entry is: its link, note, both, or its time (story C5). */
+  shows: CheckinShows;
   category: string;
   subCategory?: string;
   tags: readonly string[];
@@ -53,7 +60,9 @@ export function historyModel(
   period: Period,
   focus: string,
   now: Date,
-  weekStartsOn: Weekday = 1
+  weekStartsOn: Weekday = 1,
+  /** Each item's visits (`deriveVisits`), so a bare check-in can show the range it closed. */
+  visits: ReadonlyMap<string, readonly VisitSpan[]> = new Map()
 ): HistoryModel {
   const tags = [
     ...new Set(state.logEntries.flatMap((e) => e.tags ?? [])),
@@ -103,17 +112,27 @@ export function historyModel(
   );
 
   const rows = [...inRange]
-    .sort((a, b) => (a.effectiveDay < b.effectiveDay ? 1 : -1))
+    .sort((a, b) =>
+      a.effectiveDay !== b.effectiveDay
+        ? a.effectiveDay < b.effectiveDay ? 1 : -1
+        : a.at < b.at ? 1 : -1
+    )
     .slice(0, 15)
     .map((e): TableRow => {
-      const itemName =
-        e.itemId !== undefined ? state.items[e.itemId]?.name : undefined;
-      const what = e.notes ?? itemName;
+      const item = e.itemId !== undefined ? state.items[e.itemId] : undefined;
+      const stepIndex =
+        e.nodeId !== undefined
+          ? (item?.bvSource?.steps.findIndex((st) => st.nodeId === e.nodeId) ?? -1)
+          : -1;
+      const step = item?.bvSource?.steps[stepIndex];
+      const shows = checkinShows(e, (e.itemId !== undefined ? visits.get(e.itemId) : undefined) ?? []);
       return {
         day: e.effectiveDay,
         category: e.category,
         tags: e.tags ?? [],
-        ...(what !== undefined ? { what } : {}),
+        shows,
+        ...(item !== undefined ? { item: item.name } : {}),
+        ...(step !== undefined ? { step: `step ${String(stepIndex + 1)} · ${step.title}` } : {}),
         ...(e.subCategory !== undefined ? { subCategory: e.subCategory } : {}),
         ...(e.minutes !== undefined ? { minutes: e.minutes } : {}),
       };
@@ -353,7 +372,7 @@ function tableHtml(m: HistoryModel): string {
       return `
         <tr>
           <td class="mono">${esc(dateStr)}</td>
-          <td>${r.what !== undefined ? `<b>${esc(r.what)}</b>` : "—"}</td>
+          <td class="what">${r.item !== undefined ? `<b>${esc(r.item)}</b> ` : ""}${r.step !== undefined ? `<span class="chip step">${esc(r.step)}</span> ` : ""}${checkinHtml(r.shows)}</td>
           <td><span class="dot" style="background:${catColor(r.category, m.cats)}"></span>${esc(r.category)}</td>
           <td>${r.subCategory !== undefined ? esc(r.subCategory) : "—"}</td>
           <td>${tags}</td>

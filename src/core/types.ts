@@ -74,6 +74,10 @@ export interface ItemState {
 /** Time actually spent — independent of whether it maps to a scheduled item. */
 export interface LogEntryState {
   id: string;
+  /** The `time-logged` event that made the entry, and its time. A check-in with neither link
+   * nor note shows this time, or the range of the visit it closed (story C5). */
+  eventId: string;
+  at: string;
   category: string;
   subCategory?: string;
   /** Extra lenses beyond the category (never empty — [] normalizes away). */
