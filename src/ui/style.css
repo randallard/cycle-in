@@ -352,3 +352,6 @@ li.removed, tr.removed { color: var(--ink-2); }
 li.removed .what, tr.removed .what { text-decoration: line-through; }
 .do.small { font-size: 0.75rem; padding: 0.1rem 0.45rem; }
 .panelbox .more { margin: 0.6rem 0 0; }
+/* Story T4: item changes in History's list, and its Everything / Time only / Item changes switch. */
+.panelbox > header .segctl { margin-left: 0.75rem; }
+td.what .change { color: var(--ink-2); margin-left: 0.25rem; }

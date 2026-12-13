@@ -1,6 +1,6 @@
 # ADR-0034: The master log shows each item change as its own row, with no collapsing
-- Status: Proposed
-- Date: 2026-12-13
+- Status: Accepted
+- Date: 2026-12-13 (accepted the same day: Ryan, *"Accept and start"*)
 - Deciders: Ryan (story T4, 2026-12-13: *"start the t4 adr"*); proposed by Claude, for Ryan to
   accept or change
 

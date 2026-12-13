@@ -41,6 +41,7 @@ test("an entry is corrected with a trail, removed and put back, in the item's lo
   // Edit it to one hour on the item's page, reached through History's link (the done item has
   // left the board): the log shows the trail, the total the new value.
   await page.getByRole("link", { name: "History" }).click();
+  await page.getByRole("button", { name: "Time only" }).click(); // T4: time entries, not item changes
   await page.locator("tr", { hasText: "Sweep" }).getByRole("link", { name: "Sweep" }).click();
   await page.getByRole("button", { name: /^Edit Sweep's 3h00 on / }).click();
   const box = page.locator('form[data-form="edit-entry"]');
@@ -68,6 +69,7 @@ test("an entry is corrected with a trail, removed and put back, in the item's lo
   await page.goto("./");
   await expect(today(page, "home")).toHaveText("0m");
   await page.getByRole("link", { name: "History" }).click();
+  await page.getByRole("button", { name: "Time only" }).click(); // T4: time entries, not item changes
   const row = page.locator("tr.removed", { hasText: "Sweep" });
   await expect(row).toContainText("removed");
   await expect(row.getByRole("link", { name: "Sweep" })).toHaveAttribute("href", /#item\//);
@@ -91,6 +93,7 @@ test("History shows the 15 most recent entries, then all of them on request", as
     await panel.locator('form[data-form="panel-log"]').getByRole("button", { name: "Save log" }).click();
   }
   await page.getByRole("link", { name: "History" }).click();
+  await page.getByRole("button", { name: "Time only" }).click(); // T4: time entries, not item changes
   await expect(page.locator('section[aria-label="Log entries"] tbody tr')).toHaveCount(15);
   await page.getByRole("button", { name: "Show all 17 entries" }).click();
   await expect(page.locator('section[aria-label="Log entries"] tbody tr')).toHaveCount(17);
