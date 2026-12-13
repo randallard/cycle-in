@@ -225,9 +225,17 @@ button.more:hover, button.more:focus-visible { border-color: var(--line); color:
 .detlog > li { display: flex; align-items: baseline; gap: 0.6rem; padding: 0.4rem 0; border-top: 1px solid var(--line); font-size: 0.82rem; flex-wrap: wrap; }
 .detlog .when { color: var(--ink-3); flex: none; }
 .detlog .what { color: var(--ink); min-width: 0; }
-.detlog a { color: var(--cat-1); }
+.detlog a { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
 .detlog .deadlink { color: var(--ink-3); text-decoration: line-through; cursor: help; }
 .detlog .chip.step { flex: none; }
+.detlog .amount { color: var(--ink-3); flex: none; }
+/* Story C5: a check-in shows its link, its note, both, or its time. */
+.cilink { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+.cilink .ciaddr { text-decoration: underline; text-underline-offset: 2px; display: inline-block; max-width: 28ch; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.citime { color: var(--ink-2); }
+.detlog.stepgroups > li.stepgroup { display: block; }
+.detlog .stephead { display: flex; gap: 0.4rem; align-items: baseline; }
+.detlog .stepgroup > .detlog { margin: 0.2rem 0 0 1rem; }
 .detail .empty, .panel .empty { color: var(--ink-2); font-size: 0.82rem; margin: 0.5rem 0 0.3rem; }
 .panel > header .do { margin-left: auto; }
 .checkin-hint { flex-basis: 100%; color: var(--ink-3); }

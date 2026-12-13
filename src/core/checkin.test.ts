@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
-import { checkinFields, isWebLink } from "./checkin";
+import type { CycleEvent } from "./events";
+import { checkinFields, checkinShows, isWebLink } from "./checkin";
+import { reduce } from "./reduce";
+import { deriveVisits } from "./visits";
 
 describe("checkinFields: the C4 rules", () => {
   it("a link alone is a check-in", () => {
@@ -84,6 +87,109 @@ describe("checkinFields: properties", () => {
             expect(v).toBe(v.trim());
           }
         }
+      })
+    );
+  });
+});
+
+// ── story C5: what a check-in shows ────────────────────────────────────────
+
+const iso = (minutes: number): string => new Date(Date.UTC(2026, 11, 13, 18, 0) + minutes * 60_000).toISOString();
+const entry = (extra: { link?: string; notes?: string } = {}) => ({ eventId: "ev-log", at: iso(25), ...extra });
+
+describe("checkinShows: the C5 rules", () => {
+  it("a link alone shows the link", () => {
+    expect(checkinShows(entry({ link: "https://x.test/a" }), [])).toEqual({ kind: "link", link: "https://x.test/a" });
+  });
+  it("a note alone shows the note", () => {
+    expect(checkinShows(entry({ notes: "bow arm better" }), [])).toEqual({ kind: "note", note: "bow arm better" });
+  });
+  it("both show both", () => {
+    expect(checkinShows(entry({ link: "https://x.test/a", notes: "n" }), [])).toEqual({
+      kind: "both",
+      link: "https://x.test/a",
+      note: "n",
+    });
+  });
+  it("neither, with no visit before it, shows its time alone", () => {
+    expect(checkinShows(entry(), [])).toEqual({ kind: "time", from: iso(25) });
+  });
+  it("neither, closing a visit that started earlier, shows the visit's range", () => {
+    const visit = { start: iso(0), eventIds: ["ev-start", "ev-log"] };
+    expect(checkinShows(entry(), [visit])).toEqual({ kind: "time", from: iso(0), to: iso(25) });
+  });
+  it("from real events: Start, then a bare check-in, reads as a range", () => {
+    const events: CycleEvent[] = [
+      { id: "e1", at: iso(0), v: 1, kind: "item-started", itemId: "cello" },
+      { id: "e2", at: iso(25), v: 1, kind: "time-logged", entryId: "l1", category: "music", itemId: "cello" },
+    ];
+    const [logged] = reduce(events).logEntries;
+    expect(logged).toBeDefined();
+    if (logged === undefined) return;
+    expect(logged).toMatchObject({ eventId: "e2", at: iso(25) });
+    expect(checkinShows(logged, deriveVisits(events).get("cello") ?? [])).toEqual({
+      kind: "time",
+      from: iso(0),
+      to: iso(25),
+    });
+  });
+});
+
+describe("checkinShows: properties", () => {
+  const maybe = <T>(a: fc.Arbitrary<T>) => fc.option(a, { nil: undefined });
+  const visitArb = fc.record({
+    start: fc.integer({ min: 0, max: 600 }).map(iso),
+    hasLog: fc.boolean(),
+  });
+  const caseArb = fc.record({
+    link: maybe(webLink),
+    notes: maybe(fc.string({ minLength: 1, maxLength: 40 })),
+    at: fc.integer({ min: 0, max: 600 }).map(iso),
+    visits: fc.array(visitArb, { maxLength: 4 }),
+  });
+  type Case = typeof caseArb extends fc.Arbitrary<infer R> ? R : never;
+  const build = (c: Case) => {
+    const e = {
+      eventId: "ev-log",
+      at: c.at,
+      ...(c.link !== undefined ? { link: c.link } : {}),
+      ...(c.notes !== undefined ? { notes: c.notes } : {}),
+    };
+    const visits = c.visits.map((v, i) => ({ start: v.start, eventIds: v.hasLog ? ["ev-log"] : [`other-${String(i)}`] }));
+    return { e, visits, shows: checkinShows(e, visits) };
+  };
+
+  it("shows exactly what the check-in carries: link, note, both, or time when neither", () => {
+    fc.assert(
+      fc.property(caseArb, (c) => {
+        const { shows } = build(c);
+        const expected =
+          c.link !== undefined && c.notes !== undefined
+            ? "both"
+            : c.link !== undefined
+              ? "link"
+              : c.notes !== undefined
+                ? "note"
+                : "time";
+        expect(shows.kind).toBe(expected);
+        if (shows.kind === "link" || shows.kind === "both") expect(shows.link).toBe(c.link);
+        if (shows.kind === "note" || shows.kind === "both") expect(shows.note).toBe(c.notes);
+      })
+    );
+  });
+
+  it("a time range always ends at the check-in and starts strictly before it, at a visit it closed", () => {
+    fc.assert(
+      fc.property(caseArb, (c) => {
+        const { e, visits, shows } = build(c);
+        if (shows.kind !== "time") return;
+        if (shows.to === undefined) {
+          expect(shows.from).toBe(e.at);
+          return;
+        }
+        expect(shows.to).toBe(e.at);
+        expect(shows.from < shows.to).toBe(true);
+        expect(visits.some((v) => v.start === shows.from && v.eventIds.includes(e.eventId))).toBe(true);
       })
     );
   });

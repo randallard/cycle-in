@@ -26,10 +26,10 @@ test("a check-in saves with a link, a note, or nothing, and refuses a non-web li
     await form.getByRole("button", { name: "Save check-in" }).click();
   };
 
-  // Neither: a bare check-in.
+  // Neither: a bare check-in, which shows its time (story C5).
   await addCheckin({});
   await expect(log).toHaveCount(1);
-  await expect(log.first()).toContainText("check-in");
+  await expect(log.first().locator(".citime")).toHaveText(/\d{1,2}:\d{2}/);
 
   // A note only.
   await addCheckin({ notes: "bar 12 clean" });
@@ -39,7 +39,7 @@ test("a check-in saves with a link, a note, or nothing, and refuses a non-web li
   // A link only, which still renders as a link.
   await addCheckin({ link: "https://example.com/take-3" });
   await expect(log).toHaveCount(3);
-  await expect(page.getByRole("link", { name: "link ↗" })).toHaveAttribute("href", "https://example.com/take-3");
+  await expect(page.getByRole("link", { name: "example.com/take-3 ↗" })).toHaveAttribute("href", "https://example.com/take-3");
 
   // A non-web link is refused, and the form stays open with what was typed.
   await page.getByRole("button", { name: "Add check-in…" }).click();

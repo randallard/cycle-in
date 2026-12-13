@@ -1,6 +1,7 @@
 /** Small formatting helpers shared by the board (app.ts) and the history
  * view (history.ts). */
 
+import type { CheckinShows } from "../core/checkin";
 import { isWebLink } from "../core/checkin";
 
 export { isWebLink };
@@ -42,4 +43,39 @@ export function catColor(
 ): string {
   const i = allCategories.indexOf(category);
   return i >= 0 && i < 6 ? `var(--cat-${String(i + 1)})` : "var(--ink-3)";
+}
+
+/** An ISO time as the viewer's local clock time, e.g. "7:40 PM". */
+export function fmtTimeOfDay(iso: string): string {
+  return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
+/** A check-in's link as text: the address without its scheme, so it reads at a glance. A
+ * non-web link (an old entry, or one merged in from another device) is shown inert, struck
+ * through, rather than as an anchor that silently goes nowhere. */
+function checkinLinkHtml(link: string): string {
+  if (!isWebLink(link)) {
+    return `<span class="deadlink" title="${esc(link)}">link (not a web address)</span>`;
+  }
+  const shown = link.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+  return `<a class="cilink" href="${esc(safeHref(link))}" target="_blank" rel="noopener noreferrer" title="${esc(link)}"><span class="ciaddr">${esc(shown)}</span> ↗</a>`;
+}
+
+/** What a check-in shows, as HTML (story C5): its link, its note, both, or its time or time
+ * range when it has neither. */
+export function checkinHtml(shows: CheckinShows): string {
+  switch (shows.kind) {
+    case "link":
+      return checkinLinkHtml(shows.link);
+    case "note":
+      return `<span class="cinote">${esc(shows.note)}</span>`;
+    case "both":
+      return `<span class="cinote">${esc(shows.note)}</span> ${checkinLinkHtml(shows.link)}`;
+    case "time": {
+      const from = fmtTimeOfDay(shows.from);
+      const to = shows.to !== undefined ? fmtTimeOfDay(shows.to) : from;
+      const when = to === from ? from : `${from}–${to}`;
+      return `<span class="citime mono" title="a check-in with no link or note">${esc(when)}</span>`;
+    }
+  }
 }

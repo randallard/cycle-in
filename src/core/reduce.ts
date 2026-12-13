@@ -144,6 +144,8 @@ export function reduce(events: readonly CycleEvent[]): State {
       case "time-logged": {
         const entry: LogEntryState = {
           id: e.entryId,
+          eventId: e.id,
+          at: e.at,
           category: e.category,
           effectiveDay: e.effectiveDate ?? dayKey(new Date(e.at)),
           ...(e.subCategory !== undefined ? { subCategory: e.subCategory } : {}),
