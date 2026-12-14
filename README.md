@@ -4,21 +4,27 @@ A personal skill-cycling tracker — surfaces **what to practice or revisit righ
 old skills back in (so they don't atrophy) and pulling new ones into regular rotation (so they
 build momentum), instead of relying on memory or a stale mental list.
 
-**Use it here:** https://randallard.github.io/cycle-in/ *(once the first deploy lands)*
+**Use it here:** https://randallard.github.io/cycle-in/
 
 > Status: working, still evolving. The board (what to do now, balanced by category), a
-> stacked-column **history** view, an append-only event log persisted in IndexedDB, manual
-> export/import sync, and **branching-video import** (bring in a video, track which step you're
-> on, attach per-step progress links) are all built and driven end to end in a browser. Timed
-> recurrence ("every 50 minutes"),
-> snooze, and phone reminders are next. Built with Vite + TypeScript (strict) + Vitest +
-> `fast-check`, deployed via GitHub Actions to Pages. See
-> [`docs/PROGRESS.md`](docs/PROGRESS.md) for exactly where things stand and what's next.
+> stacked-column **history** view, an append-only event log persisted in IndexedDB, a
+> **QuickStart** and **What next?** quick starts, **backups** by email or a synced folder, a
+> **photo behind the app**, **efforts** with skills and tasks under them, starting your own
+> **public site**, and **branching-video import** are all built and driven end to end in a
+> browser. Posting to your public site, an effort's research notebook, and phone reminders are
+> next. Built with Vite + TypeScript (strict) + Vitest + `fast-check`, deployed via GitHub Actions
+> to Pages. See [`docs/PROGRESS.md`](docs/PROGRESS.md) for exactly where things stand and what's
+> next, and [`docs/stories.md`](docs/stories.md) for every story.
 
 ## What it does
 
-The list items are called **time-options**. Most of this is built; timed recurrence, snooze,
-and reminders are the current work (see [`docs/PROGRESS.md`](docs/PROGRESS.md)).
+The list items are called **time-options**. Most of this is built; what isn't says so (see
+[`docs/PROGRESS.md`](docs/PROGRESS.md)).
+
+- **A QuickStart** for someone new: pick a background photo, name a skill, add a task (in timed
+  parts if you like) or loop part of a YouTube video, then choose a backup plan. It ends on
+  **What next?**, short quick starts to take whenever you like: start an effort, use it on another
+  device, and start your public site. *(built)*
 
 - The main page shows the **next 5–10 things** to do right now, factoring in each time-option's
   cadence (daily / weekly / monthly / a specific time of day / one-off) — those whose
@@ -32,13 +38,25 @@ and reminders are the current work (see [`docs/PROGRESS.md`](docs/PROGRESS.md)).
   by day/week/month/year, drill into one category's sub-categories or one tag — so "how did
   drawing, music, programming, and exercise fit in this week" (or "how much farm work this
   summer") is answerable directly. *(built)*
+- **Efforts and skills:** a category can be labelled a skill or an effort, put under another, and
+  renamed; time adds up through the tree. *(built)*
+- **Keep it safe:** choose how to back up (email it to yourself, or a folder you sync) and how
+  often; the board says when a backup is due, and asks only when something has changed. Photos are
+  backed up on their own. [`public/backup-help.html`](public/backup-help.html) shows how to file
+  backups in Gmail, Outlook or iCloud. *(built)*
+- **A photo behind the app:** your own, an example, or one found on Openverse, frosted so text
+  stays readable, a different one each day. *(built)*
+- **Fix and undo:** a logged entry can be corrected or removed, and the last Done undone. *(built)*
+- **Your public site:** a site of your own on GitHub Pages, from the
+  [cycle-in-site](https://github.com/randallard/cycle-in-site) template, its address kept in your
+  log; cycle-in holds no password or key for it. *(built)* Publishing posts to it comes next.
 - Time-options can come from three places: **imported from
   [branching-video](https://github.com/randallard/branching-video)** — pick a video's
   `config.json`, choose which nodes are steps, and it becomes one time-option you walk step by
   step (advance / jump), attaching a progress link to the current step as a **check-in** *(built)*;
   cycle-in's own added items *(built)*; or a freeform custom list of reminders.
-- **Coming next:** an "every N minutes" cadence with **snooze** ("skip to the next 50" /
-  "remind me in 25"), a self-refreshing list, and a phone **reminder ding** (see
+- **Coming next:** publishing posts to your public site, a research notebook on an effort, and,
+  later, an "every N minutes" cadence with **snooze** and a phone **reminder ding** (see
   [ADR-0005](docs/adr/0005-interval-cadence-foreground-reminders-snooze.md)).
 
 Full design, including what's still explicitly undecided (the cross-device sync model, most
@@ -54,6 +72,9 @@ the choices-list size (`maxOptions`, default 10) and the first day of the week
 (`weekStartsOn`, default Monday) so far; new preferences accumulate there rather than being
 scattered. A friendlier config surface (a settings file or in-app settings) comes with the
 real UI.
+
+A fork starts clean: no one's progress, photos or public site come with it (they live in each
+person's browser and log). Its owner starts their own public site from **What next?**.
 
 ## Development
 

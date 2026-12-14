@@ -37,6 +37,15 @@ describe("What next?", () => {
     expect(quickStartDone("device", reduce([added, effort]), { done: [], dismissed: false })).toBe(false);
   });
 
+  it("ticks the public site from the log (W1), and a site-set with no repo unticks it", () => {
+    const set: CycleEvent = { id: "s", at, v: 1, kind: "site-set", repo: "https://github.com/me/site" };
+    const cleared: CycleEvent = { id: "t", at: "2026-12-14T11:00:00Z", v: 1, kind: "site-set" };
+    const none = { done: [], dismissed: false };
+    expect(quickStartDone("site", reduce([added]), none)).toBe(false);
+    expect(quickStartDone("site", reduce([added, set]), none)).toBe(true);
+    expect(quickStartDone("site", reduce([added, set, cleared]), none)).toBe(false);
+  });
+
   it("shows on the board only with something in rotation, not put away, and something left to do", () => {
     fc.assert(
       fc.property(settings, fc.boolean(), fc.boolean(), (s, hasItem, isArchived) => {

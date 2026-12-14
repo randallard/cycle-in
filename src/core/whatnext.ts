@@ -32,7 +32,7 @@ export const QUICK_STARTS: readonly QuickStartInfo[] = [
     blurb: "A site of your own that people can follow.",
     minutes: 15,
     needs: "Best on a computer; needs a free GitHub account.",
-    built: false,
+    built: true,
   },
   { id: "share", title: "Share an effort", blurb: "Put an effort's research where you can send people.", minutes: 10, built: false },
 ];
@@ -60,6 +60,7 @@ export function whatNext(state: State, s: WhatNextSettings): WhatNextEntry[] {
 export function quickStartDone(id: QuickStartId, state: State, s: WhatNextSettings): boolean {
   if (s.done.includes(id)) return true;
   if (id === "effort") return Object.values(state.categories.byName).some((c) => c.label === "effort");
+  if (id === "site") return state.site !== undefined; // W1: the address is in the log
   return false;
 }
 
@@ -93,3 +94,10 @@ export function parseWhatNext(text: string | null | undefined): WhatNextSettings
 /** Story O10: moving to another device, a few screens of steps; the position is an index. */
 export const DEVICE_STEPS = ["backup", "other", "photos", "after"] as const;
 export type DeviceStep = (typeof DEVICE_STEPS)[number];
+
+/** Story O11: starting your public site (W1), step by step. */
+export const SITE_STEPS = ["intro", "template", "pages", "address", "settings", "ready"] as const;
+export type SiteStep = (typeof SITE_STEPS)[number];
+
+/** The quick starts that are a few screens of steps (O10, O11), rather than the walkthrough. */
+export type Guide = { id: "device"; steps: DeviceStep[] } | { id: "site"; steps: SiteStep[] };

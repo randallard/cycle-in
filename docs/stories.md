@@ -665,7 +665,7 @@ the walkthrough, rather than be asked later on the board.*
 - Skipped when there's nothing to keep (**Not yet** on everything) and when a plan is already chosen
   (the QuickStart run again).
 
-### O8. "What next?": quick starts to branch into: Built 2026-12-14 on branch `o8-what-next`
+### O8. "What next?": quick starts to branch into: Done 2026-12-14, #94
 *As someone set up with a first item, I want to see the next things I could do, take any of them when
 I like, and see which I've done.*
 - A **What next?** card lists the quick starts, each with a line on what it's for and how long it
@@ -679,7 +679,7 @@ I like, and see which I've done.*
   device's setting in `localStorage`, as K1's plan is. Dismissing the card is a setting too.
 - A quick start left halfway shows where it stopped, and opens there (R3's "where I left off").
 
-### O9. Quick start: start an effort: Built 2026-12-14 on branch `o8-what-next`, "Go straight to tasks" only ([ADR-0041](adr/0041-the-quickstart-writes-only-events-another-screen-already-writes.md), Proposed; replaces O6)
+### O9. Quick start: start an effort: Done 2026-12-14, #94, "Go straight to tasks" only ([ADR-0041](adr/0041-the-quickstart-writes-only-events-another-screen-already-writes.md), Proposed; replaces O6)
 *As someone with something bigger to work on, I want a short walk that sets up an effort and gets me
 started on it.*
 - **"Is there an effort you'd like to start? Something to work on, like staying limber."** It names
@@ -690,7 +690,7 @@ started on it.*
   belongs under it, then a first task (or **Not yet**). **Research it first** joins when R1 does.
 - Later, B2a (items into small daily steps) follows on from kept research.
 
-### O10. Quick start: use it on another device: Built 2026-12-14 on branch `o8-what-next`, with O8
+### O10. Quick start: use it on another device: Done 2026-12-14, #94
 *As someone who wants cycle-in on their phone and their computer, I want to be walked through moving
 it, so I get used to export and import early.*
 - On this device: back up (K1's file, by email or a synced folder). On the other: open cycle-in,
@@ -700,7 +700,7 @@ it, so I get used to export and import early.*
 - It ends by saying the two devices don't keep each other up to date by themselves: the newest
   backup is the one to import (M5 and K3 are where that could change).
 
-### O11. Quick start: start your public site: Accepted 2026-12-14, after O8 and W1
+### O11. Quick start: start your public site: Built 2026-12-14 on branch `o11-public-site`, with W1
 *As anyone with a cycle-in, I want to be walked through starting my public site and making a first
 post.*
 - **Offered to everyone** (Ryan, 2026-12-14), labelled *"best on a computer; needs a free GitHub
@@ -944,7 +944,7 @@ Checked on 2026-12-13, to confirm again when each story is built:
 - Buttondown's RSS-to-email can send to subscribers by tag. Its free tier (reported as 100
   subscribers) and its list export weren't confirmed from Buttondown itself.
 
-### W1. Start your public site: Proposed 2026-12-13 ([ADR-0035](adr/0035-the-public-site-is-its-own-repo-from-a-template-written-with-no-token.md), Accepted)
+### W1. Start your public site: Built 2026-12-14 on branch `o11-public-site`, through O11 ([ADR-0035](adr/0035-the-public-site-is-its-own-repo-from-a-template-written-with-no-token.md), Accepted)
 *As someone with a cycle-in, mine or a fork, I want to start my own public site in a few clicks, with
 no server and no password in cycle-in.*
 - **A template repo, `cycle-in-site`.** It carries the site build (GitHub Actions to Pages) and a

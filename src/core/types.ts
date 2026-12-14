@@ -1,4 +1,5 @@
 import { emptyCategories, type Categories } from "./categories";
+import type { Site } from "./site";
 /** Strict calendar-period cadence (ADR-0003): daily = once per calendar day,
  * weekly = once per calendar week (Monday start), monthly = once per calendar
  * month, one-off = until done once. `atTime` (daily only in v1) makes the item
@@ -120,6 +121,8 @@ export interface State {
   /** Story B2 (ADR-0025): each category's parent and label, and old names after renames. Item and
    * log-entry categories in this state are already the current names. */
   categories: Categories;
+  /** Story W1 (ADR-0035): your public site's repo, if you've started one. */
+  site?: Site;
   /** Event kinds this reducer version didn't understand (preserved, ignored). */
   unknownEventKinds: string[];
 }
