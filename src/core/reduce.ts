@@ -5,6 +5,7 @@ import { emptyState } from "./types";
 import { dayKey } from "./time";
 import { isWebLink } from "./checkin";
 import { buildCategories, currentName, type CategoryEvent } from "./categories";
+import { siteFrom } from "./site";
 
 /** Fold an event *set* into state (ADR-0003). Deduplicates by event id, sorts
  * by (at, id), applies retractions, then folds — so the result depends only on
@@ -48,6 +49,7 @@ export function reduce(events: readonly CycleEvent[]): State {
   const removed = new Set<string>();
   const unknownKinds = new Set<string>();
   const categoryEvents: CategoryEvent[] = [];
+  const siteRepos: (string | undefined)[] = [];
 
   for (const e of ordered) {
     switch (e.kind) {
@@ -242,6 +244,11 @@ export function reduce(events: readonly CycleEvent[]): State {
       case "category-renamed":
         categoryEvents.push(e);
         break;
+      case "site-set": {
+        const repo: unknown = e.repo;
+        if (repo === undefined || typeof repo === "string") siteRepos.push(repo);
+        break;
+      }
       case "event-retracted":
         break; // filtered out above; case kept for switch exhaustiveness
       default: {
@@ -260,6 +267,8 @@ export function reduce(events: readonly CycleEvent[]): State {
   state.removedEntries = all.filter((x) => removed.has(x.id));
   // Renames are aliases: everything reads an old category name as the current one (ADR-0025).
   state.categories = buildCategories(categoryEvents);
+  const site = siteFrom(siteRepos);
+  if (site !== undefined) state.site = site;
   if (Object.keys(state.categories.alias).length > 0) {
     for (const it of Object.values(state.items)) it.category = currentName(state.categories, it.category);
     for (const l of [...state.logEntries, ...state.removedEntries]) l.category = currentName(state.categories, l.category);

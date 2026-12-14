@@ -1,0 +1,61 @@
+// Story W1 (ADR-0035): your public site is its own repo, made from the cycle-in-site template; its
+// address is a fact in your own log (`site-set`), never a constant in the code. Pure.
+
+/** The template every public site starts from. A fork's owner starts from the same one. */
+export const SITE_TEMPLATE = { owner: "randallard", repo: "cycle-in-site" } as const;
+
+export interface Site {
+  owner: string;
+  repo: string;
+}
+
+const NAME = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/; // a GitHub user or organisation name
+const REPO = /^[A-Za-z0-9._-]{1,100}$/;
+
+/** The site's repo from what someone pastes: its GitHub address (`https://github.com/me/site`, with
+ * or without `.git` or a trailing slash) or its Pages address (`https://me.github.io/site/`).
+ * Anything else, undefined. */
+export function parseSite(text: string): Site | undefined {
+  let u: URL;
+  try {
+    u = new URL(text.trim());
+  } catch {
+    return undefined;
+  }
+  if (u.protocol !== "https:") return undefined;
+  const parts = u.pathname.split("/").filter((p) => p !== "");
+  const host = u.hostname.toLowerCase();
+  let owner: string | undefined;
+  let repo: string | undefined;
+  if (host === "github.com" && parts.length >= 2) {
+    owner = parts[0];
+    repo = parts[1]?.replace(/\.git$/, "");
+  } else if (host.endsWith(".github.io") && parts.length >= 1) {
+    owner = host.slice(0, -".github.io".length);
+    repo = parts[0];
+  }
+  if (owner === undefined || repo === undefined || !NAME.test(owner) || !REPO.test(repo) || repo === "." || repo === "..") {
+    return undefined;
+  }
+  return { owner, repo };
+}
+
+export const repoUrl = (s: Site): string => `https://github.com/${s.owner}/${s.repo}`;
+/** Where GitHub Pages serves a project repo. A custom domain (site.yaml's `url`) isn't known here. */
+export const pagesUrl = (s: Site): string => `https://${s.owner.toLowerCase()}.github.io/${s.repo}/`;
+/** GitHub's editor on the site's settings file. */
+export const settingsUrl = (s: Site): string => `${repoUrl(s)}/edit/main/site.yaml`;
+/** GitHub's "Use this template" page for the site template. */
+export const templateUrl = (): string =>
+  `https://github.com/new?template_owner=${SITE_TEMPLATE.owner}&template_name=${SITE_TEMPLATE.repo}`;
+
+/** The site from its events, already in `(at, id)` order: the last good `site-set` wins, and one with
+ * no repo clears it. A bad address is skipped. */
+export function siteFrom(repos: readonly (string | undefined)[]): Site | undefined {
+  let site: Site | undefined;
+  for (const r of repos) {
+    if (r === undefined) site = undefined;
+    else site = parseSite(r) ?? site;
+  }
+  return site;
+}

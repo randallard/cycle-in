@@ -1,10 +1,14 @@
 # Progress & Status
 
-_Last updated: 2026-12-13_
+_Last updated: 2026-12-14_
 
 ## Status / next
 
 **Standards:** last compliance review 2026-11-01: compliant apart from currency, 1 gap, fixed on `compliance-2026-11-01` (ADRs 1018/1019 and their skill text inherited); a second, ADR-0004's Status, withdrawn: the repo's partial-supersession convention already covers it ([note](compliance/2026-11-01.md))
+
+**Where things stand (2026-12-14).** On main: Epic M (photos, #89), Epic K's K1 and K2 (backups, #90), Epic W's W4 (the site, in cycle-in-site, #92), and Epic O's core QuickStart with its backup step (O7, #93) and What next? with start an effort and another device (O8–O10, #94). In review: W1 and O11 (start your public site). Built but not committed: R1, the research notebook, in a stash (`R1 research notebook + 2026-12-14 docs (uncommitted)`), to be discussed with Ryan. Proposed ADRs waiting on Ryan: 0031, 0032, 0040 (R1, in the stash) and 0041. Next: W2 (publish a post, with 7561), R1's discussion, then R2 and O12. ADR numbers: this session (work-71) has 0040–0044, 7561 has 0036–0039; journals for 2026-12-14 are numbered from 1.
+
+**2026-12-14 (5): W1 and O11 built, start your public site** ([journal](journal/2026-12-14-5-w1-o11-start-your-public-site.md), ADR-0035), on `o11-public-site`, PR opened with auto-merge. A `site-set` event keeps the site repo's address in the log; Start your public site on What next? walks the template, Pages, the address, site.yaml and the site's address, and Again picks up at naming the site on any device. #94 (O8–O10) merged. **Next:** W2 is next for Epic W.
 
 **2026-12-14 (4): O9 built, start an effort (go straight to tasks)** ([journal](journal/2026-12-14-4-o9-start-an-effort.md), [ADR-0041](adr/0041-the-quickstart-writes-only-events-another-screen-already-writes.md), Proposed), on `o8-what-next` with O8 and O10, PR opened with auto-merge. From What next?: name the effort, tick what already belongs under it, add a first task (or Not yet). It writes B2's label and placement events before the items. "Research it first" joins with R1. **Next:** O11 (with W1), ADR-0041 to be accepted; O12 waits on R2.
 

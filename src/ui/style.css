@@ -535,3 +535,10 @@ button.do.primary { border-color: #1f62b8; background: #1f62b8; color: #fff; }
 .qs-under legend { color: var(--ink-2); font-size: 0.85rem; }
 .qs-form label.qs-check { flex-direction: row; align-items: center; gap: 0.6rem; margin: 0.2rem 0; font-size: 0.95rem; color: var(--ink); min-height: 2.25rem; }
 .qs-form label.qs-check input { width: 1.15rem; height: 1.15rem; flex: none; margin: 0; padding: 0; }
+/* Story O11: a step's GitHub link, looking like the step's main button. */
+.qs-card a.qs-link {
+  display: inline-flex; align-items: center; box-sizing: border-box; min-height: 2.75rem; padding: 0.6rem 1rem;
+  border: 1px solid #1f62b8; border-radius: 0.5rem; background: #1f62b8; color: #fff; font-size: 0.95rem; font-weight: 600; text-decoration: none;
+}
+.qs-card a.qs-link:hover, .qs-card a.qs-link:focus-visible { background: #184f96; border-color: #184f96; }
+.qs-card a:not(.qs-link) { color: var(--ink); }

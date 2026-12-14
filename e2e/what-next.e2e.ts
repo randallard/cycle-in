@@ -36,7 +36,7 @@ test("the QuickStart ends on What next?; the board keeps it until it's put away;
   await expect(heading(page)).toHaveText("You're set up");
   const inWalk = card(page).locator(".what-next");
   await expect(inWalk.getByRole("heading")).toHaveText("What next?");
-  await expect(inWalk.locator("li b")).toHaveText(["Start an effort", "Use it on another device"]);
+  await expect(inWalk.locator("li b")).toHaveText(["Start an effort", "Use it on another device", "Start your public site"]);
   await noViolations(page);
 
   await choose(page, "Go to my list");
@@ -87,14 +87,13 @@ test("another device: back up here, the steps for there, then it's ticked and th
   await expect(page.locator(".backup-choice")).toHaveCount(0); // the backup set the recommended plan
   await expect(board(page).getByRole("button", { name: "Again: Use it on another device" })).toBeVisible();
 
-  // An effort ticks itself from the log (B2's label), so with both done the board's card goes.
+  // An effort ticks itself from the log (B2's label).
   await page.goto("./#focus/Music");
   await page.locator('form[data-form="arrange"] select[name="label"]').selectOption("effort");
   await page.locator('form[data-form="arrange"]').getByRole("button", { name: "Save" }).click();
   await expect(page.locator(".panel header .chip.kind")).toHaveText("effort"); // saved before leaving
   await page.goto("./");
-  await expect(page.getByRole("link", { name: "Cello" })).toBeVisible();
-  await expect(board(page)).toHaveCount(0);
+  await expect(board(page).locator("li.done b")).toHaveText(["Start an effort", "Use it on another device"]);
 });
 
 test("with photos there's a photos step; Back and Close work, and Close keeps it on the card", async ({ page }) => {
@@ -184,4 +183,66 @@ test("an effort can start with no task yet; Back from the first task returns to 
   await choose(page, "Add these");
   // Nothing added to keep up with, so no backup step either.
   await expect(heading(page)).toHaveText("You're set up");
+});
+
+// Stories W1 and O11: starting your public site, with its address kept in the log.
+test("start your public site: the template, Pages, the address into the log, site.yaml, and it's ticked", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("cycle-in.quickstart-seen", "e2e");
+    localStorage.setItem("cycle-in.backup", JSON.stringify({ how: "email", plan: "weekly", last: { at: new Date().toISOString(), count: 999 } }));
+    localStorage.setItem("cycle-in.what-next", JSON.stringify({ done: ["device"], dismissed: false }));
+  });
+  await page.goto("./");
+  await addItem(page);
+  await board(page).getByRole("button", { name: "Start: Start your public site" }).click();
+
+  await expect(heading(page)).toHaveText("Start your public site");
+  await expect(card(page)).toContainText("needs a free GitHub account");
+  await noViolations(page);
+  await choose(page, "Next");
+  await expect(heading(page)).toHaveText("Make your site's repo");
+  const template = card(page).getByRole("link", { name: "Open the template on GitHub" });
+  await expect(template).toHaveAttribute("href", "https://github.com/new?template_owner=randallard&template_name=cycle-in-site");
+  await expect(template).toHaveAttribute("target", "_blank");
+  await noViolations(page);
+  await choose(page, "Done, next");
+  await expect(heading(page)).toHaveText("Turn on Pages");
+  await choose(page, "Done, next");
+
+  await expect(heading(page)).toHaveText("Paste your repo's address");
+  await card(page).getByLabel("Repo address").fill("https://gitlab.com/someone/my-cycle-in");
+  await choose(page, "Save");
+  await expect(card(page).getByRole("alert")).toContainText("That isn't a GitHub repo's address");
+  await card(page).getByLabel("Repo address").fill("https://github.com/someone/my-cycle-in.git");
+  await choose(page, "Save");
+
+  await expect(heading(page)).toHaveText("Name your site");
+  await expect(card(page).getByRole("link", { name: "Edit site.yaml on GitHub" })).toHaveAttribute(
+    "href",
+    "https://github.com/someone/my-cycle-in/edit/main/site.yaml"
+  );
+  await choose(page, "Done, next");
+  await expect(heading(page)).toHaveText("Your site is on its way");
+  await expect(card(page).getByRole("link", { name: "https://someone.github.io/my-cycle-in/" })).toBeVisible();
+  await noViolations(page);
+  await choose(page, "Done");
+  await expect(status(page)).toHaveText("Your public site: done. It's at https://someone.github.io/my-cycle-in/");
+
+  // The address is in the log: after a reload it's still ticked, and Again picks up at naming the site.
+  await page.reload();
+  await page.locator(".top nav").getByRole("button", { name: "What next?" }).click();
+  await expect(board(page).locator("li.done b")).toHaveText(["Use it on another device", "Start your public site"]);
+  await board(page).getByRole("button", { name: "Again: Start your public site" }).click();
+  await expect(heading(page)).toHaveText("Name your site");
+  await page.locator(".quickstart nav").getByRole("button", { name: "← Back" }).click();
+  await expect(card(page).getByLabel("Repo address")).toHaveValue("https://github.com/someone/my-cycle-in");
+  // A Pages address works too, and replaces the old one.
+  await card(page).getByLabel("Repo address").fill("https://someone.github.io/better-site/");
+  await choose(page, "Save");
+  await expect(card(page).getByRole("link", { name: "Edit site.yaml on GitHub" })).toHaveAttribute(
+    "href",
+    "https://github.com/someone/better-site/edit/main/site.yaml"
+  );
+  await page.locator(".quickstart nav").getByRole("button", { name: "Close" }).click();
+  await expect(status(page)).toHaveText("Your public site: stopped. It's under What next? whenever you want it.");
 });

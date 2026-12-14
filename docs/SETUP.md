@@ -125,11 +125,17 @@ Consequences worth knowing before you rely on it:
 
 - Different browser, different profile, or private window → different data.
 - Clearing site data for `localhost` (or your Pages domain) **deletes your log.**
-- Moving between machines is manual and deliberate: **Export events** writes a JSON bundle,
-  **Import bundle…** merges one in. The merge is a union by event id, so importing the same
-  bundle twice is harmless and two devices' logs combine cleanly in either direction.
-
-Export is also your backup. There isn't another one.
+- Moving between machines is manual and deliberate: **Back up** (or **Export events**) writes a
+  JSON bundle, **Import bundle…** merges one in. The merge is a union by event id, so importing
+  the same bundle twice is harmless and two devices' logs combine cleanly in either direction.
+  **What next? → Use it on another device** walks through it.
+- **Back up** is your backup. cycle-in asks you to choose a plan (email it to yourself, or a folder
+  you sync; once a day by default) at the end of the QuickStart, or on the board after your first
+  progress, and says when a backup is due. [`backup-help.html`](../public/backup-help.html) shows how
+  to file them in your email. Photos are backed up separately, from **Background…**.
+- The backup plan, the background photos, and which quick starts you've done here are settings of
+  this browser, not part of the log, so they don't travel in a bundle. Your public site's address
+  is in the log, so it does.
 
 ## Importing a video
 

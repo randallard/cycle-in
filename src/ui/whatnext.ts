@@ -1,5 +1,7 @@
 // Story O8's What next? card, and story O10's quick start for moving to another device (pure HTML).
-import type { DeviceStep, WhatNextEntry } from "../core/whatnext";
+import type { Site } from "../core/site";
+import { pagesUrl, repoUrl, settingsUrl, templateUrl } from "../core/site";
+import type { DeviceStep, SiteStep, WhatNextEntry } from "../core/whatnext";
 import { esc } from "./format";
 
 /** Where the card is: on the board (it can be put away), opened from the top bar (closed again),
@@ -41,14 +43,80 @@ export interface DeviceOpts {
   /** A backup plan is chosen (K1); without one, backing up here sets the recommended one. */
   readonly hasPlan: boolean;
   readonly error: string;
+  /** Story O11: the site already in the log (W1). */
+  readonly site?: Site | undefined;
 }
 
 const qbtn = (verb: string, label: string, primary = false): string =>
-  `<button type="button" class="do${primary ? " primary" : ""}" data-action="device" data-step="${verb}">${esc(label)}</button>`;
+  `<button type="button" class="do${primary ? " primary" : ""}" data-action="guide" data-step="${verb}">${esc(label)}</button>`;
 
-/** One step of moving to another device (story O10), in the QuickStart's frame. */
-export function deviceHtml(step: DeviceStep, first: boolean, opts: DeviceOpts): string {
-  let inner: string;
+/** A link that does a step's work on GitHub, in a new tab, so the steps stay open here. */
+const ghLink = (href: string, label: string): string =>
+  `<a class="do primary qs-link" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
+
+function siteInner(step: SiteStep, opts: DeviceOpts): string {
+  const s = opts.site;
+  switch (step) {
+    case "intro":
+      return `
+        <h2>Start your public site</h2>
+        <p>A site of your own on GitHub Pages, for the things you choose to share from cycle-in: posts, pages for each item, and feeds people can follow.</p>
+        <p class="qs-hint">Best on a computer. It needs a free GitHub account (<a href="https://github.com/signup" target="_blank" rel="noopener noreferrer">make one</a>). cycle-in never holds a password or a key for it.</p>
+        <p class="qs-actions">${qbtn("next", "Next", true)}</p>`;
+    case "template":
+      return `
+        <h2>Make your site's repo</h2>
+        <p>GitHub opens a copy of the cycle-in-site template for you to name. A short name works best, like <b>my-cycle-in</b>; it becomes part of your site's address. Leave it public, then press <b>Create repository</b>.</p>
+        <p class="qs-actions">${ghLink(templateUrl(), "Open the template on GitHub")}${qbtn("next", "Done, next")}</p>`;
+    case "pages":
+      return `
+        <h2>Turn on Pages</h2>
+        <ol class="qs-steps">
+          <li>In your new repo, open <b>Settings → Pages</b> and set <b>Source</b> to <b>GitHub Actions</b>.</li>
+          <li>Then <b>Settings → Secrets and variables → Actions → Variables</b>: add <b>DEPLOY_PAGES</b> with the value <b>true</b>.</li>
+        </ol>
+        <p class="qs-actions">${qbtn("next", "Done, next", true)}</p>`;
+    case "address":
+      return `
+        <h2>Paste your repo's address</h2>
+        <p>From your browser's address bar on GitHub, like <b>https://github.com/you/my-cycle-in</b>. It's kept in your cycle-in, so every device you use knows it.</p>
+        <form data-form="site" class="qs-form">
+          <label>Repo address <input type="url" name="repo" value="${esc(s !== undefined ? repoUrl(s) : "")}" placeholder="e.g. https://github.com/you/my-cycle-in" autocomplete="off" /></label>
+          <p class="qs-actions"><button class="do primary" type="submit">Save</button></p>
+        </form>`;
+    case "settings":
+      return `
+        <h2>Name your site</h2>
+        <p>Its title, your name and a line about it are in <b>site.yaml</b>. GitHub's editor opens on it; change what you like and press <b>Commit changes</b>.</p>
+        <p class="qs-actions">${s !== undefined ? ghLink(settingsUrl(s), "Edit site.yaml on GitHub") : ""}${qbtn("next", "Done, next")}</p>`;
+    case "ready":
+      return `
+        <h2>Your site is on its way</h2>
+        <p>GitHub builds it after each change, in a minute or two. It will be at:</p>
+        <p>${s !== undefined ? `<a href="${esc(pagesUrl(s))}" target="_blank" rel="noopener noreferrer">${esc(pagesUrl(s))}</a>` : ""}</p>
+        <p class="qs-hint">Publishing posts from cycle-in comes next (story W2). Until then it shows your site's front page.</p>
+        <p class="qs-actions">${qbtn("finish", "Done", true)}</p>`;
+  }
+}
+
+/** One step of a guided quick start (O10, O11), in the QuickStart's frame. */
+export function guideHtml(
+  g: { id: "device"; step: DeviceStep } | { id: "site"; step: SiteStep },
+  first: boolean,
+  opts: DeviceOpts
+): string {
+  const inner = g.id === "site" ? siteInner(g.step, opts) : deviceInner(g.step, opts);
+  const err = opts.error !== "" ? `<p class="status error" role="alert">${esc(opts.error)}</p>` : "";
+  const back = first ? "" : qbtn("back", "← Back");
+  return `
+    <div class="board quickstart">
+      <div class="top"><h1>cycle-in</h1><span class="date">${g.id === "site" ? "Your public site" : "Another device"}</span><nav>${back}${qbtn("close", "Close")}</nav></div>
+      <section class="qs-card" aria-live="polite">${inner}${err}</section>
+    </div>`;
+}
+
+function deviceInner(step: DeviceStep, opts: DeviceOpts): string {
+  let inner = "";
   switch (step) {
     case "backup":
       inner = `
@@ -85,11 +153,5 @@ export function deviceHtml(step: DeviceStep, first: boolean, opts: DeviceOpts): 
         <p class="qs-actions">${qbtn("finish", "Done", true)}</p>`;
       break;
   }
-  const err = opts.error !== "" ? `<p class="status error" role="alert">${esc(opts.error)}</p>` : "";
-  const back = first ? "" : qbtn("back", "← Back");
-  return `
-    <div class="board quickstart">
-      <div class="top"><h1>cycle-in</h1><span class="date">Another device</span><nav>${back}${qbtn("close", "Close")}</nav></div>
-      <section class="qs-card" aria-live="polite">${inner}${err}</section>
-    </div>`;
+  return inner;
 }

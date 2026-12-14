@@ -125,6 +125,7 @@ export function itemHistory(events: readonly CycleEvent[], state: State): ItemRo
       case "category-placed": // B2 (ADR-0025): these three say things about a category, not an item
       case "category-labeled":
       case "category-renamed":
+      case "site-set": // W1: about the person's site, not an item
         break;
       default:
         break; // a kind from a newer version: preserved in the log, not listed

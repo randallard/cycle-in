@@ -95,6 +95,9 @@ export type CycleEvent = EventBase &
     | { kind: "category-placed"; category: string; parent?: string }
     | { kind: "category-labeled"; category: string; label?: "skill" | "effort" }
     | { kind: "category-renamed"; from: string; to: string }
+    /** Story W1 (ADR-0035): your public site's repo, by its GitHub address. Left out, there's no
+     * site. The last one wins. */
+    | { kind: "site-set"; repo?: string }
   );
 
 /** Deterministic total order: primary `at` (ISO strings sort chronologically),

@@ -19,9 +19,10 @@ import { dayKey, fromDayKey, isDayKey } from "../core/time";
 import type { BvStep, Cadence, ItemState, LogEntryState, State } from "../core/types";
 import { CADENCE_KINDS, isCadenceKind } from "../core/types";
 import { newId } from "../shell/ids";
-import type { DeviceStep, QuickStartId, WhatNextSettings } from "../core/whatnext";
-import { DEVICE_STEPS, QUICK_STARTS, parseWhatNext, showWhatNext, whatNext } from "../core/whatnext";
-import { deviceHtml, whatNextHtml, type WhatNextPlace } from "./whatnext";
+import type { Guide, QuickStartId, WhatNextSettings } from "../core/whatnext";
+import { DEVICE_STEPS, QUICK_STARTS, SITE_STEPS, parseWhatNext, showWhatNext, whatNext } from "../core/whatnext";
+import { parseSite, pagesUrl } from "../core/site";
+import { guideHtml, whatNextHtml, type WhatNextPlace } from "./whatnext";
 import type { EventStore } from "../shell/storage";
 import { checkinFields, checkinShows } from "../core/checkin";
 import { loopLink, startLink } from "../core/loop";
@@ -110,8 +111,9 @@ interface UiState {
   quickBackup?: string;
   /** Story O8: the What next? card opened from the top bar (it shows even when put away). */
   whatNextOpen: boolean;
-  /** Story O10: moving to another device, while it's open: its steps and where it is. */
-  device?: { steps: DeviceStep[]; at: number; error: string };
+  /** Stories O10 and O11: a quick start that's a few screens of steps, while it's open: which one,
+   * its steps, and where it is. */
+  guide?: Guide & { at: number; error: string };
 }
 
 /** Story K1: this device's backup plan and last backup, and "Not now" before one is chosen.
@@ -692,13 +694,18 @@ export async function startApp(
       renderQuickstart(ui.quick);
       return;
     }
-    if (ui.device !== undefined) {
-      const d = ui.device;
-      root.innerHTML = deviceHtml(d.steps[d.at] ?? "backup", d.at === 0, {
+    if (ui.guide !== undefined) {
+      const g = ui.guide;
+      const opts = {
         address: new URL(import.meta.env.BASE_URL, location.href).href,
         hasPlan: backup !== undefined,
-        error: d.error,
-      });
+        error: g.error,
+        site: state.site,
+      };
+      root.innerHTML =
+        g.id === "site"
+          ? guideHtml({ id: "site", step: g.steps[g.at] ?? "intro" }, g.at === 0, opts)
+          : guideHtml({ id: "device", step: g.steps[g.at] ?? "backup" }, g.at === 0, opts);
       root.querySelector<HTMLElement>(".qs-card button.primary")?.focus();
       return;
     }
@@ -823,7 +830,7 @@ export async function startApp(
   /** Story O10: open moving to another device, at its first step. The photos step only shows when
    * this device has photos. */
   function startQuickStart(id: QuickStartId): void {
-    if (id !== "device" && id !== "effort") return; // the others aren't built yet, and aren't on the card
+    if (id === "share") return; // not built yet, and not on the card
     closeForms();
     delete ui.quick;
     delete ui.quickAdded;
@@ -831,15 +838,22 @@ export async function startApp(
     ui.whatNextOpen = false;
     if (id === "effort") {
       // Story O9: the walkthrough, opened on naming an effort.
-      delete ui.device;
+      delete ui.guide;
       ui.quick = startEffort;
       ui.quickRows = 1;
       ui.quickError = "";
       render();
       return;
     }
+    if (id === "site") {
+      // Story O11: once the address is in the log (from any device), it picks up at naming the site.
+      const steps = [...SITE_STEPS];
+      ui.guide = { id: "site", steps, at: state.site !== undefined ? steps.indexOf("settings") : 0, error: "" };
+      render();
+      return;
+    }
     const has = backdrop?.has() ?? false;
-    ui.device = { steps: DEVICE_STEPS.filter((st) => st !== "photos" || has), at: 0, error: "" };
+    ui.guide = { id: "device", steps: DEVICE_STEPS.filter((st) => st !== "photos" || has), at: 0, error: "" };
     render();
   }
 
@@ -858,7 +872,7 @@ export async function startApp(
     const count = changeCount(events);
     const sent = await sendBackup(serializeBundle(events, now.toISOString()), s.how, now);
     const inWalk = ui.quick?.step === "backup";
-    const device = ui.device;
+    const device = ui.guide?.id === "device" ? ui.guide : undefined;
     if (sent === "cancelled") {
       if (device !== undefined) {
         device.error = "No backup made. Back up when you're ready.";
@@ -879,7 +893,7 @@ export async function startApp(
           : "Backup saved as a file. Move it into a folder you sync.";
     if (device !== undefined) {
       // Story O10: backed up, so on to the other device's steps.
-      ui.device = { ...device, at: device.at + 1, error: "" };
+      ui.guide = { ...device, at: device.at + 1, error: "" };
       ui.status = told;
       ui.statusError = false;
       render();
@@ -1845,25 +1859,30 @@ export async function startApp(
         if (id !== undefined) startQuickStart(id);
         break;
       }
-      case "device": {
-        const d = ui.device;
+      case "guide": {
+        const d = ui.guide;
         const step = target.dataset["step"];
         if (d === undefined) break;
+        const what = d.id === "site" ? "Your public site" : "Another device";
         if (step === "close") {
-          delete ui.device;
-          say("Another device: stopped. It's under What next? whenever you want it.");
+          delete ui.guide;
+          say(`${what}: stopped. It's under What next? whenever you want it.`);
         } else if (step === "back") {
-          ui.device = { ...d, at: Math.max(0, d.at - 1), error: "" };
+          ui.guide = { ...d, at: Math.max(0, d.at - 1), error: "" };
           render();
         } else if (step === "next") {
-          ui.device = { ...d, at: Math.min(d.steps.length - 1, d.at + 1), error: "" };
+          ui.guide = { ...d, at: Math.min(d.steps.length - 1, d.at + 1), error: "" };
           render();
         } else if (step === "backup") {
           void doBackup(backup ?? { how: "email", plan: "daily" });
         } else if (step === "photos") {
           backdrop?.open();
+        } else if (step === "finish" && d.id === "site") {
+          // Story O11: done is the address in the log (W1), so there's nothing to store here.
+          delete ui.guide;
+          say(state.site !== undefined ? `Your public site: done. It's at ${pagesUrl(state.site)}` : "Your public site: done.");
         } else if (step === "finish") {
-          delete ui.device;
+          delete ui.guide;
           saveWhatNext({ ...whatNextSettings, done: [...new Set([...whatNextSettings.done, "device" as const])] });
           say("Another device: done. Import the newest backup there whenever it falls behind.");
         }
@@ -1987,6 +2006,23 @@ export async function startApp(
         : undefined;
     };
     const now = new Date();
+
+    if (kind === "site") {
+      // Story W1 (ADR-0035): the site's repo, into the log; O11 goes on to naming the site.
+      const g = ui.guide;
+      if (g?.id !== "site") return;
+      const site = parseSite(str("repo"));
+      if (site === undefined) {
+        ui.guide = { ...g, error: "That isn't a GitHub repo's address. It looks like https://github.com/you/my-cycle-in." };
+        render();
+        return;
+      }
+      ui.guide = { ...g, at: g.steps.indexOf("settings"), error: "" };
+      ui.status = `Your site's repo is ${site.owner}/${site.repo}.`;
+      ui.statusError = false;
+      void dispatch({ kind: "site-set", repo: `https://github.com/${site.owner}/${site.repo}` });
+      return;
+    }
 
     if (kind === "backup") {
       const how = BACKUP_HOWS.find((x) => x === str("backup-how")) ?? "email";
