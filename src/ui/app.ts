@@ -24,7 +24,8 @@ import { DEVICE_STEPS, QUICK_STARTS, SITE_STEPS, parseWhatNext, showWhatNext, wh
 import { parseSite, pagesUrl, postUrl } from "../core/site";
 import { guideHtml, whatNextHtml, type WhatNextPlace } from "./whatnext";
 import { postsHtml, publishHtml, type PublishUi } from "./publish";
-import { checkDraft, fitsInLink, itemSlugFor, localIso, newFileUrl, postDir, postMarkdown } from "../core/post";
+import { readPhoto } from "../shell/images";
+import { IMAGE_SIDE, MAX_IMAGES, checkDraft, fitsInLink, imageFile, itemSlugFor, localIso, newFileUrl, postDir, postMarkdown, uploadUrl } from "../core/post";
 import type { EventStore } from "../shell/storage";
 import { checkinFields, checkinShows } from "../core/checkin";
 import { loopLink, startLink } from "../core/loop";
@@ -1325,8 +1326,64 @@ export async function startApp(
       ...(entryId !== undefined ? { entryId } : {}),
       stage: "edit",
       fields: { title, tags: "", video, notes: note },
+      photos: [],
       error: "",
     };
+  }
+
+  /** Story W3: the preview's saved files, freed when it changes or closes. */
+  function dropFiles(p: PublishUi | undefined): void {
+    for (const f of p?.preview?.files ?? []) if (f.name === "index.md") URL.revokeObjectURL(f.url);
+  }
+
+  /** Close the publish panel, freeing its photos' and files' object URLs. */
+  function dropPublish(): void {
+    const p = ui.publish;
+    if (p === undefined) return;
+    dropFiles(p);
+    for (const ph of p.photos) URL.revokeObjectURL(ph.url);
+    delete ui.publish;
+  }
+
+  /** The publish form's fields and photo descriptions as typed, so a re-render keeps them. */
+  function keepPublishForm(): void {
+    const p = ui.publish;
+    const form = root.querySelector<HTMLFormElement>('form[data-form="publish"]');
+    if (p === undefined || form === null) return;
+    const data = new FormData(form);
+    const val = (name: string): string => {
+      const v = data.get(name);
+      return typeof v === "string" ? v : "";
+    };
+    p.fields = { title: val("title"), tags: val("tags"), video: val("video"), notes: val("notes") };
+    p.photos.forEach((ph, i) => {
+      ph.alt = val(`alt-${String(i)}`);
+    });
+  }
+
+  /** Story W3: clean the chosen photos on this device (ADR-0042's post, M1's redraw) and add them. */
+  async function addPublishPhotos(files: File[]): Promise<void> {
+    const p = ui.publish;
+    if (p === undefined) return;
+    keepPublishForm();
+    const room = MAX_IMAGES - p.photos.length;
+    const take = files.slice(0, Math.max(0, room));
+    p.reading = take.length;
+    p.error = files.length > take.length ? `At most ${String(MAX_IMAGES)} photos in a post; the rest were left out.` : "";
+    render();
+    for (const f of take) {
+      try {
+        const ph = await readPhoto(f, IMAGE_SIDE);
+        if (ui.publish !== p) return;
+        p.photos.push({ blob: ph.blob, url: URL.createObjectURL(ph.blob), alt: "" });
+      } catch (e) {
+        p.error = e instanceof Error ? e.message : "That file isn't a photo this browser can read.";
+      }
+      p.reading = (p.reading ?? 1) - 1;
+    }
+    delete p.reading;
+    render();
+    root.querySelector<HTMLInputElement>(`.pub-photo:nth-of-type(${String(p.photos.length)}) input`)?.focus();
   }
 
   function renderHistory(now: Date): void {
@@ -1477,7 +1534,7 @@ export async function startApp(
     delete ui.logPanelCat;
     delete ui.doneMenu;
     delete ui.editEntry;
-    delete ui.publish;
+    dropPublish();
     ui.addOpen = false;
   }
 
@@ -1887,11 +1944,35 @@ export async function startApp(
         break;
       }
       case "publish-cancel":
-        delete ui.publish;
+        dropPublish();
         say("Nothing published.");
         break;
+      case "publish-photo-remove": {
+        const p = ui.publish;
+        const n = Number(target.dataset["n"]);
+        if (p === undefined || !Number.isInteger(n)) break;
+        keepPublishForm();
+        const [gone] = p.photos.splice(n, 1);
+        if (gone !== undefined) URL.revokeObjectURL(gone.url);
+        render();
+        break;
+      }
+      case "publish-save-all": {
+        const v = ui.publish?.preview;
+        const p = ui.publish;
+        if (v?.files === undefined || p === undefined) break;
+        const blobs = [new File([v.markdown], "index.md", { type: "text/markdown" }), ...p.photos.map((ph, i) => new File([ph.blob], imageFile(i + 1), { type: "image/jpeg" }))];
+        // On a phone, the share sheet saves them all at once; elsewhere, one download each.
+        if (typeof navigator.canShare === "function" && navigator.canShare({ files: blobs })) {
+          void navigator.share({ files: blobs }).catch(() => undefined);
+        } else {
+          for (const a of root.querySelectorAll<HTMLAnchorElement>(".pub-files a[download]")) a.click();
+        }
+        break;
+      }
       case "publish-edit":
         if (ui.publish !== undefined) {
+          dropFiles(ui.publish);
           ui.publish = { ...ui.publish, stage: "edit", error: "" };
           render();
         }
@@ -1918,7 +1999,7 @@ export async function startApp(
         const site = state.site;
         if (p === undefined || v === undefined || site === undefined) break;
         const item = state.items[p.itemId];
-        delete ui.publish;
+        dropPublish();
         ui.status = `Recorded. Your post will be at ${postUrl(site, v.dir)} in a minute or two.`;
         ui.statusError = false;
         void dispatch({
@@ -2028,7 +2109,7 @@ export async function startApp(
 
   root.addEventListener("change", (e) => {
     // cast (any-registry): `change` fires only on form controls, and every control under root is
-    // an <input> or <select> (no <textarea>); `dataset`, `id` and `value` exist on both, and
+    // an <input>, <select> or <textarea>; `dataset`, `id` and `value` exist on all three, and
     // `files` is read only after `id` has identified a file <input>.
     const input = e.target as HTMLInputElement;
     if (input.dataset["action"] === "pick-toggle") {
@@ -2043,6 +2124,12 @@ export async function startApp(
       ui.histFocus = input.value;
       delete ui.histAll;
       render();
+      return;
+    }
+    if (input.dataset["pubPhotos"] !== undefined) {
+      const chosen = [...(input.files ?? [])];
+      input.value = "";
+      if (chosen.length > 0) void addPublishPhotos(chosen);
       return;
     }
     if (input.dataset["qsUpload"] !== undefined) {
@@ -2104,7 +2191,8 @@ export async function startApp(
       const site = state.site;
       const item = p !== undefined ? state.items[p.itemId] : undefined;
       if (p === undefined || site === undefined || item === undefined) return;
-      const fields = { title: str("title"), tags: str("tags"), video: str("video"), notes: form.querySelector("textarea")?.value ?? "" };
+      keepPublishForm();
+      const fields = p.fields;
       const c = checkDraft({
         title: fields.title,
         item: itemSlugFor(state.posts, item.id, item.name),
@@ -2113,7 +2201,9 @@ export async function startApp(
         tags: fields.tags.split(","),
         video: fields.video,
         notes: fields.notes,
+        images: p.photos.map((ph) => ({ file: "", alt: ph.alt })),
       });
+      if (p.reading !== undefined) return;
       if (!c.ok) {
         ui.publish = { ...p, fields, error: c.error };
         render();
@@ -2124,6 +2214,8 @@ export async function startApp(
       const dir = postDir(now, c.draft.title, new Set(state.posts.map((x) => x.dir)));
       const markdown = postMarkdown(c.draft, date);
       const fits = fitsInLink(site, dir, markdown);
+      const photos = c.draft.images ?? [];
+      dropFiles(p);
       ui.publish = {
         ...p,
         fields,
@@ -2140,6 +2232,16 @@ export async function startApp(
           tags: c.draft.tags,
           ...(c.draft.video !== undefined ? { video: c.draft.video } : {}),
           notes: c.draft.notes,
+          alts: photos.map((i) => i.alt),
+          ...(photos.length > 0
+            ? {
+                files: [
+                  { name: "index.md", url: URL.createObjectURL(new Blob([markdown], { type: "text/markdown" })) },
+                  ...p.photos.map((ph, i) => ({ name: imageFile(i + 1), url: ph.url })),
+                ],
+                upload: uploadUrl(site, dir),
+              }
+            : {}),
         },
       };
       render();

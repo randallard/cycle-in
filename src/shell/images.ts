@@ -4,7 +4,8 @@ import type { Size, Tone } from "../core/backdrop";
 /**
  * Reading a photo into something cycle-in can keep (shell, story M1): decoded on the device,
  * turned upright, resized to at most MAX_SIDE on its long side, re-encoded as JPEG, and its tone
- * measured for the frosted panels (ADR-0032). Nothing leaves the device.
+ * measured for the frosted panels (ADR-0032). Nothing leaves the device. Drawing it anew is also
+ * what takes out its location and every other piece of metadata (story W3): a canvas keeps pixels only.
  */
 export interface ReadPhoto {
   readonly blob: Blob;
@@ -43,7 +44,7 @@ function toJpeg(canvas: HTMLCanvasElement): Promise<Blob> {
 }
 
 /** Decode, turn upright, resize, and sample. Rejects with a message fit for the person. */
-export async function readPhoto(file: Blob): Promise<ReadPhoto> {
+export async function readPhoto(file: Blob, maxSide?: number): Promise<ReadPhoto> {
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
@@ -51,7 +52,7 @@ export async function readPhoto(file: Blob): Promise<ReadPhoto> {
     throw new Error("This browser can't read that file as a photo. A JPEG, PNG or WebP works everywhere.");
   }
   try {
-    const size = fitWithin({ width: bitmap.width, height: bitmap.height });
+    const size = fitWithin({ width: bitmap.width, height: bitmap.height }, maxSide);
     const { canvas, ctx } = canvasOf(size);
     ctx.drawImage(bitmap, 0, 0, size.width, size.height);
     // Every pixel of the kept copy: the panels' blur is small now (ADR-0032), so no averaging is

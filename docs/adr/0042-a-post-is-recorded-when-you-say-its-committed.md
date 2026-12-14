@@ -1,7 +1,7 @@
 # ADR-0042: A post is recorded when you say it's committed
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-14
-- Deciders: Ryan (story W2, handed to this session 2026-12-14); drafted by Claude
+- Deciders: Ryan (story W2, handed to this session 2026-12-14; accepted 2026-12-14); drafted by Claude
 
 ## Context
 Story W2 ([stories](../stories.md)) publishes an item, or one of its check-ins, as a post on the

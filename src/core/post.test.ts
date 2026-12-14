@@ -3,14 +3,15 @@ import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import type { CycleEvent } from "./events";
 import type { PostDraft } from "./post";
-import { MAX_LINK, checkDraft, fitsInLink, itemSlugFor, localIso, newFileUrl, postDir, postMarkdown, slugify } from "./post";
+import { MAX_LINK, checkDraft, fitsInLink, itemSlugFor, localIso, newFileUrl, postDir, postMarkdown, slugify, uploadUrl } from "./post";
 import { reduce } from "./reduce";
 
 // cycle-in-site's own patterns (src/core/post.ts and text.ts there).
 const POST_DIR = /^\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
-const KNOWN = ["format", "title", "date", "item", "item_name", "category", "tags", "video"];
+const KNOWN = ["format", "title", "date", "item", "item_name", "category", "tags", "video", "images"];
+const IMAGE_FILE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.(?:jpe?g|png|webp|gif|avif)$/i;
 
 const anyText = fc.string({ maxLength: 40 });
 const draft: fc.Arbitrary<PostDraft> = fc.record({
@@ -21,6 +22,7 @@ const draft: fc.Arbitrary<PostDraft> = fc.record({
   tags: fc.array(anyText, { maxLength: 4 }),
   video: fc.option(fc.constantFrom("https://youtu.be/aqz-KE-bpKQ", "javascript:x", ""), { nil: undefined }),
   notes: fc.oneof(anyText, fc.constantFrom("line one\r\nline two", "<script>x</script>", "---\nnot a header")),
+  images: fc.option(fc.array(fc.record({ file: anyText, alt: fc.oneof(anyText, fc.constantFrom('a "b": c', "#x, [y]")) }), { maxLength: 7 }), { nil: undefined }),
 });
 const when = fc.date({ min: new Date("2020-01-01"), max: new Date("2030-01-01"), noInvalidDate: true });
 
@@ -53,6 +55,20 @@ describe("a post", () => {
         expect(typeof h["item"] === "string" && SLUG.test(h["item"])).toBe(true);
         expect(typeof h["category"] === "string" && h["category"].trim() !== "").toBe(true);
         if (h["tags"] !== undefined) expect(Array.isArray(h["tags"])).toBe(true);
+        if (h["images"] !== undefined) {
+          const imgs: unknown = h["images"];
+          expect(Array.isArray(imgs) && imgs.length > 0 && imgs.length <= 6).toBe(true);
+          for (const [i, img] of (Array.isArray(imgs) ? imgs : []).entries()) {
+            const o: unknown = img;
+            const file: unknown = typeof o === "object" && o !== null ? Reflect.get(o, "file") : undefined;
+            const alt: unknown = typeof o === "object" && o !== null ? Reflect.get(o, "alt") : undefined;
+            expect(typeof o === "object" && o !== null ? Object.keys(o) : []).toEqual(["file", "alt"]);
+            expect(file).toBe(`photo-${String(i + 1)}.jpg`);
+            expect(typeof file === "string" && IMAGE_FILE.test(file)).toBe(true);
+            expect(alt).toBe(c.draft.images?.[i]?.alt);
+            expect(typeof alt === "string" && alt.trim() !== "").toBe(true);
+          }
+        } else expect(c.draft.images).toBeUndefined();
         if (h["video"] !== undefined) expect(typeof h["video"] === "string" && /^https?:\/\//.test(h["video"])).toBe(true);
         expect(h["title"]).toBe(c.draft.title);
         // The notes come after the header, untouched apart from line endings and trimming.
@@ -87,6 +103,12 @@ describe("a post", () => {
     expect(checkDraft({ ...ok, video: "javascript:alert(1)" }).ok).toBe(false);
     expect(checkDraft({ ...ok, tags: Array.from({ length: 11 }, (_, i) => `t${String(i)}`) }).ok).toBe(false);
     expect(checkDraft({ ...ok, tags: ["x".repeat(41)] }).ok).toBe(false);
+    expect(checkDraft({ ...ok, images: [{ file: "x.jpg", alt: " " }] })).toEqual({ ok: false, error: "Say what photo 1 shows, for people who can't see it." });
+    expect(checkDraft({ ...ok, images: Array.from({ length: 7 }, () => ({ file: "x", alt: "a" })) }).ok).toBe(false);
+    const withPhotos = checkDraft({ ...ok, images: [{ file: "IMG_0042.HEIC", alt: " my\n cello " }] });
+    expect(withPhotos.ok && withPhotos.draft.images).toEqual([{ file: "photo-1.jpg", alt: "my cello" }]);
+    const none = checkDraft({ ...ok, images: [] });
+    expect(none.ok && "images" in none.draft).toBe(false);
     const c = checkDraft({ ...ok, tags: ["Cello", "cello", " "], video: " " });
     expect(c.ok && c.draft.tags).toEqual(["Cello"]);
     expect(c.ok && c.draft.video).toBeUndefined();
@@ -100,6 +122,7 @@ describe("a post", () => {
     expect(url.searchParams.get("value")).toBe('---\ntitle: "a&b"\n---\n');
     expect(new URL(newFileUrl(site, "2026-12-14-hi", "x", false)).searchParams.has("value")).toBe(false);
     expect(fitsInLink(site, "2026-12-14-hi", "x".repeat(MAX_LINK))).toBe(false);
+    expect(uploadUrl(site, "2026-12-14-hi")).toBe("https://github.com/me/my-site/upload/main/posts/2026-12-14-hi");
   });
 });
 
