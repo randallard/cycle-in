@@ -3,6 +3,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
 
 const pub = (page: Page) => page.locator("section.publish");
 const status = (page: Page) => page.locator("#app p.status");
@@ -137,4 +138,73 @@ test("a post too long for a link: copy it, and GitHub's editor opens empty on th
   await expect(status(page)).toHaveText("Copied. Paste it into GitHub's editor, then commit.");
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toBe(await pub(page).locator(".pub-file pre").textContent());
+});
+
+/** A real photo with location in it: an Exif block whose GPS entry says "N", and a marker comment. */
+function photoWithLocation(): Buffer {
+  const jpg = readFileSync("public/backgrounds/animal-3.jpg");
+  // TIFF, little-endian: IFD0 holds one entry, GPSInfo (0x8825), pointing at a GPS IFD holding
+  // GPSLatitudeRef (0x0001) = "N".
+  const tiff = Buffer.from([
+    0x49, 0x49, 0x2a, 0x00, 0x08, 0x00, 0x00, 0x00,
+    0x01, 0x00, 0x25, 0x88, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00, 0x1a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x01, 0x00, 0x01, 0x00, 0x02, 0x00, 0x02, 0x00, 0x00, 0x00, 0x4e, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  ]);
+  const exif = Buffer.concat([Buffer.from("Exif\0\0", "latin1"), tiff, Buffer.from("SECRET-LOCATION-47.6N", "latin1")]);
+  const app1 = Buffer.concat([Buffer.from([0xff, 0xe1, (exif.length + 2) >> 8, (exif.length + 2) & 0xff]), exif]);
+  return Buffer.concat([jpg.subarray(0, 2), app1, jpg.subarray(2)]);
+}
+
+test("photos: cleaned on the device, described, and saved with the post for one upload commit", async ({ page }) => {
+  const raw = photoWithLocation();
+  expect(raw.includes("SECRET-LOCATION")).toBe(true);
+  await setSite(page);
+  await page.getByRole("link", { name: "Cello" }).click();
+  await page.getByRole("button", { name: "Publish…" }).click();
+  await pub(page).getByLabel("Notes").fill("New bow.");
+  await pub(page).getByLabel("Add photos").setInputFiles([
+    { name: "IMG_0042.jpg", mimeType: "image/jpeg", buffer: raw },
+    { name: "IMG_0043.jpg", mimeType: "image/jpeg", buffer: raw },
+  ]);
+  await expect(pub(page).locator(".pub-photo")).toHaveCount(2);
+  // What was typed survives the photos arriving.
+  await expect(pub(page).getByLabel("Notes")).toHaveValue("New bow.");
+  await pub(page).getByRole("button", { name: "Remove photo 2" }).click();
+  await expect(pub(page).locator(".pub-photo")).toHaveCount(1);
+  await pub(page).getByRole("button", { name: "Preview" }).click();
+  // The browser asks for the description first (required); with it blank and the check skipped,
+  // cycle-in asks too.
+  await pub(page).locator("form").evaluate((f) => {
+    f.setAttribute("novalidate", "");
+  });
+  await pub(page).getByRole("button", { name: "Preview" }).click();
+  await expect(pub(page).getByRole("alert")).toHaveText("Say what photo 1 shows, for people who can't see it.");
+  await pub(page).getByLabel("What photo 1 shows").fill("The new bow on the music stand");
+  await pub(page).getByRole("button", { name: "Preview" }).click();
+
+  await expect(pub(page).getByRole("heading")).toHaveText("This is what will be public");
+  await expect(pub(page).locator(".pub-thumb figcaption")).toHaveText("The new bow on the music stand");
+  await noViolations(page);
+  const file = await pub(page).locator(".pub-file pre").textContent();
+  expect(file).toContain('\nimages: [{"file": "photo-1.jpg", "alt": "The new bow on the music stand"}]\n---\nNew bow.\n');
+  await expect(pub(page).getByRole("link", { name: "Open GitHub's upload page" })).toHaveAttribute(
+    "href",
+    "https://github.com/someone/my-cycle-in/upload/main/posts/2026-12-14-cello"
+  );
+
+  const [md] = await Promise.all([page.waitForEvent("download"), pub(page).getByRole("link", { name: "Save index.md" }).click()]);
+  expect(md.suggestedFilename()).toBe("index.md");
+  expect(readFileSync(await md.path(), "utf8")).toBe(file);
+  const [photo] = await Promise.all([page.waitForEvent("download"), pub(page).getByRole("link", { name: "Save photo-1.jpg" }).click()]);
+  expect(photo.suggestedFilename()).toBe("photo-1.jpg");
+  const saved = readFileSync(await photo.path());
+  expect(saved.subarray(0, 2)).toEqual(Buffer.from([0xff, 0xd8]));
+  expect(saved.includes("Exif")).toBe(false);
+  expect(saved.includes("SECRET-LOCATION")).toBe(false);
+  // Resized to the site's size: 2000 wide becomes 1600.
+  const width = await pub(page).locator(".pub-thumb img").evaluate((img: HTMLImageElement) => img.naturalWidth);
+  expect(width).toBe(1600);
+
+  await pub(page).getByRole("button", { name: "I've committed it" }).click();
+  await expect(status(page)).toContainText("posts/2026-12-14-cello/");
 });

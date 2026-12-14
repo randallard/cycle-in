@@ -561,3 +561,25 @@ button.do.primary { border-color: #1f62b8; background: #1f62b8; color: #fff; }
 .pub-notes { white-space: pre-wrap; }
 .pub-file summary { cursor: pointer; color: var(--ink-2); font-size: 0.85rem; }
 .pub-file pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.8rem; background: var(--panel-2); padding: 0.6rem; border-radius: 0.4rem; }
+/* Story W3: photos in a post. */
+.pub-photos { border: 1px solid var(--line); border-radius: 0.5rem; padding: 0.5rem 0.75rem 0.75rem; margin: 0; display: grid; gap: 0.6rem; }
+.pub-photos legend { padding: 0 0.3rem; font-size: 0.85rem; color: var(--ink-2); }
+.pub-photo { display: grid; grid-template-columns: 4.5rem 1fr; gap: 0.3rem 0.7rem; align-items: center; }
+.pub-photo img { width: 4.5rem; height: 4.5rem; object-fit: cover; border-radius: 0.4rem; grid-row: span 2; }
+.pub-photo button { justify-self: start; }
+.pub-add { font-size: 0.85rem; color: var(--ink-2); }
+.pub-add input { display: block; margin-top: 0.3rem; color: var(--ink); max-width: 100%; }
+.pub-thumbs { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.pub-thumb { margin: 0; width: 6rem; font-size: 0.75rem; color: var(--ink-2); }
+.pub-thumb img { width: 6rem; height: 6rem; object-fit: cover; border-radius: 0.4rem; display: block; }
+.pub-steps { padding-left: 1.3rem; display: grid; gap: 0.7rem; }
+.pub-files { list-style: none; padding: 0; margin: 0.4rem 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.pub-steps a.do, .pub-steps button.do { padding: 0.45rem 0.8rem; min-height: 2.5rem; box-sizing: border-box; }
+.pub-steps a.do.small { min-height: 2.25rem; font-size: 0.85rem; }
+.pub-photos { min-width: 0; }
+.pub-photo label { min-width: 0; }
+.pub-photo input { width: 100%; box-sizing: border-box; min-width: 0; }
+.pub-steps p { margin: 0.4rem 0 0; }
+.pub-photos { grid-template-columns: minmax(0, 1fr); }
+.pub-photo { grid-template-columns: 4.5rem minmax(0, 1fr); }
+.pub-add input { width: 100%; box-sizing: border-box; }

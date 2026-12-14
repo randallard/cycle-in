@@ -974,7 +974,7 @@ public first, and have it on my site in one commit.*
   preview; the site embeds it. A post too long for a link is copied and pasted instead. Images wait
   for W3.
 
-### W3. Images for a post, with the location taken out: Proposed 2026-12-13, with W2
+### W3. Images for a post, with the location taken out: Built 2026-12-14, with W2
 *As Ryan, I want to add photos to a post from my phone, without my location going public.*
 - Phone photos carry their GPS location. On a public repo the uploaded file itself is public, so
   the location has to come out **before** upload, not at build time.
@@ -986,6 +986,11 @@ public first, and have it on my site in one commit.*
 - Later options, not now: keeping photos in cycle-in itself (M1 stores photos on the device), or
   the home service processing and pushing images. The site never serves images from the home box,
   so it stays up when the box is down.
+- *Built 2026-12-14:* up to 6 photos, each redrawn on the device at 1600 px (M1's `readPhoto`),
+  which takes out GPS and all other metadata, and each with a required description (the site's
+  `alt`). The site's build refuses a post without its photos and photos without a post, so a post
+  with photos goes up as **one commit**: save `index.md` and `photo-1.jpg`…, then add them all on
+  GitHub's upload page for the post's folder. A post without photos keeps W2's one link.
 
 ### W4. The site: posts, item pages, categories, tags and feeds: Built 2026-12-13 in [cycle-in-site](https://github.com/randallard/cycle-in-site) (its PRs #1 and #2), live at https://randallard.github.io/cycle-in-site/
 *As a reader, I want to read Ryan's posts, follow just the categories or tags I care about, from

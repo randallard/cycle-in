@@ -4,7 +4,7 @@
 import type { PublishedPost } from "../core/types";
 import type { Site } from "../core/site";
 import { postUrl } from "../core/site";
-import { MAX_BODY, MAX_TITLE } from "../core/post";
+import { MAX_ALT, MAX_BODY, MAX_IMAGES, MAX_TITLE } from "../core/post";
 import { esc } from "./format";
 
 export interface PublishFields {
@@ -14,11 +14,22 @@ export interface PublishFields {
   notes: string;
 }
 
+/** Story W3: a photo chosen for the post, already cleaned on this device. */
+export interface PublishPhoto {
+  blob: Blob;
+  /** An object URL for the thumbnail and the Save link. */
+  url: string;
+  alt: string;
+}
+
 export interface PublishUi {
   itemId: string;
   entryId?: string;
   stage: "edit" | "preview";
   fields: PublishFields;
+  photos: PublishPhoto[];
+  /** Photos being cleaned, so the form says so. */
+  reading?: number;
   error: string;
   /** Set on preview: what will be committed. */
   preview?: {
@@ -32,7 +43,35 @@ export interface PublishUi {
     tags: string[];
     video?: string;
     notes: string;
+    /** Story W3: with photos, the files to save (index.md first) and GitHub's upload page. */
+    files?: { name: string; url: string }[];
+    upload?: string;
+    alts: string[];
   };
+}
+
+function photosEdit(p: PublishUi): string {
+  const rows = p.photos
+    .map(
+      (ph, i) => `
+        <div class="pub-photo">
+          <img src="${esc(ph.url)}" alt="" />
+          <label>What photo ${String(i + 1)} shows <input type="text" name="alt-${String(i)}" maxlength="${String(MAX_ALT)}" value="${esc(ph.alt)}" required /></label>
+          <button type="button" class="do small" data-action="publish-photo-remove" data-n="${String(i)}" aria-label="Remove photo ${String(i + 1)}">Remove</button>
+        </div>`
+    )
+    .join("");
+  const busy = p.reading !== undefined ? `<p class="sub" role="status">Cleaning ${String(p.reading)} ${p.reading === 1 ? "photo" : "photos"}…</p>` : "";
+  const add =
+    p.photos.length < MAX_IMAGES
+      ? `<label class="pub-add">Add photos <input type="file" accept="image/*" multiple data-pub-photos /></label>`
+      : `<p class="sub">That's the most for one post (${String(MAX_IMAGES)}).</p>`;
+  return `
+    <fieldset class="pub-photos">
+      <legend>Photos</legend>
+      <p class="sub">Each photo is redrawn on this device before anything leaves it, which takes out its location and every other hidden detail.</p>
+      ${rows}${busy}${add}
+    </fieldset>`;
 }
 
 const btn = (action: string, label: string, primary = false): string =>
@@ -58,6 +97,7 @@ export function publishHtml(p: PublishUi, site: Site | undefined, what: string):
           <label>Title <input type="text" name="title" maxlength="${String(MAX_TITLE)}" value="${esc(f.title)}" required /></label>
           <label>Tags <input type="text" name="tags" value="${esc(f.tags)}" placeholder="comma, separated (optional)" /></label>
           <label>Video <input type="url" name="video" value="${esc(f.video)}" placeholder="https://… (optional)" /></label>
+          ${photosEdit(p)}
           <label>Notes <textarea name="notes" rows="5" maxlength="${String(MAX_BODY)}" placeholder="What you did, what you noticed (Markdown works)">${esc(f.notes)}</textarea></label>
           <p class="pub-actions"><button class="do primary" type="submit">Preview</button>${btn("publish-cancel", "Cancel")}</p>
         </form>
@@ -65,6 +105,7 @@ export function publishHtml(p: PublishUi, site: Site | undefined, what: string):
       </section>`;
   }
   const v = p.preview;
+  if (v.files !== undefined && v.upload !== undefined) return photoPreview(p, v, site);
   const open = v.fits
     ? `<a class="do primary pub-link" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer" data-action="publish-opened">Open GitHub to commit</a>`
     : `<button type="button" class="do primary" data-action="publish-copy">Copy the post</button>
@@ -72,15 +113,7 @@ export function publishHtml(p: PublishUi, site: Site | undefined, what: string):
   return `
     <section class="panel publish" aria-labelledby="pub-title">
       <header><h2 id="pub-title">This is what will be public</h2></header>
-      <dl class="pub-preview">
-        <dt>Title</dt><dd>${esc(v.title)}</dd>
-        <dt>Category</dt><dd>${esc(v.category)}</dd>
-        ${v.tags.length > 0 ? `<dt>Tags</dt><dd>${v.tags.map(esc).join(", ")}</dd>` : ""}
-        <dt>Date</dt><dd>${esc(v.date)}</dd>
-        ${v.video !== undefined ? `<dt>Video</dt><dd>${esc(v.video)}</dd>` : ""}
-        <dt>Notes</dt><dd class="pub-notes">${v.notes !== "" ? esc(v.notes) : "<i>none</i>"}</dd>
-      </dl>
-      <details class="pub-file"><summary>The file: posts/${esc(v.dir)}/index.md</summary><pre>${esc(v.markdown)}</pre></details>
+      ${previewFields(p, v)}
       <p>${
         v.fits
           ? "GitHub opens with the post filled in. Press <b>Commit changes</b> there, then come back."
@@ -89,6 +122,49 @@ export function publishHtml(p: PublishUi, site: Site | undefined, what: string):
       <p class="pub-actions">${open}${btn("publish-done", "I've committed it")}${btn("publish-edit", "Edit")}${btn("publish-cancel", "Cancel")}</p>
       <p class="sub">After you commit, it's on your site in a minute or two, at ${esc(postUrl(site, v.dir))}</p>
       ${err}
+    </section>`;
+}
+
+function previewFields(p: PublishUi, v: NonNullable<PublishUi["preview"]>): string {
+  const photos = p.photos
+    .map((ph, i) => `<figure class="pub-thumb"><img src="${esc(ph.url)}" alt="${esc(v.alts[i] ?? "")}" /><figcaption>${esc(v.alts[i] ?? "")}</figcaption></figure>`)
+    .join("");
+  return `
+    <dl class="pub-preview">
+      <dt>Title</dt><dd>${esc(v.title)}</dd>
+      <dt>Category</dt><dd>${esc(v.category)}</dd>
+      ${v.tags.length > 0 ? `<dt>Tags</dt><dd>${v.tags.map(esc).join(", ")}</dd>` : ""}
+      <dt>Date</dt><dd>${esc(v.date)}</dd>
+      ${v.video !== undefined ? `<dt>Video</dt><dd>${esc(v.video)}</dd>` : ""}
+      <dt>Notes</dt><dd class="pub-notes">${v.notes !== "" ? esc(v.notes) : "<i>none</i>"}</dd>
+      ${photos !== "" ? `<dt>Photos</dt><dd class="pub-thumbs">${photos}</dd>` : ""}
+    </dl>
+    <details class="pub-file"><summary>The file: posts/${esc(v.dir)}/index.md</summary><pre>${esc(v.markdown)}</pre></details>`;
+}
+
+/** Story W3: a post with photos goes up as one commit on GitHub's upload page. */
+function photoPreview(p: PublishUi, v: NonNullable<PublishUi["preview"]>, site: Site): string {
+  const files = v.files ?? [];
+  const n = String(files.length);
+  const saves = files
+    .map((f) => `<li><a class="do small" href="${esc(f.url)}" download="${esc(f.name)}">Save ${esc(f.name)}</a></li>`)
+    .join("");
+  return `
+    <section class="panel publish" aria-labelledby="pub-title">
+      <header><h2 id="pub-title">This is what will be public</h2></header>
+      ${previewFields(p, v)}
+      <ol class="pub-steps">
+        <li>Save these ${n} files.
+          <ul class="pub-files">${saves}</ul>
+          <button type="button" class="do" data-action="publish-save-all">Save all ${n}</button>
+        </li>
+        <li><a class="do primary pub-link" href="${esc(v.upload ?? "")}" target="_blank" rel="noopener noreferrer" data-action="publish-opened">Open GitHub's upload page</a>
+          <p>Add all ${n} files together, then press <b>Commit changes</b>. The site needs the post and its photos in the same commit.</p></li>
+        <li>Come back here and press <b>I've committed it</b>.</li>
+      </ol>
+      <p class="pub-actions">${btn("publish-done", "I've committed it")}${btn("publish-edit", "Edit")}${btn("publish-cancel", "Cancel")}</p>
+      <p class="sub">After you commit, it's on your site in a minute or two, at ${esc(postUrl(site, v.dir))}</p>
+      ${p.error !== "" ? `<p class="status error" role="alert">${esc(p.error)}</p>` : ""}
     </section>`;
 }
 
