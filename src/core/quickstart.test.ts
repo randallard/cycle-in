@@ -23,6 +23,8 @@ const action: fc.Arbitrary<WalkAction> = fc.oneof(
     { type: "skip" },
     { type: "no-skill" },
     { type: "confirm" },
+    { type: "confirm", askBackup: true },
+    { type: "backed-up" },
     { type: "back" },
     { type: "close" },
     { type: "shape", inParts: true },
@@ -116,7 +118,7 @@ describe("the walkthrough reducer (O1–O3)", () => {
   it("going back never changes an answer, and lands on the step before", () => {
     fc.assert(
       fc.property(reachable, (w) => {
-        fc.pre(!finished(w) && w.back.length > 0);
+        fc.pre(!finished(w) && w.step !== "backup" && w.back.length > 0);
         const b = walk(w, { type: "back" });
         expect(b.answers).toEqual(w.answers);
         expect(b.step).toBe(w.back[w.back.length - 1]);
@@ -141,6 +143,7 @@ describe("the walkthrough reducer (O1–O3)", () => {
       video: { type: "video", id: ID },
       "video-part": { type: "range" },
       review: { type: "confirm" },
+      backup: { type: "backed-up" },
     };
     fc.assert(
       fc.property(reachable, (w) => {
@@ -148,6 +151,22 @@ describe("the walkthrough reducer (O1–O3)", () => {
         const a = answer[w.step];
         expect(a).toBeDefined();
         if (a !== undefined) expect(walk(w, a).step).not.toBe(w.step);
+      })
+    );
+  });
+
+  it("O7: the backup step comes only when asked for, can't be gone back from, and either answer finishes", () => {
+    fc.assert(
+      fc.property(fc.constantFrom("Cello", "Spanish"), fc.constantFrom<WalkAction>({ type: "what", kind: "none" }, { type: "back" }), fc.boolean(), (skill, detour, ask) => {
+        const w = run([{ type: "walk" }, { type: "skill", name: skill }, { type: "often", often: "daily" }, detour, ...(detour.type === "back" ? [{ type: "often", often: "daily" } as const, { type: "what", kind: "none" } as const] : [])]);
+        expect(w.step).toBe("review");
+        const next = walk(w, { type: "confirm", askBackup: ask });
+        expect(next.step).toBe(ask ? "backup" : "done");
+        if (!ask) return;
+        expect(walk(next, { type: "back" })).toBe(next);
+        expect(walk(next, { type: "backed-up" }).step).toBe("done");
+        expect(walk(next, { type: "skip" }).step).toBe("done");
+        expect(walk(next, { type: "confirm" })).toBe(next);
       })
     );
   });

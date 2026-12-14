@@ -52,6 +52,7 @@ export type Step =
   | "video"
   | "video-part"
   | "review"
+  | "backup"
   | "done"
   | "closed";
 
@@ -78,7 +79,11 @@ export type WalkAction =
   | { type: "parts"; parts: Part[] }
   | { type: "video"; id: string }
   | { type: "range"; start?: number | undefined; end?: number | undefined }
-  | { type: "confirm" }
+  /** `askBackup`: story O7, the shell knows whether a backup plan is wanted (items were added and
+   * none is chosen); then the walkthrough asks for one before it's done. */
+  | { type: "confirm"; askBackup?: boolean }
+  /** Story O7: a backup was made from the walkthrough's last step. */
+  | { type: "backed-up" }
   | { type: "back" }
   | { type: "close" };
 
@@ -125,7 +130,8 @@ function go(w: Walk, step: Step, answers: Answers = w.answers): Walk {
 export function walk(w: Walk, a: WalkAction): Walk {
   if (a.type === "close") return finished(w) ? w : { ...w, step: "closed" };
   if (a.type === "back") {
-    if (finished(w) || w.back.length === 0) return w;
+    // Story O7: by the backup step the items are written, so there's no going back over them.
+    if (finished(w) || w.step === "backup" || w.back.length === 0) return w;
     const back = w.back.slice(0, -1);
     const step = w.back[w.back.length - 1] ?? "welcome";
     return { ...w, step, back };
@@ -196,7 +202,10 @@ export function walk(w: Walk, a: WalkAction): Walk {
       return go(w, "review", { ...ans, video });
     }
     case "review":
-      return a.type === "confirm" ? go(w, "done") : w;
+      return a.type === "confirm" ? go(w, a.askBackup === true ? "backup" : "done") : w;
+    case "backup":
+      // Story O7: Back up now, or Not now (skip); either way the walkthrough is done.
+      return a.type === "backed-up" || a.type === "skip" ? go(w, "done") : w;
     case "done":
     case "closed":
       return w;

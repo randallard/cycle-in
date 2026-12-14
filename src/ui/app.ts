@@ -103,6 +103,8 @@ interface UiState {
   bgAdding: boolean;
   /** Story K1: the backup plan is being changed (it opens by itself when one is first needed). */
   backupPlanOpen: boolean;
+  /** Story O7: what the walkthrough's backup step did, for its last screen. */
+  quickBackup?: string;
 }
 
 /** Story K1: this device's backup plan and last backup, and "Not now" before one is chosen.
@@ -793,23 +795,32 @@ export async function startApp(
     return backup !== undefined && backupDue(backup, count, now) ? backupDueHtml(changesSince(count, backup)) : "";
   }
 
+  /** Makes a backup and says what happened: on the status line, or (story O7) on the QuickStart's
+   * last screen when it's made from the walkthrough's backup step. */
   async function doBackup(s: BackupSettings): Promise<void> {
     const now = new Date();
     const count = changeCount(events);
     const sent = await sendBackup(serializeBundle(events, now.toISOString()), s.how, now);
+    const inWalk = ui.quick?.step === "backup";
     if (sent === "cancelled") {
-      say("No backup made. Back up whenever you're ready.");
+      if (inWalk) {
+        ui.quickError = "No backup made. Back up now when you're ready, or choose Not now.";
+        render();
+      } else say("No backup made. Back up whenever you're ready.");
       return;
     }
     backup = backedUp(s, count, now);
     writeKey(BACKUP_KEY, JSON.stringify(backup));
-    say(
+    const told =
       sent === "shared"
         ? "Backed up. Keep it somewhere safe; importing it restores everything, here or on another device."
         : s.how === "email"
           ? "Backup saved as a file. Attach it to the email that just opened, and send it to yourself."
-          : "Backup saved as a file. Move it into a folder you sync."
-    );
+          : "Backup saved as a file. Move it into a folder you sync.";
+    if (inWalk) {
+      ui.quickBackup = told;
+      answer({ type: "backed-up" }, "");
+    } else say(told);
   }
 
   function renderQuickstart(w: Walk): void {
@@ -821,6 +832,7 @@ export async function startApp(
       base: import.meta.env.BASE_URL,
       search: ui.bgSearch,
       adding: ui.bgAdding,
+      backupNote: w.step === "done" ? ui.quickBackup : undefined,
     });
     // Each step's first field, or else its first button, takes the focus, so the keyboard (and a
     // screen reader) starts on the question.
@@ -841,7 +853,7 @@ export async function startApp(
     if (next.step === "task-parts" && w.step !== "task-parts") {
       ui.quickRows = Math.max(next.answers.inParts ? 2 : 1, next.answers.inParts ? next.answers.parts.length : 1);
     }
-    if (next.step === "done" && w.step === "review") {
+    if (w.step === "review" && (next.step === "done" || next.step === "backup")) {
       const p = plan(w.answers, DEFAULT_CONFIG.playerBase, () => newId());
       ui.quickAdded = p;
       ui.quick = next;
@@ -856,6 +868,7 @@ export async function startApp(
       markQuickstartSeen();
       delete ui.quick;
       delete ui.quickAdded;
+      delete ui.quickBackup;
       render();
       return;
     }
@@ -1679,6 +1692,7 @@ export async function startApp(
         ui.quickError = "";
         ui.bgSearch = SEARCH_START;
         delete ui.quickAdded;
+        delete ui.quickBackup;
         render();
         break;
       case "qs": {
@@ -1687,7 +1701,17 @@ export async function startApp(
         if (verb === "finish") {
           delete ui.quick;
           delete ui.quickAdded;
+          delete ui.quickBackup;
           render();
+        } else if (verb === "backup-later") {
+          // Story O7: Not now, from the walkthrough's last step; K1 asks again on the board tomorrow.
+          backupPending = { notNow: dayKey(now) };
+          writeKey(BACKUP_PENDING_KEY, JSON.stringify(backupPending));
+          answer({ type: "skip" }, "");
+        } else if (verb === "confirm") {
+          // Story O7: ask for a backup plan when this adds something and none is chosen.
+          const adds = ui.quick !== undefined && plan(ui.quick.answers, DEFAULT_CONFIG.playerBase, () => "preview").items.length > 0;
+          answer({ type: "confirm", askBackup: adds && backup === undefined }, "");
         } else if (verb === "add-part") {
           // Keep what's typed: read the rows into the answers before adding one.
           const form = target.closest("form");
@@ -1709,7 +1733,7 @@ export async function startApp(
         else if (head === "often" && arg !== undefined && isCadenceKind(arg)) answer({ type: "often", often: arg }, "");
         else if (head === "what" && (arg === "task" || arg === "video" || arg === "none")) answer({ type: "what", kind: arg }, "");
         else if (head === "shape") answer({ type: "shape", inParts: arg === "parts" }, "");
-        else if (verb === "walk" || verb === "skip" || verb === "no-skill" || verb === "confirm" || verb === "back" || verb === "close") {
+        else if (verb === "walk" || verb === "skip" || verb === "no-skill" || verb === "back" || verb === "close") {
           answer({ type: verb }, "");
         }
         break;

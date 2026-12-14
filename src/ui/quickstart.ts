@@ -5,6 +5,7 @@ import type { Answers, Part, Planned, Walk } from "../core/quickstart";
 import { MAX_CATEGORY, MAX_NAME } from "../core/quickstart";
 import type { Hit } from "../core/photosearch";
 import { EXAMPLES, MAX_QUERY, isSoft } from "../core/photosearch";
+import { backupChoiceHtml } from "./backup";
 import { creditHtml, esc } from "./format";
 
 /** Story M3's photo search, as the shell last left it. */
@@ -26,6 +27,8 @@ export interface QuickOpts {
   readonly search: BgSearch;
   /** A background is being added; its choices wait. */
   readonly adding: boolean;
+  /** Story O7: what the walkthrough's backup did, for its last screen. */
+  readonly backupNote?: string | undefined;
 }
 
 const OFTEN: readonly [string, string][] = [
@@ -197,6 +200,7 @@ function body(w: Walk, o: QuickOpts): string {
           <p class="qs-actions"><button class="do primary" type="submit">Next</button>${btn("whole", "The whole thing")}</p>
         </form>`;
     case "review":
+    case "backup":
     case "done":
     case "closed":
       return "";
@@ -224,20 +228,25 @@ export function quickstartHtml(w: Walk, opts: QuickOpts): string {
            <p class="qs-actions">${btn("confirm", "Done", true)}</p>`
         : `<h2>Here's what I'll add</h2><ul class="qs-plan">${lines.map((l) => `<li>${l}</li>`).join("")}</ul>
            <p class="qs-actions">${btn("confirm", "Add these", true)}</p>`;
+  } else if (w.step === "backup") {
+    inner = backupChoiceHtml(undefined, opts.base, true);
   } else if (w.step === "done") {
     const lines = planLines(opts.planned);
     inner = `
       <h2>${lines.length === 0 ? "All set" : "You're set up"}</h2>
       ${lines.length === 0 ? "" : `<ul class="qs-plan">${lines.map((l) => `<li>${l}</li>`).join("")}</ul>`}
       <p>Each one shows on your list when it's due. <b>Start</b> on an item begins it${opts.planned.loops.length > 0 ? ", and for a video it opens the player on your part, looping" : ""}.</p>
+      ${opts.backupNote !== undefined ? `<p class="qs-backed">${esc(opts.backupNote)}</p>` : ""}
       <p class="qs-hint">cycle-in doesn't send reminders yet, so open it to see what's due.</p>
       <p class="qs-actions">${btn("finish", "Go to my list", true)}</p>`;
   } else {
     inner = body(w, opts);
   }
   const err = opts.error !== "" ? `<p class="status error" role="alert">${esc(opts.error)}</p>` : "";
-  const back = w.back.length > 0 && w.step !== "done" ? btn("back", "← Back") : "";
-  const close = w.step !== "done" ? btn("close", "Close") : "";
+  // Story O7: on the backup step the items are written; Not now is the way on, not Back or Close.
+  const ending = w.step === "done" || w.step === "backup";
+  const back = w.back.length > 0 && !ending ? btn("back", "← Back") : "";
+  const close = !ending ? btn("close", "Close") : "";
   return `
     <div class="board quickstart">
       <div class="top"><h1>cycle-in</h1><span class="date">QuickStart</span><nav>${back}${close}</nav></div>

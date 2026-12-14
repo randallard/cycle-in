@@ -654,7 +654,7 @@ which stays short. The text below is how it was accepted on 2026-12-13.
 - It names the effort (B2, labeled effort), then offers **Research it first** (R1) or **Go straight
   to tasks** (the walkthrough's task steps, placed under the effort).
 
-### O7. The core QuickStart ends with a backup plan: Accepted 2026-12-14, after K1
+### O7. The core QuickStart ends with a backup plan: Built 2026-12-14 on branch `o7-backup-in-quickstart`
 *As someone who has just added their first item, I want to choose how to keep it safe before I leave
 the walkthrough, rather than be asked later on the board.*
 - After **Here's what I'll add** writes the items, the walkthrough's last step is K1's question
