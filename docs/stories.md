@@ -156,7 +156,7 @@ attachment. Reminders show only while cycle-in is open (ADR-0005's foreground re
 arrives on its own until K3. Each backup holds the whole event log, which only grows, so **the
 newest backup is all a restore needs**.
 
-### K1. Choose a backup plan after your first progress: Built 2026-12-13 on branch `k-keep-it-safe`
+### K1. Choose a backup plan after your first progress: Done 2026-12-13, #90
 *As someone just getting going, I want to be asked how to keep my progress safe as soon as there's
 something to lose, with a clear best choice and a schedule that suits me.*
 - **When it asks:** the first time there's something to lose: the QuickStart adds items, or the
@@ -175,7 +175,7 @@ something to lose, with a clear best choice and a schedule that suits me.*
   it (K2).
 - When the last backup was, and the plan, are this device's settings, not events in the log.
 
-### K2. Help filing backups in your email: Built 2026-12-13 on branch `k-keep-it-safe`
+### K2. Help filing backups in your email: Done 2026-12-13, #90
 *As someone backing up by email, I want the backups out of my inbox and old ones cleared away,
 without doing it by hand.*
 - A short how-to, linked from K1's choice, for making a folder and a filter on the fixed subject:
@@ -377,7 +377,7 @@ missing piece, and R5 is its first form.
 **The loop:** research (R1) → publish (R2) → tasks (B2a) → review (R4) → more research. Every step
 is saved as it happens, so it can stop anywhere, and R3 shows where each one stands.
 
-**Order for B2 and these epics:** B2 → R1 → R3 → R5 → O6 → D1 + R2 → B2a → R4 → D6. R5 comes early
+**Order for B2 and these epics:** B2 → R1 → R3 → R5 → O9 (was O6) → D1 + R2 → B2a → R4 → D6. R5 comes early
 because it's useful every day once efforts exist.
 
 ### R1. A research notebook on an effort: Accepted 2026-12-13, after B2
@@ -537,7 +537,19 @@ video and Import bundle. On a phone, both imports open a file picker for files a
 **Order:** O1 → O2 → O3, with O3b in branching-video, is the scripted walkthrough, and it works with
 no network and no AI. O4 (Haiku) comes later over the same steps, and O5 (a full show) is parked.
 
-### O1. A welcome that offers help or gets out of the way: Built 2026-12-13 on branch `c2-loop-step` ([ADR-0024](adr/0024-the-quickstart-writes-only-what-the-add-form-and-c2-already-write.md))
+**One short core, then quick starts to branch into** (Ryan, 2026-12-14). The core QuickStart stays
+short, works offline on a phone and needs no account: background (M3) → welcome (O1) → a skill, task
+or video (O2, O3) → a backup plan (O7). Everything else is its own short quick start, offered on a
+**What next?** card (O8): start an effort (O9), use it on another device (O10), start your public
+site (O11) and share an effort (O12). Each is saved as it goes, so it can be left and picked up later.
+The website isn't part of the first run because it needs a GitHub account and works best on a
+computer: two minutes in, on a phone, "make a GitHub account" is where people give up.
+Ryan's answers: the backup plan goes **in the core**; the What next? card shows **both** at the end
+of the QuickStart and on the board; an effort is **its own quick start**, not a third choice in the
+core; the public site is **offered to everyone**.
+**Order for these:** O7 → O8 → O10 → O9 → O11 (after W1) → O12 (after R2).
+
+### O1. A welcome that offers help or gets out of the way: Done 2026-12-13, #71 ([ADR-0024](adr/0024-the-quickstart-writes-only-what-the-add-form-and-c2-already-write.md))
 *As someone opening cycle-in for the first time, I want to be asked whether I'd like help, so I'm
 walked through it or left alone, as I choose.*
 - An empty cycle-in opens on **"Welcome to cycle-in. Want help getting started?"** with **Walk me
@@ -548,7 +560,7 @@ walked through it or left alone, as I choose.*
   tests: every path ends at a finished time-option or at a clean exit, and going back never loses an
   answer.
 
-### O2. "Got a skill you'd like to build?": Built 2026-12-13 (ADR-0024)
+### O2. "Got a skill you'd like to build?": Done 2026-12-13, #71 (ADR-0024)
 *As someone new, I want to name what I'm working on in my own words, and have it become my first
 time-option.*
 - The walkthrough asks **"Got a skill you'd like to build?"**. The answer ("cello") becomes the
@@ -557,7 +569,7 @@ time-option.*
   add form already has, and a suggested default.
 - The time-option is written through the same events the add form writes. Nothing new goes in the log.
 
-### O3. "A video or a task to keep up with?": Built 2026-12-13 (ADR-0024); done when Ryan's water habit goes through on his phone
+### O3. "A video or a task to keep up with?": Merged 2026-12-13, #71 (ADR-0024); done when Ryan's water habit goes through on his phone
 *As someone new, I want to say what I want to keep up with, a habit or a piece of music, and be
 taken all the way to a time-option I can start.*
 
@@ -632,12 +644,74 @@ YouTube") and have the walkthrough fill in its steps for me.*
   is an ADR before any code, because it is cycle-in's first network dependency and its first data
   sent off the device.
 
-### O6. "An effort to start?": Accepted 2026-12-13, after B2 and R1
+### O6. "An effort to start?": Replaced 2026-12-14 by O9
+Ryan, 2026-12-14: an effort is its own quick start (O9), not a third choice in the core walkthrough,
+which stays short. The text below is how it was accepted on 2026-12-13.
+
 *As someone new, I want the walkthrough to offer an effort as well as a skill or a task.*
 - A third choice next to the skill and the task: *"Is there an effort you'd like to start? Something
   to work on, like staying limber."*
 - It names the effort (B2, labeled effort), then offers **Research it first** (R1) or **Go straight
   to tasks** (the walkthrough's task steps, placed under the effort).
+
+### O7. The core QuickStart ends with a backup plan: Accepted 2026-12-14, after K1
+*As someone who has just added their first item, I want to choose how to keep it safe before I leave
+the walkthrough, rather than be asked later on the board.*
+- After **Here's what I'll add** writes the items, the walkthrough's last step is K1's question
+  (**Keep this safe**): how (email to yourself, recommended, or a synced folder) and how often (once a
+  day by default). The same choices and the same settings as K1; nothing new is stored.
+- **Back up now** makes the first backup there and then and goes on to **You're set up**. **Not now**
+  goes on too, and K1 asks again on the board the next day, as it does today.
+- Skipped when there's nothing to keep (**Not yet** on everything) and when a plan is already chosen
+  (the QuickStart run again).
+
+### O8. "What next?": quick starts to branch into: Accepted 2026-12-14, after O7
+*As someone set up with a first item, I want to see the next things I could do, take any of them when
+I like, and see which I've done.*
+- A **What next?** card lists the quick starts, each with a line on what it's for and how long it
+  takes: start an effort (O9), use it on another device (O10), start your public site (O11, *"best
+  on a computer; needs a free GitHub account"*), and share an effort (O12, shown once an effort has
+  kept sources).
+- It shows **both** at the end of the core QuickStart and **on the board**, where it stays until
+  it's dismissed or everything on it is done. The QuickStart menu always has it too.
+- A finished quick start is ticked. Where the log can tell (an effort exists, a site address is set,
+  research is published), the tick is derived from it. Where it can't (the other device), it's this
+  device's setting in `localStorage`, as K1's plan is. Dismissing the card is a setting too.
+- A quick start left halfway shows where it stopped, and opens there (R3's "where I left off").
+
+### O9. Quick start: start an effort: Accepted 2026-12-14, after O8 and R1 (replaces O6)
+*As someone with something bigger to work on, I want a short walk that sets up an effort and gets me
+started on it.*
+- **"Is there an effort you'd like to start? Something to work on, like staying limber."** It names
+  the effort (B2, labelled effort), and offers to place skills under it.
+- Then **Research it first** (R1: opens the effort's notebook and asks for the first source) or **Go
+  straight to tasks** (the walkthrough's task steps, placed under the effort).
+- Later, B2a (items into small daily steps) follows on from kept research.
+
+### O10. Quick start: use it on another device: Accepted 2026-12-14, after O8
+*As someone who wants cycle-in on their phone and their computer, I want to be walked through moving
+it, so I get used to export and import early.*
+- On this device: back up (K1's file, by email or a synced folder). On the other: open cycle-in,
+  choose **I'll find my way**, then **Import bundle…** with that file.
+- Photos come separately (M4): **Back up photos**, then import them on the other device, which asks
+  about the style.
+- It ends by saying the two devices don't keep each other up to date by themselves: the newest
+  backup is the one to import (M5 and K3 are where that could change).
+
+### O11. Quick start: start your public site: Accepted 2026-12-14, after O8 and W1
+*As anyone with a cycle-in, I want to be walked through starting my public site and making a first
+post.*
+- **Offered to everyone** (Ryan, 2026-12-14), labelled *"best on a computer; needs a free GitHub
+  account"*, with a link to make one.
+- Walks W1: **Use this template** for `cycle-in-site`, turn on Pages (Source: GitHub Actions), and
+  paste the site's address back into cycle-in (W1's event). Then W2, a first post.
+- Each step is saved, so it can be started on a phone and finished on a computer.
+
+### O12. Quick start: share an effort: Accepted 2026-12-14, after O9 and R2
+*As someone with research on an effort, I want to be walked through putting it in a repo I can send
+people to.*
+- Shown on What next? once an effort has kept sources. Walks R2: make the effort repo from D1's
+  template, turn on Pages, and commit the research doc and recipe through prefilled-file links.
 
 ## Epic P: work through a piece over weeks, section by section (cello)
 Ryan, 2026-12-13: *"a flow where i find a video i want to start either in an existing skill or a new
