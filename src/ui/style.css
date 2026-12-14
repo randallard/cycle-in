@@ -392,7 +392,7 @@ html[data-bg="frost"] { --ink: #f1f3f5; --ink-2: #dde2e6; --ink-3: #ced5db; --ov
   html[data-bg="frost"] { --ink: #0f141a; --ink-2: #262e37; --ink-3: #323b46; --overdue: #7a3a00; --frost-alpha: 30%; }
 }
 html[data-bg="frost"] :is(.panel, .balance, .card:not(.overdue), .firstrun, .qs-card, .tile, .panelbox, .segctl,
-  .top, .status:not(:empty), footer.page, .filters, .inline-form) {
+  .top, .status:not(:empty), footer.page, .filters, .inline-form, .backup-choice, .backup-due) {
   background: color-mix(in srgb, var(--panel) var(--frost-alpha), transparent);
   -webkit-backdrop-filter: blur(3px) var(--frost-shift);
   backdrop-filter: blur(3px) var(--frost-shift);
@@ -494,3 +494,20 @@ li.removed .what, tr.removed .what { text-decoration: line-through; }
 /* Story T4: item changes in History's list, and its Everything / Time only / Item changes switch. */
 .panelbox > header .segctl { margin-left: 0.75rem; }
 td.what .change { color: var(--ink-2); margin-left: 0.25rem; }
+
+/* Story K1: the backup plan question, and the line when a backup is due. */
+.backup-choice { margin: 0.75rem 0; padding: 1rem 1.1rem; background: var(--panel); border: 1px solid var(--line); border-radius: 0.75rem; }
+.backup-choice h2 { margin: 0 0 0.4rem; font-size: 1.05rem; }
+.backup-choice p { color: var(--ink-2); margin: 0 0 0.6rem; }
+.backup-form fieldset { border: 1px solid var(--line); border-radius: 0.5rem; margin: 0 0 0.6rem; padding: 0.4rem 0.75rem 0.6rem; }
+.backup-form legend { color: var(--ink-2); font-size: 0.85rem; }
+.backup-form label { display: block; margin: 0.3rem 0; }
+.backup-form small { color: var(--ink-2); }
+.backup-note { display: block; margin-top: 0.3rem; }
+.backup-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.backup-actions a { color: var(--ink-2); font-size: 0.85rem; }
+.backup-choice button.do, .backup-due button.do { font-size: 0.85rem; padding: 0.45rem 0.8rem; }
+button.do.primary { border-color: #1f62b8; background: #1f62b8; color: #fff; }
+.backup-due { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0.6rem 0; padding: 0.5rem 0.9rem;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 0.75rem; }
+.backup-due span { margin-right: auto; }

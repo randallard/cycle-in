@@ -1,0 +1,56 @@
+/** Story K1's screens (pure): the question that asks for a backup plan, and the line on the board
+ * when a backup is due. Buttons carry `data-action="backup-…"`; the form is `data-form="backup"`. */
+import type { BackupHow, BackupPlan, BackupSettings } from "../core/backup";
+import { CHANGES_PLAN } from "../core/backup";
+import { esc } from "./format";
+
+const HOWS: readonly [BackupHow, string, string][] = [
+  ["email", "Email it to yourself (recommended)", "The same email is how you move to another device: open it there and import it."],
+  ["folder", "Save it to a folder you sync", "Google Drive, iCloud Files, or wherever your files are backed up."],
+];
+
+const PLANS: readonly [BackupPlan, string][] = [
+  ["daily", "Once a day (recommended)"],
+  ["twice", "Twice a day: once before 5 pm, once after"],
+  ["changes", `After every ${String(CHANGES_PLAN)} changes`],
+  ["weekly", "Once a week"],
+];
+
+/** Asking for a plan. `current` is set when changing one already chosen. */
+export function backupChoiceHtml(current: BackupSettings | undefined, base: string): string {
+  const how = current?.how ?? "email";
+  const plan = current?.plan ?? "daily";
+  const radios = <T extends string>(name: string, opts: readonly (readonly [T, string, string?])[], on: T): string =>
+    opts
+      .map(
+        ([v, label, hint]) => `
+        <label><input type="radio" name="${name}" value="${v}"${v === on ? " checked" : ""} />
+          <b>${esc(label)}</b>${hint !== undefined ? ` <small>${esc(hint)}</small>` : ""}</label>`
+      )
+      .join("");
+  return `
+    <section class="backup-choice" aria-labelledby="backup-title">
+      <h2 id="backup-title">${current === undefined ? "Keep this safe" : "Your backup plan"}</h2>
+      <p>Everything in cycle-in lives in this browser, on this device. A lost phone or a cleared browser loses it. A backup is one file, and takes a tap or two.</p>
+      <form data-form="backup" class="backup-form">
+        <fieldset><legend>How</legend>${radios("backup-how", HOWS, how)}</fieldset>
+        <fieldset><legend>When to remind you</legend>${radios("backup-plan", PLANS.map(([v, l]) => [v, l] as const), plan)}
+          <small class="backup-note">Only when something has changed since your last backup.</small></fieldset>
+        <p class="backup-actions">
+          <button class="do primary" type="submit">Back up now</button>
+          <button type="button" class="do" data-action="${current === undefined ? "backup-later" : "backup-cancel"}">${current === undefined ? "Not now" : "Cancel"}</button>
+          <a href="${esc(base)}backup-help.html" target="_blank" rel="noopener">Filing backups in your email</a>
+        </p>
+      </form>
+    </section>`;
+}
+
+/** The line on the board when the plan asks for a backup. */
+export function backupDueHtml(changes: number): string {
+  return `
+    <p class="backup-due" role="status">
+      <span>${String(changes)} ${changes === 1 ? "change" : "changes"} since your last backup</span>
+      <button type="button" class="do primary" data-action="backup-now">Back up now</button>
+      <button type="button" class="do" data-action="backup-plan">Change plan</button>
+    </p>`;
+}

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Filing cycle-in backups in your email</title>
+<style>
+  :root { color-scheme: light dark; --ink: #1b2027; --ink-2: #4a5360; --ground: #f4f5f7; --panel: #fff; --line: #d5d9df; --code: #eef0f3; }
+  @media (prefers-color-scheme: dark) {
+    :root { --ink: #eef1f4; --ink-2: #b9c1ca; --ground: #12161b; --panel: #1b2027; --line: #343c47; --code: #232a33; }
+  }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 16px/1.55 system-ui, sans-serif; }
+  main { max-width: 42rem; margin: 0 auto; padding: 1.5rem 1.1rem 3rem; }
+  h1 { font-size: 1.4rem; margin: 0 0 0.5rem; }
+  h2 { font-size: 1.1rem; margin: 2rem 0 0.4rem; }
+  p, li { color: var(--ink-2); }
+  b, strong { color: var(--ink); }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 0.75rem; padding: 0.2rem 1.1rem 0.8rem; margin: 1rem 0; }
+  code, pre { background: var(--code); border-radius: 0.3rem; font-size: 0.9em; }
+  code { padding: 0.05rem 0.3rem; }
+  pre { padding: 0.75rem; overflow-x: auto; color: var(--ink); }
+  a { color: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Filing cycle-in backups in your email</h1>
+  <p>Every backup cycle-in emails has the subject <b>cycle-in backup</b> followed by the date, so your
+    email can file them by themselves. Make a folder (or label) once, and a filter or rule that moves
+    each backup into it, out of your inbox.</p>
+  <p><strong>You only ever need the newest backup.</strong> Each one holds everything in the ones
+    before it. Keeping about a week of them only guards against one bad backup, such as one sent from
+    a device that had nothing on it yet. Clearing older ones is optional.</p>
+
+  <section aria-labelledby="gmail">
+    <h2 id="gmail">Gmail</h2>
+    <ol>
+      <li>In Gmail's search box, open the search options (the sliders icon).</li>
+      <li>In <b>Subject</b>, type <code>cycle-in backup</code>, then choose <b>Create filter</b>.</li>
+      <li>Tick <b>Skip the Inbox (Archive it)</b> and <b>Apply the label</b>, make a new label called
+        <code>cycle-in backups</code>, then <b>Create filter</b>.</li>
+    </ol>
+    <p><b>Clearing old ones:</b> Gmail has no setting for this, but a short script can do it each day.</p>
+    <ol>
+      <li>Go to <a href="https://script.google.com" rel="noopener">script.google.com</a> and make a new project.</li>
+      <li>Replace what's there with this, and save:
+<pre><code>function clearOldCycleInBackups() {
+  const threads = GmailApp.search("label:cycle-in-backups older_than:7d");
+  for (const t of threads) t.moveToTrash();
+}</code></pre></li>
+      <li>Under <b>Triggers</b> (the clock icon), add a trigger for <code>clearOldCycleInBackups</code>:
+        time-driven, a day timer. Google asks you to allow the script to read and delete your mail the
+        first time. It only touches mail with that label that's more than 7 days old, and moves it to the
+        Bin, where Gmail keeps it for 30 days.</li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="outlook">
+    <h2 id="outlook">Outlook (Outlook.com, Hotmail)</h2>
+    <ol>
+      <li>Make a folder called <code>cycle-in backups</code>.</li>
+      <li>In <b>Settings → Mail → Rules</b>, add a rule: when the subject includes
+        <code>cycle-in backup</code>, move it to that folder.</li>
+    </ol>
+    <p><b>Clearing old ones:</b> open the folder, select a backup, and choose <b>Sweep</b>. Sweep works by
+      sender, and you're the sender, so choose its option for messages older than 10 days while you're
+      in the backups folder, not your inbox. Sweep runs once a day. Check the options in your own
+      account: Microsoft words them a little differently from place to place.</p>
+  </section>
+
+  <section aria-labelledby="icloud">
+    <h2 id="icloud">iCloud Mail</h2>
+    <ol>
+      <li>At <a href="https://www.icloud.com/mail" rel="noopener">icloud.com/mail</a>, make a folder called
+        <code>cycle-in backups</code>.</li>
+      <li>In <b>Settings → Rules</b>, add a rule: if the subject contains <code>cycle-in backup</code>,
+        move it to that folder.</li>
+    </ol>
+    <p><b>Clearing old ones:</b> iCloud Mail can't delete by age. Now and then, delete all but the newest
+      few by hand.</p>
+  </section>
+
+  <h2>Restoring</h2>
+  <p>Open the newest backup email on the device you want to restore to, save the attached file, then in
+    cycle-in choose <b>Import bundle…</b> and pick that file. Importing only ever adds: nothing already
+    there is changed or lost.</p>
+</main>
+</body>
+</html>
