@@ -29,6 +29,10 @@ export interface QuickOpts {
   readonly adding: boolean;
   /** Story O7: what the walkthrough's backup did, for its last screen. */
   readonly backupNote?: string | undefined;
+  /** Story O8: the What next? card, for the last screen. */
+  readonly whatNext?: string;
+  /** Story O9: categories already in use, to put under a new effort. */
+  readonly categories?: readonly string[];
 }
 
 const OFTEN: readonly [string, string][] = [
@@ -142,6 +146,30 @@ function body(w: Walk, o: QuickOpts): string {
         <h2>Welcome to cycle-in</h2>
         <p>Want help getting started?</p>
         <p class="qs-actions">${btn("walk", "Walk me through it", true)}${btn("skip", "I'll find my way")}</p>`;
+    case "effort":
+      return `
+        <h2>Is there an effort you'd like to start?</h2>
+        <p>Something to work on, like staying limber. Skills and tasks can go under it.</p>
+        <form data-form="qs" class="qs-form">
+          <label>Effort <input type="text" name="effort" maxlength="${String(MAX_CATEGORY)}" value="${esc(a.effort ?? "")}"
+            placeholder="e.g. Staying limber" autocomplete="off" /></label>
+          <p class="qs-actions"><button class="do primary" type="submit">Next</button></p>
+        </form>`;
+    case "effort-under": {
+      const cats = (o.categories ?? []).filter((c) => c !== a.effort);
+      const boxes = cats
+        .map(
+          (c) =>
+            `<label class="qs-check"><input type="checkbox" name="under" value="${esc(c)}"${a.under.includes(c) ? " checked" : ""} /> ${esc(c)}</label>`
+        )
+        .join("");
+      return `
+        <h2>Anything you already do that belongs under ${esc(a.effort ?? "it")}?</h2>
+        <form data-form="qs" class="qs-form">
+          ${cats.length > 0 ? `<fieldset class="qs-under"><legend>Put under ${esc(a.effort ?? "it")}</legend>${boxes}</fieldset>` : `<p>Nothing yet: what you add next goes under it.</p>`}
+          <p class="qs-actions"><button class="do primary" type="submit">Next</button></p>
+        </form>`;
+    }
     case "skill":
       return `
         <h2>Got a skill you'd like to build?</h2>
@@ -160,11 +188,11 @@ function body(w: Walk, o: QuickOpts): string {
         <p class="qs-actions">${btn("what:task", "A task", a.kind === "task")}${btn("what:video", "A video", a.kind === "video")}${btn("what:none", "Not yet", a.kind === "none")}</p>`;
     case "task":
       return `
-        <h2>What's the task?</h2>
+        <h2>${a.effort !== undefined ? `What's a first task for ${esc(a.effort)}?` : "What's the task?"}</h2>
         <form data-form="qs" class="qs-form">
           <label>Task <input type="text" name="task" maxlength="${String(MAX_CATEGORY)}" value="${esc(a.task ?? "")}"
-            placeholder="e.g. Water glass" autocomplete="off" /></label>
-          <p class="qs-actions"><button class="do primary" type="submit">Next</button></p>
+            placeholder="${a.effort !== undefined ? "e.g. Morning stretch" : "e.g. Water glass"}" autocomplete="off" /></label>
+          <p class="qs-actions"><button class="do primary" type="submit">Next</button>${a.effort !== undefined ? btn("skip", "Not yet") : ""}</p>
         </form>`;
     case "task-often":
       return `
@@ -210,12 +238,18 @@ function body(w: Walk, o: QuickOpts): string {
 /** What confirming will add, in words. */
 export function planLines(p: Planned): string[] {
   const looped = new Set(p.loops.map((l) => l.itemId));
-  return p.items.map((it) => {
+  // Story O9: the effort, and what goes under it.
+  const arranged = p.arrange.map((x) =>
+    x.kind === "category-labeled"
+      ? `<b>${esc(x.category)}</b>, a new effort`
+      : `${esc(x.category)} goes under ${esc(x.parent)}`
+  );
+  return [...arranged, ...p.items.map((it) => {
     const t = it.cadence.atTime;
     const when = t !== undefined ? ` at ${hhmm(t)}` : "";
     const often = OFTEN.find(([k]) => k === it.cadence.kind)?.[1].toLowerCase() ?? it.cadence.kind;
     return `<b>${esc(it.name)}</b> in ${esc(it.category)}, ${esc(often)}${esc(when)}${looped.has(it.id) ? ", and Start plays your part of the video on a loop" : ""}`;
-  });
+  })];
 }
 
 export function quickstartHtml(w: Walk, opts: QuickOpts): string {
@@ -238,7 +272,8 @@ export function quickstartHtml(w: Walk, opts: QuickOpts): string {
       <p>Each one shows on your list when it's due. <b>Start</b> on an item begins it${opts.planned.loops.length > 0 ? ", and for a video it opens the player on your part, looping" : ""}.</p>
       ${opts.backupNote !== undefined ? `<p class="qs-backed">${esc(opts.backupNote)}</p>` : ""}
       <p class="qs-hint">cycle-in doesn't send reminders yet, so open it to see what's due.</p>
-      <p class="qs-actions">${btn("finish", "Go to my list", true)}</p>`;
+      <p class="qs-actions">${btn("finish", "Go to my list", true)}</p>
+      ${opts.whatNext ?? ""}`;
   } else {
     inner = body(w, opts);
   }

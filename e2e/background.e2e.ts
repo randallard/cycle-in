@@ -224,6 +224,8 @@ test("over the hardest photo, a panel's real pixels hold AA for every text colou
   await expect(dialog.getByRole("heading", { name: "Where's the subject?" })).toBeVisible();
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-bg", "frost");
+  // The board's cards (K1, O8) can push it below the fold; read it where it's on screen.
+  await page.locator("section.balance").scrollIntoViewIfNeeded();
   const box = await page.locator("section.balance").boundingBox();
   if (box === null) throw new Error("no balance panel");
   const px = await pixelAt(page, Math.round(box.x + 8), Math.round(box.y + box.height / 2));

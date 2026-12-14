@@ -654,7 +654,7 @@ which stays short. The text below is how it was accepted on 2026-12-13.
 - It names the effort (B2, labeled effort), then offers **Research it first** (R1) or **Go straight
   to tasks** (the walkthrough's task steps, placed under the effort).
 
-### O7. The core QuickStart ends with a backup plan: Built 2026-12-14 on branch `o7-backup-in-quickstart`
+### O7. The core QuickStart ends with a backup plan: Done 2026-12-14, #93
 *As someone who has just added their first item, I want to choose how to keep it safe before I leave
 the walkthrough, rather than be asked later on the board.*
 - After **Here's what I'll add** writes the items, the walkthrough's last step is K1's question
@@ -665,7 +665,7 @@ the walkthrough, rather than be asked later on the board.*
 - Skipped when there's nothing to keep (**Not yet** on everything) and when a plan is already chosen
   (the QuickStart run again).
 
-### O8. "What next?": quick starts to branch into: Accepted 2026-12-14, after O7
+### O8. "What next?": quick starts to branch into: Built 2026-12-14 on branch `o8-what-next`
 *As someone set up with a first item, I want to see the next things I could do, take any of them when
 I like, and see which I've done.*
 - A **What next?** card lists the quick starts, each with a line on what it's for and how long it
@@ -679,16 +679,18 @@ I like, and see which I've done.*
   device's setting in `localStorage`, as K1's plan is. Dismissing the card is a setting too.
 - A quick start left halfway shows where it stopped, and opens there (R3's "where I left off").
 
-### O9. Quick start: start an effort: Accepted 2026-12-14, after O8 and R1 (replaces O6)
+### O9. Quick start: start an effort: Built 2026-12-14 on branch `o8-what-next`, "Go straight to tasks" only ([ADR-0041](adr/0041-the-quickstart-writes-only-events-another-screen-already-writes.md), Proposed; replaces O6)
 *As someone with something bigger to work on, I want a short walk that sets up an effort and gets me
 started on it.*
 - **"Is there an effort you'd like to start? Something to work on, like staying limber."** It names
   the effort (B2, labelled effort), and offers to place skills under it.
 - Then **Research it first** (R1: opens the effort's notebook and asks for the first source) or **Go
   straight to tasks** (the walkthrough's task steps, placed under the effort).
+- **Built first with Go straight to tasks only** (Ryan, 2026-12-14): name it, tick what already
+  belongs under it, then a first task (or **Not yet**). **Research it first** joins when R1 does.
 - Later, B2a (items into small daily steps) follows on from kept research.
 
-### O10. Quick start: use it on another device: Accepted 2026-12-14, after O8
+### O10. Quick start: use it on another device: Built 2026-12-14 on branch `o8-what-next`, with O8
 *As someone who wants cycle-in on their phone and their computer, I want to be walked through moving
 it, so I get used to export and import early.*
 - On this device: back up (K1's file, by email or a synced folder). On the other: open cycle-in,
