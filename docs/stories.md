@@ -907,7 +907,7 @@ public first, and have it on my site in one commit.*
   the home service processing and pushing images. The site never serves images from the home box,
   so it stays up when the box is down.
 
-### W4. The site: posts, item pages, categories, tags and feeds: Proposed 2026-12-13, after W1
+### W4. The site: posts, item pages, categories, tags and feeds: Built 2026-12-13 in [cycle-in-site](https://github.com/randallard/cycle-in-site) (its PRs #1 and #2), live at https://randallard.github.io/cycle-in-site/
 *As a reader, I want to read Ryan's posts, follow just the categories or tags I care about, from
 whatever I use.*
 - **Pages:** a page per post, an item's page gathering its posts, a page per category and per tag,
@@ -917,6 +917,10 @@ whatever I use.*
   (microformats) are what it needs. The home page says how to follow ("search for this site's
   address").
 - The build is small, with few dependencies, under the same supply-chain rules as cycle-in.
+- **As built:** the post format is cycle-in-site's ADR-0012, and the themes and their slots are its
+  ADR-0011, with the `plain` theme. The footer carries the follow line and W9's "Made with
+  cycle-in" credit, which links to this repo until the splash page exists. Not yet tried: a
+  first real post, and following it through Bridgy Fed.
 
 ### W5. Share links on every post: Proposed 2026-12-13, after W4
 *As Ryan, I want to send a post to Facebook, X, Bluesky, Mastodon, Threads or Pinterest in one tap,
