@@ -28,6 +28,10 @@ import { MAX_CATEGORY, beginWalk, parseTime, plan, walk, youtubeId } from "../co
 import type { BackgroundHow } from "../core/quickstart";
 import { exampleByKey } from "../core/photosearch";
 import { PHOTOS_FORMAT, formatOf } from "../core/photobundle";
+import type { BackupSettings } from "../core/backup";
+import { BACKUP_HOWS, BACKUP_PLANS, askForPlan, backedUp, backupDue, changeCount, changesSince, parsePending, parseSettings } from "../core/backup";
+import { sendBackup } from "../shell/backup";
+import { backupChoiceHtml, backupDueHtml } from "./backup";
 import { searchPhotos } from "../shell/openverse";
 import { SEARCH_START, quickstartHtml } from "./quickstart";
 import type { BgSearch } from "./quickstart";
@@ -97,6 +101,29 @@ interface UiState {
   /** Story M3: the background step's photo search, and whether a photo is being added. */
   bgSearch: BgSearch;
   bgAdding: boolean;
+  /** Story K1: the backup plan is being changed (it opens by itself when one is first needed). */
+  backupPlanOpen: boolean;
+}
+
+/** Story K1: this device's backup plan and last backup, and "Not now" before one is chosen.
+ * Settings of this browser, not facts for the log. */
+const BACKUP_KEY = "cycle-in.backup";
+const BACKUP_PENDING_KEY = "cycle-in.backup-pending";
+
+function readKey(key: string): string | undefined {
+  try {
+    return localStorage.getItem(key) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeKey(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Storage refused (private mode): it holds until the page closes.
+  }
 }
 
 /** Set once the QuickStart has been finished or put away, so an empty cycle-in doesn't open on it
@@ -184,7 +211,10 @@ export async function startApp(
     quickError: "",
     bgSearch: SEARCH_START,
     bgAdding: false,
+    backupPlanOpen: false,
   };
+  let backup: BackupSettings | undefined = parseSettings(readKey(BACKUP_KEY));
+  let backupPending = parsePending(readKey(BACKUP_PENDING_KEY));
   /** Story M3: the walkthrough opens on choosing a background, unless this device has a photo. */
   const firstStep = (): Walk => beginWalk(backdrop === undefined || backdrop.has());
   // Story O1: an empty cycle-in opens on the welcome, until it has been answered once.
@@ -727,6 +757,7 @@ export async function startApp(
             <button data-action="peek" class="peek-btn" title="See the whole photo until your next tap">Peek</button>
             <button data-action="next-photo" class="next-photo-btn">Next photo</button>
             <button data-action="import-video">Import video…</button>
+            <button data-action="backup-now">Back up</button>
             <button data-action="export">Export events</button>
             <button data-action="import">Import bundle…</button>
             <input id="import-file" type="file" accept=".json,application/json" hidden />
@@ -734,6 +765,7 @@ export async function startApp(
           </nav>
         </div>
         ${statusHtml()}
+        ${backupBlock(now)}
         ${addForm(cats)}
         ${
           anyItems || state.logEntries.length > 0
@@ -750,6 +782,34 @@ export async function startApp(
       </div>`;
 
     recordImpressions(selection, now);
+  }
+
+  /** Story K1: the plan question, or the line saying a backup is due, or nothing. */
+  function backupBlock(now: Date): string {
+    const count = changeCount(events);
+    if (ui.backupPlanOpen || askForPlan(backup, backupPending, count, now)) {
+      return backupChoiceHtml(ui.backupPlanOpen ? backup : undefined, import.meta.env.BASE_URL);
+    }
+    return backup !== undefined && backupDue(backup, count, now) ? backupDueHtml(changesSince(count, backup)) : "";
+  }
+
+  async function doBackup(s: BackupSettings): Promise<void> {
+    const now = new Date();
+    const count = changeCount(events);
+    const sent = await sendBackup(serializeBundle(events, now.toISOString()), s.how, now);
+    if (sent === "cancelled") {
+      say("No backup made. Back up whenever you're ready.");
+      return;
+    }
+    backup = backedUp(s, count, now);
+    writeKey(BACKUP_KEY, JSON.stringify(backup));
+    say(
+      sent === "shared"
+        ? "Backed up. Keep it somewhere safe; importing it restores everything, here or on another device."
+        : s.how === "email"
+          ? "Backup saved as a file. Attach it to the email that just opened, and send it to yourself."
+          : "Backup saved as a file. Move it into a folder you sync."
+    );
   }
 
   function renderQuickstart(w: Walk): void {
@@ -1658,6 +1718,25 @@ export async function startApp(
         closeForms();
         render();
         break;
+      case "backup-now":
+        if (backup === undefined) {
+          ui.backupPlanOpen = true;
+          render();
+        } else void doBackup(backup);
+        break;
+      case "backup-plan":
+        ui.backupPlanOpen = true;
+        render();
+        break;
+      case "backup-cancel":
+        ui.backupPlanOpen = false;
+        render();
+        break;
+      case "backup-later":
+        backupPending = { notNow: dayKey(now) };
+        writeKey(BACKUP_PENDING_KEY, JSON.stringify(backupPending));
+        say("No backup for now. cycle-in will ask again tomorrow.");
+        break;
       case "export":
         doExport();
         break;
@@ -1771,6 +1850,18 @@ export async function startApp(
         : undefined;
     };
     const now = new Date();
+
+    if (kind === "backup") {
+      const how = BACKUP_HOWS.find((x) => x === str("backup-how")) ?? "email";
+      const plan = BACKUP_PLANS.find((x) => x === str("backup-plan")) ?? "daily";
+      const chosen: BackupSettings = { how, plan, ...(backup?.last !== undefined ? { last: backup.last } : {}) };
+      backup = chosen;
+      writeKey(BACKUP_KEY, JSON.stringify(chosen));
+      ui.backupPlanOpen = false;
+      render();
+      void doBackup(chosen);
+      return;
+    }
 
     if (kind === "qs") {
       const step = ui.quick?.step;

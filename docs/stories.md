@@ -37,7 +37,7 @@ for M1 records this.
 
 **Order:** M1 → M2 → M3 → M4, before R1. M5 waits on a decision.
 
-### M1. A photo behind the app, styled per device: Built 2026-12-13 on branch `m-what-moves-me` ([ADR-0031](adr/0031-photos-live-in-their-own-indexeddb-database.md), [ADR-0032](adr/0032-frosted-panels-are-as-clear-as-the-photo-allows-at-aa.md), both Proposed)
+### M1. A photo behind the app, styled per device: Done 2026-12-13, #89 ([ADR-0031](adr/0031-photos-live-in-their-own-indexeddb-database.md), [ADR-0032](adr/0032-frosted-panels-are-as-clear-as-the-photo-allows-at-aa.md), both Proposed)
 *As someone who wants the app to lift my mood, I want one of my own photos behind it, while
 everything on it stays easy to read.*
 - **Add a photo by upload or by link.** Ryan, 2026-12-13: *"adding photos can be an upload or just
@@ -68,7 +68,7 @@ everything on it stays easy to read.*
   axe check runs with a photo behind).
 - Photos can be removed. Removing the last one leaves the app as it is today.
 
-### M2. A different photo each time, but not with every click: Built 2026-12-13 on branch `m-what-moves-me`
+### M2. A different photo each time, but not with every click: Done 2026-12-13, #89
 *As someone who opens the app through the day, I want a new photo when I open it and each new day,
 and the same one while I'm using it.*
 - Ryan, 2026-12-13: *"the photo should change daily and per load - but not per click"*.
@@ -77,7 +77,7 @@ and the same one while I'm using it.*
 - It never repeats the last photo shown when there's more than one.
 - A small **next photo** control on the home page shows another on request.
 
-### M3. "Let's pick a background" opens the QuickStart: Built 2026-12-13 on branch `m-what-moves-me`
+### M3. "Let's pick a background" opens the QuickStart: Done 2026-12-13, #89
 *As someone new, I want to start by choosing something that keeps me going, and to skip it if I
 like.*
 - The first QuickStart step: *"Let's pick a fun background: something that moves you, keeps you
@@ -101,7 +101,7 @@ like.*
   too small for a computer background, so search either prefers results with larger files or says
   that a photo will look soft on a big screen.
 
-### M4. Photos have their own export, a limit of 35, and import asks about the style: Built 2026-12-13 on branch `m-what-moves-me`
+### M4. Photos have their own export, a limit of 35, and import asks about the style: Done 2026-12-13, #89
 *As someone who moves between a phone and a computer, I want my photos to come across, and to be
 asked how this device should show them.*
 - **Photos are backed up apart from the data** (Ryan, 2026-12-13: *"people aren't going to need to
@@ -156,7 +156,7 @@ attachment. Reminders show only while cycle-in is open (ADR-0005's foreground re
 arrives on its own until K3. Each backup holds the whole event log, which only grows, so **the
 newest backup is all a restore needs**.
 
-### K1. Choose a backup plan after your first progress: Accepted 2026-12-13, after M4
+### K1. Choose a backup plan after your first progress: Built 2026-12-13 on branch `k-keep-it-safe`
 *As someone just getting going, I want to be asked how to keep my progress safe as soon as there's
 something to lose, with a clear best choice and a schedule that suits me.*
 - **When it asks:** the first time there's something to lose: the QuickStart adds items, or the
@@ -175,7 +175,7 @@ something to lose, with a clear best choice and a schedule that suits me.*
   it (K2).
 - When the last backup was, and the plan, are this device's settings, not events in the log.
 
-### K2. Help filing backups in your email: Accepted 2026-12-13, with K1
+### K2. Help filing backups in your email: Built 2026-12-13 on branch `k-keep-it-safe`
 *As someone backing up by email, I want the backups out of my inbox and old ones cleared away,
 without doing it by hand.*
 - A short how-to, linked from K1's choice, for making a folder and a filter on the fixed subject:
@@ -268,7 +268,7 @@ rotation, so I can research it and decide later.*
   when it was decided.
 - The not-started list is its own view, separate from archived items.
 
-### B2. Efforts: categories that can be parents, and carry a label: Built 2026-12-13, #74 ([ADR-0025](adr/0025-efforts-are-category-names-with-a-parent-and-a-label.md))
+### B2. Efforts: categories that can be parents, and carry a label: Done 2026-12-13, #74 (merged with #89) ([ADR-0025](adr/0025-efforts-are-category-names-with-a-parent-and-a-label.md))
 *As Ryan, I want to keep efforts (things I work on, like musicianship or staying limber) above the
 skills and tasks that serve them, change how they're arranged as they grow, and see the time each
 one gets, so I can tell whether an effort is being covered.*

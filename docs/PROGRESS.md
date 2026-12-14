@@ -6,6 +6,10 @@ _Last updated: 2026-12-13_
 
 **Standards:** last compliance review 2026-11-01: compliant apart from currency, 1 gap, fixed on `compliance-2026-11-01` (ADRs 1018/1019 and their skill text inherited); a second, ADR-0004's Status, withdrawn: the repo's partial-supersession convention already covers it ([note](compliance/2026-11-01.md))
 
+**2026-12-13 (17): K1 and K2 built, a backup plan after your first progress** ([journal](journal/2026-12-13-35-k1-k2-a-backup-plan-after-your-first-progress.md)), on `k-keep-it-safe`, PR opened with auto-merge. Once there's progress, **Keep this safe** asks how (email to yourself, recommended; or a synced folder) and when (once a day by default; twice a day; every 10 changes; weekly); **Not now** waits until tomorrow. When a backup is due the board says how many changes there have been, with Back up now and Change plan; the top bar always has **Back up**. The share sheet sends the file where it can; elsewhere it downloads and an email draft opens. K2 is `public/backup-help.html` (Gmail filter and Apps Script, Outlook rule and Sweep, iCloud rule). **Next:** R1.
+
+**2026-12-13 (16): #89 merged, Epic M is on main.** All CI checks green; auto-merge merged it at 23:30 UTC. M1–M4 are Done, and B2's #74 was marked merged with it. K1 was started on `k-keep-it-safe`.
+
 **2026-12-13 (15): main merged into `m-what-moves-me`, for its PR.** Main's T1–T4, Epic W and ADR-0035 came in. Five conflicts were resolved by keeping both sides: the ADR index rows (now in number order), `reduce.ts` (T2's removed entries, and B2's category aliases applied to them too), `format.ts` (M3's `creditHtml`, and main's `fmtDay`, `wasHtml` and `cadenceLabel`), `app.ts`'s imports, and `style.css`. B2's journal moved from `2026-12-13-6-…`, which main's handoff entry holds, to **`2026-12-13-34-b2-efforts-as-category-names.md`**, in Epic M's range. B2 (#74) is still open and behind main; this branch carries it, so when this PR merges, #74 is marked merged too.
 
 **2026-12-13 (14): ADR-0035, W8 and W9 merged on main, and a new repo, cycle-in-site** (by 7561; main at `ea36413`):
