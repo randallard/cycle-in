@@ -1,5 +1,16 @@
 import { emptyCategories, type Categories } from "./categories";
 import type { Site } from "./site";
+
+/** Story W2: a post on the public site, from its `post-published` event. */
+export interface PublishedPost {
+  itemId: string;
+  dir: string;
+  title: string;
+  /** The item's slug on the site. */
+  item: string;
+  entryId?: string;
+  at: string;
+}
 /** Strict calendar-period cadence (ADR-0003): daily = once per calendar day,
  * weekly = once per calendar week (Monday start), monthly = once per calendar
  * month, one-off = until done once. `atTime` (daily only in v1) makes the item
@@ -123,6 +134,8 @@ export interface State {
   categories: Categories;
   /** Story W1 (ADR-0035): your public site's repo, if you've started one. */
   site?: Site;
+  /** Story W2 (ADR-0042): posts published, oldest first. */
+  posts: PublishedPost[];
   /** Event kinds this reducer version didn't understand (preserved, ignored). */
   unknownEventKinds: string[];
 }
@@ -136,6 +149,7 @@ export function emptyState(): State {
     bumps: [],
     dismissals: [],
     categories: emptyCategories(),
+    posts: [],
     unknownEventKinds: [],
   };
 }

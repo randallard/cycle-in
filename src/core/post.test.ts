@@ -1,0 +1,133 @@
+// Story W2: posts built to cycle-in-site's rules (its ADR-0012 and parsePost), and recorded in the log.
+import { describe, expect, it } from "vitest";
+import fc from "fast-check";
+import type { CycleEvent } from "./events";
+import type { PostDraft } from "./post";
+import { MAX_LINK, checkDraft, fitsInLink, itemSlugFor, localIso, newFileUrl, postDir, postMarkdown, slugify } from "./post";
+import { reduce } from "./reduce";
+
+// cycle-in-site's own patterns (src/core/post.ts and text.ts there).
+const POST_DIR = /^\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
+const KNOWN = ["format", "title", "date", "item", "item_name", "category", "tags", "video"];
+
+const anyText = fc.string({ maxLength: 40 });
+const draft: fc.Arbitrary<PostDraft> = fc.record({
+  title: fc.oneof(anyText, fc.constantFrom("Cello: scales", 'He said "go"', "---", "- [x]", "a: b # c", "émigré ½")),
+  item: anyText,
+  itemName: anyText,
+  category: anyText,
+  tags: fc.array(anyText, { maxLength: 4 }),
+  video: fc.option(fc.constantFrom("https://youtu.be/aqz-KE-bpKQ", "javascript:x", ""), { nil: undefined }),
+  notes: fc.oneof(anyText, fc.constantFrom("line one\r\nline two", "<script>x</script>", "---\nnot a header")),
+});
+const when = fc.date({ min: new Date("2020-01-01"), max: new Date("2030-01-01"), noInvalidDate: true });
+
+/** Read a header the way the site does, for the shapes postMarkdown writes: `key: <JSON>` lines. */
+function readHeader(md: string): Record<string, unknown> {
+  const m = /^---\n([\s\S]*?)\n---\n/.exec(md);
+  if (m === null) throw new Error("no header");
+  const out: Record<string, unknown> = {};
+  for (const line of (m[1] ?? "").split("\n")) {
+    const i = line.indexOf(": ");
+    const key = line.slice(0, i);
+    const raw = line.slice(i + 2);
+    out[key] = JSON.parse(raw);
+  }
+  return out;
+}
+
+describe("a post", () => {
+  it("that passes checkDraft has only the site's fields, each in the form it requires", () => {
+    fc.assert(
+      fc.property(draft, when, (d, at) => {
+        const c = checkDraft(d);
+        if (!c.ok) return;
+        const md = postMarkdown(c.draft, localIso(at));
+        const h = readHeader(md);
+        for (const k of Object.keys(h)) expect(KNOWN).toContain(k);
+        expect(h["format"]).toBe(1);
+        expect(typeof h["title"] === "string" && h["title"].trim() !== "").toBe(true);
+        expect(typeof h["date"] === "string" && ISO_DATE.test(h["date"])).toBe(true);
+        expect(typeof h["item"] === "string" && SLUG.test(h["item"])).toBe(true);
+        expect(typeof h["category"] === "string" && h["category"].trim() !== "").toBe(true);
+        if (h["tags"] !== undefined) expect(Array.isArray(h["tags"])).toBe(true);
+        if (h["video"] !== undefined) expect(typeof h["video"] === "string" && /^https?:\/\//.test(h["video"])).toBe(true);
+        expect(h["title"]).toBe(c.draft.title);
+        // The notes come after the header, untouched apart from line endings and trimming.
+        expect(md.slice(md.indexOf("\n---\n") + 5)).toBe(c.draft.notes === "" ? "" : `${c.draft.notes}\n`);
+      })
+    );
+  });
+
+  it("has a folder the site accepts, never one already taken", () => {
+    fc.assert(
+      fc.property(when, anyText, fc.array(fc.nat({ max: 3 }), { maxLength: 4 }), (at, title, extra) => {
+        const first = postDir(at, title, new Set());
+        const taken = new Set([first, ...extra.map((n) => `${first}-${String(n + 2)}`)]);
+        const next = postDir(at, title, taken);
+        expect(first).toMatch(POST_DIR);
+        expect(next).toMatch(POST_DIR);
+        expect(taken.has(next)).toBe(false);
+        expect(first.slice(0, 10)).toBe(localIso(at).slice(0, 10));
+      })
+    );
+  });
+
+  it("slugs like the site does", () => {
+    expect(slugify("Cello Scales: 2 octaves!")).toBe("cello-scales-2-octaves");
+    expect(slugify("Émigré")).toBe("emigre");
+    expect(slugify("!!!")).toBe("untitled");
+  });
+
+  it("refuses a missing title, a non-web video, and too many or too long tags", () => {
+    const ok: PostDraft = { title: "T", item: "x", itemName: "X", category: "C", tags: [], notes: "" };
+    expect(checkDraft({ ...ok, title: "  " })).toEqual({ ok: false, error: "A post needs a title." });
+    expect(checkDraft({ ...ok, video: "javascript:alert(1)" }).ok).toBe(false);
+    expect(checkDraft({ ...ok, tags: Array.from({ length: 11 }, (_, i) => `t${String(i)}`) }).ok).toBe(false);
+    expect(checkDraft({ ...ok, tags: ["x".repeat(41)] }).ok).toBe(false);
+    const c = checkDraft({ ...ok, tags: ["Cello", "cello", " "], video: " " });
+    expect(c.ok && c.draft.tags).toEqual(["Cello"]);
+    expect(c.ok && c.draft.video).toBeUndefined();
+  });
+
+  it("opens GitHub's new-file page with the post, or empty when it's too long for a link", () => {
+    const site = { owner: "me", repo: "my-site" };
+    const url = new URL(newFileUrl(site, "2026-12-14-hi", "---\ntitle: \"a&b\"\n---\n"));
+    expect(`${url.origin}${url.pathname}`).toBe("https://github.com/me/my-site/new/main");
+    expect(url.searchParams.get("filename")).toBe("posts/2026-12-14-hi/index.md");
+    expect(url.searchParams.get("value")).toBe('---\ntitle: "a&b"\n---\n');
+    expect(new URL(newFileUrl(site, "2026-12-14-hi", "x", false)).searchParams.has("value")).toBe(false);
+    expect(fitsInLink(site, "2026-12-14-hi", "x".repeat(MAX_LINK))).toBe(false);
+  });
+});
+
+describe("published posts in the log", () => {
+  const ev = (id: string, body: Partial<Extract<CycleEvent, { kind: "post-published" }>>): CycleEvent => ({
+    id,
+    at: `2026-12-14T10:00:0${id}Z`,
+    v: 1,
+    kind: "post-published",
+    itemId: "i1",
+    dir: "2026-12-14-cello",
+    title: "Cello",
+    item: "cello",
+    ...body,
+  });
+  it("keeps each folder once, skips malformed ones, and the item keeps its first slug", () => {
+    const state = reduce([
+      ev("1", {}),
+      ev("2", {}), // the same folder again
+      ev("3", { dir: "not a folder" }),
+      ev("4", { item: "Not A Slug" }),
+      ev("5", { dir: "2026-12-14-cello-2", item: "cello-renamed", entryId: "e9" }),
+    ]);
+    expect(state.posts.map((p) => [p.dir, p.item, p.entryId])).toEqual([
+      ["2026-12-14-cello", "cello", undefined],
+      ["2026-12-14-cello-2", "cello-renamed", "e9"],
+    ]);
+    expect(itemSlugFor(state.posts, "i1", "Cello (renamed)")).toBe("cello");
+    expect(itemSlugFor(state.posts, "other", "Piano Scales")).toBe("piano-scales");
+  });
+});
