@@ -16,8 +16,9 @@ const PLANS: readonly [BackupPlan, string][] = [
   ["weekly", "Once a week"],
 ];
 
-/** Asking for a plan. `current` is set when changing one already chosen. */
-export function backupChoiceHtml(current: BackupSettings | undefined, base: string): string {
+/** Asking for a plan. `current` is set when changing one already chosen. `inWalk`: story O7, the
+ * QuickStart's last step, inside its card, where Not now is the walkthrough's own answer. */
+export function backupChoiceHtml(current: BackupSettings | undefined, base: string, inWalk = false): string {
   const how = current?.how ?? "email";
   const plan = current?.plan ?? "daily";
   const radios = <T extends string>(name: string, opts: readonly (readonly [T, string, string?])[], on: T): string =>
@@ -29,7 +30,7 @@ export function backupChoiceHtml(current: BackupSettings | undefined, base: stri
       )
       .join("");
   return `
-    <section class="backup-choice" aria-labelledby="backup-title">
+    <section class="${inWalk ? "backup-walk" : "backup-choice"}" aria-labelledby="backup-title">
       <h2 id="backup-title">${current === undefined ? "Keep this safe" : "Your backup plan"}</h2>
       <p>Everything in cycle-in lives in this browser, on this device. A lost phone or a cleared browser loses it. A backup is one file, and takes a tap or two.</p>
       <form data-form="backup" class="backup-form">
@@ -38,7 +39,11 @@ export function backupChoiceHtml(current: BackupSettings | undefined, base: stri
           <small class="backup-note">Only when something has changed since your last backup.</small></fieldset>
         <p class="backup-actions">
           <button class="do primary" type="submit">Back up now</button>
-          <button type="button" class="do" data-action="${current === undefined ? "backup-later" : "backup-cancel"}">${current === undefined ? "Not now" : "Cancel"}</button>
+          ${
+            inWalk
+              ? `<button type="button" class="do" data-action="qs" data-qs="backup-later">Not now</button>`
+              : `<button type="button" class="do" data-action="${current === undefined ? "backup-later" : "backup-cancel"}">${current === undefined ? "Not now" : "Cancel"}</button>`
+          }
           <a href="${esc(base)}backup-help.html" target="_blank" rel="noopener">Filing backups in your email</a>
         </p>
       </form>

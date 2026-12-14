@@ -58,12 +58,18 @@ test("Ryan's water habit: two daily parts at 9 pm and 7 am, in one category (his
   ]);
   await expectNoViolations(page);
   await choose(page, "Add these");
+  // Story O7: the last step is a backup plan; Not now goes on, and the board waits until tomorrow.
+  await expect(heading(page)).toHaveText("Keep this safe");
+  await expect(page.locator(".quickstart nav").getByRole("button")).toHaveCount(0);
+  await expectNoViolations(page);
+  await choose(page, "Not now");
   await expect(heading(page)).toHaveText("You're set up");
   await expect(card(page)).toContainText("doesn't send reminders yet");
   await choose(page, "Go to my list");
 
   await expect(page.getByRole("link", { name: "Set out a glass of water" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Drink the glass of water" })).toBeVisible();
+  await expect(page.locator(".backup-choice")).toHaveCount(0);
   await page.reload();
   await expect(page.locator(".qs-card")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Drink the glass of water" })).toBeVisible();
@@ -95,6 +101,7 @@ test("a skill with a video: Start opens branching-video looping that part (O3b)"
   await card(page).getByLabel("To").fill("1:45");
   await choose(page, "Next");
   await choose(page, "Add these");
+  await choose(page, "Not now");
   await choose(page, "Go to my list");
 
   await page.getByRole("link", { name: "Cello" }).click();
@@ -147,6 +154,7 @@ test("Add these works where the page isn't a secure context (a phone on the dev 
   await card(page).locator('input[name="part-time-1"]').fill("07:00");
   await choose(page, "Next");
   await choose(page, "Add these");
+  await choose(page, "Not now");
   await expect(heading(page)).toHaveText("You're set up");
   await choose(page, "Go to my list");
   await expect(page.getByRole("link", { name: "Drink the glass of water" })).toBeVisible();

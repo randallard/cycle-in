@@ -507,6 +507,9 @@ td.what .change { color: var(--ink-2); margin-left: 0.25rem; }
 .backup-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
 .backup-actions a { color: var(--ink-2); font-size: 0.85rem; }
 .backup-choice button.do, .backup-due button.do { font-size: 0.85rem; padding: 0.45rem 0.8rem; }
+/* Story O7: the same question as the QuickStart's last step, inside its card. */
+.backup-walk p { color: var(--ink-2); }
+.qs-backed { font-weight: 600; }
 button.do.primary { border-color: #1f62b8; background: #1f62b8; color: #fff; }
 .backup-due { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0.6rem 0; padding: 0.5rem 0.9rem;
   background: var(--panel); border: 1px solid var(--line); border-radius: 0.75rem; }
