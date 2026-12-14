@@ -35,6 +35,9 @@ export interface Answers {
   inParts: boolean;
   parts: Part[];
   video?: VideoAnswer;
+  /** Story O9: the effort being started, and the categories already in use to put under it. */
+  effort?: string;
+  under: string[];
 }
 
 export type Step =
@@ -42,6 +45,8 @@ export type Step =
   | "bg-examples"
   | "bg-search"
   | "welcome"
+  | "effort"
+  | "effort-under"
   | "skill"
   | "skill-often"
   | "what"
@@ -85,14 +90,17 @@ export type WalkAction =
   /** Story O7: a backup was made from the walkthrough's last step. */
   | { type: "backed-up" }
   | { type: "back" }
-  | { type: "close" };
+  | { type: "close" }
+  /** Story O9: name the effort, then choose what goes under it. */
+  | { type: "effort"; name: string }
+  | { type: "under"; categories: string[] };
 
 export const MAX_NAME = 120;
 export const MAX_CATEGORY = 60;
 
 export const startWalk: Walk = {
   step: "welcome",
-  answers: { skillOften: "daily", taskOften: "daily", inParts: false, parts: [] },
+  answers: { skillOften: "daily", taskOften: "daily", inParts: false, parts: [], under: [] },
   back: [],
 };
 
@@ -101,6 +109,11 @@ export const startWalk: Walk = {
 export function beginWalk(hasPhoto: boolean): Walk {
   return hasPhoto ? startWalk : { ...startWalk, step: "background" };
 }
+
+/** Story O9: starting an effort opens straight on naming it, with no background or welcome. Its
+ * tasks are the walkthrough's own task steps ("Go straight to tasks"); "Research it first" joins
+ * with R1. */
+export const startEffort: Walk = { ...startWalk, step: "effort" };
 
 /** Steps the walkthrough can't leave by answering: it has finished or been put away. */
 export function finished(w: Walk): boolean {
@@ -151,6 +164,21 @@ export function walk(w: Walk, a: WalkAction): Walk {
       if (a.type === "walk") return go(w, "skill");
       if (a.type === "skip") return { ...w, step: "closed" };
       return w;
+    case "effort": {
+      if (a.type !== "effort") return w;
+      const effort = name(a.name, MAX_CATEGORY);
+      return effort === undefined ? w : go(w, "effort-under", { ...ans, effort });
+    }
+    case "effort-under": {
+      if (a.type !== "under") return w;
+      const under: string[] = [];
+      for (const c of a.categories) {
+        const n = name(c, MAX_CATEGORY);
+        if (n === undefined) return w;
+        if (n !== ans.effort && !under.includes(n)) under.push(n);
+      }
+      return go(w, "task", { ...ans, under, kind: "task" });
+    }
     case "skill":
       if (a.type === "no-skill") {
         const rest: Answers = { ...ans };
@@ -168,6 +196,8 @@ export function walk(w: Walk, a: WalkAction): Walk {
       if (a.type !== "what") return w;
       return go(w, a.kind === "task" ? "task" : a.kind === "video" ? "video" : "review", { ...ans, kind: a.kind });
     case "task": {
+      // Story O9: an effort can start with no task yet.
+      if (a.type === "skip" && ans.effort !== undefined) return go(w, "review", { ...ans, kind: "none" });
       if (a.type !== "task") return w;
       const task = name(a.name, MAX_CATEGORY);
       return task === undefined ? w : go(w, "task-often", { ...ans, task });
@@ -214,8 +244,16 @@ export function walk(w: Walk, a: WalkAction): Walk {
 
 // ── What the answers add ─────────────────────────────────────────────────────
 
+/** Story O9: what starting an effort says about category names (B2's events, as its arrange form
+ * writes them): the effort's label, and what goes under it. */
+export type Arrangement =
+  | { kind: "category-labeled"; category: string; label: "effort" }
+  | { kind: "category-placed"; category: string; parent: string };
+
 export interface Planned {
   items: ItemSeed[];
+  /** Written before the items (story O9). */
+  arrange: Arrangement[];
   /** C2's loop steps, written after the items they loop. */
   loops: { itemId: string; nodeId: string; playerUrl: string }[];
 }
@@ -238,6 +276,13 @@ export function partLink(playerBase: string, v: VideoAnswer, title: string): str
 export function plan(a: Answers, playerBase: string, newId: () => string): Planned {
   const items: ItemSeed[] = [];
   const loops: Planned["loops"] = [];
+  const arrange: Arrangement[] = [];
+  if (a.effort !== undefined) {
+    arrange.push({ kind: "category-labeled", category: a.effort, label: "effort" });
+    const under = [...a.under];
+    if (a.kind === "task" && a.task !== undefined && a.task !== a.effort && !under.includes(a.task)) under.push(a.task);
+    for (const c of under) arrange.push({ kind: "category-placed", category: c, parent: a.effort });
+  }
   const video = a.kind === "video" ? a.video : undefined;
 
   if (a.skill !== undefined || video !== undefined) {
@@ -272,7 +317,7 @@ export function plan(a: Answers, playerBase: string, newId: () => string): Plann
       });
     }
   }
-  return { items, loops };
+  return { items, arrange, loops };
 }
 
 function rangeOf(v: VideoAnswer): { start?: number; end?: number } {

@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 const card = (page: Page) => page.locator(".qs-card");
-const heading = (page: Page) => card(page).getByRole("heading");
+const heading = (page: Page) => card(page).getByRole("heading").first();
 const choose = (page: Page, name: string) => card(page).getByRole("button", { name, exact: true }).click();
 
 async function expectNoViolations(page: Page): Promise<void> {

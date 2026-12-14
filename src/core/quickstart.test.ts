@@ -4,7 +4,7 @@ import fc from "fast-check";
 import type { CycleEvent } from "./events";
 import { startLink } from "./loop";
 import type { Walk, WalkAction } from "./quickstart";
-import { beginWalk, finished, parseTime, plan, startWalk, walk, youtubeId } from "./quickstart";
+import { beginWalk, finished, parseTime, plan, startEffort, startWalk, walk, youtubeId } from "./quickstart";
 import { reduce } from "./reduce";
 
 const PLAYER = "https://randallard.github.io/branching-video/player.html";
@@ -39,6 +39,8 @@ const action: fc.Arbitrary<WalkAction> = fc.oneof(
     { type: "bg-chosen", how: "search" }
   ),
   text.map((name): WalkAction => ({ type: "skill", name })),
+  text.map((name): WalkAction => ({ type: "effort", name })),
+  fc.array(fc.oneof(text, fc.constantFrom("Yoga", "Limber")), { maxLength: 3 }).map((categories): WalkAction => ({ type: "under", categories })),
   text.map((name): WalkAction => ({ type: "task", name })),
   often.map((o): WalkAction => ({ type: "often", often: o })),
   fc.oneof(fc.constant(ID), text).map((id): WalkAction => ({ type: "video", id })),
@@ -51,8 +53,8 @@ const action: fc.Arbitrary<WalkAction> = fc.oneof(
 const run = (actions: readonly WalkAction[], from: Walk = startWalk): Walk => actions.reduce(walk, from);
 /** From either start: the welcome (a device with a photo) or story M3's background step. */
 const reachable = fc
-  .tuple(fc.boolean(), fc.array(action, { maxLength: 25 }))
-  .map(([hasPhoto, as]) => run(as, beginWalk(hasPhoto)));
+  .tuple(fc.constantFrom("photo", "no-photo", "effort"), fc.array(action, { maxLength: 25 }))
+  .map(([from, as]) => run(as, from === "effort" ? startEffort : beginWalk(from === "photo")));
 
 /** A walkthrough answered all the way through with valid answers, any branch, possibly with some
  * going back on the way (which keeps answers, so the finish is the same). */
@@ -133,6 +135,8 @@ describe("the walkthrough reducer (O1–O3)", () => {
       "bg-examples": { type: "bg-chosen", how: "example" },
       "bg-search": { type: "bg-chosen", how: "search" },
       welcome: { type: "walk" },
+      effort: { type: "effort", name: "Staying limber" },
+      "effort-under": { type: "under", categories: [] },
       skill: { type: "skill", name: "Cello" },
       "skill-often": { type: "often", often: "daily" },
       what: { type: "what", kind: "none" },
@@ -340,6 +344,52 @@ describe("reading what was typed", () => {
     fc.assert(
       fc.property(fc.integer({ min: 0, max: 600 }), fc.integer({ min: 0, max: 59 }), (m, s) => {
         expect(parseTime(`${String(m)}:${String(s).padStart(2, "0")}`)).toBe(m * 60 + s);
+      })
+    );
+  });
+});
+
+describe("starting an effort (O9)", () => {
+  const effortRun = (as: WalkAction[]) => run(as, startEffort);
+  it("labels the effort, and puts what was chosen and the new task under it, through B2's own events", () => {
+    const w = effortRun([
+      { type: "effort", name: " Staying limber " },
+      { type: "under", categories: ["Yoga", "Yoga", "Staying limber"] },
+      { type: "task", name: "Morning stretch" },
+      { type: "often", often: "weekly" },
+    ]);
+    expect(w.step).toBe("review");
+    let n = 0;
+    const p = plan(w.answers, PLAYER, () => `id${String(n++)}`);
+    expect(p.arrange).toEqual([
+      { kind: "category-labeled", category: "Staying limber", label: "effort" },
+      { kind: "category-placed", category: "Yoga", parent: "Staying limber" },
+      { kind: "category-placed", category: "Morning stretch", parent: "Staying limber" },
+    ]);
+    const events: CycleEvent[] = [...p.arrange, ...p.items.map((item) => ({ kind: "item-added" as const, item }))].map(
+      (body, i) => ({ ...body, id: `e${String(i)}`, at: `2026-12-14T10:00:0${String(i)}Z`, v: 1 as const })
+    );
+    const state = reduce(events);
+    expect(state.categories.byName["Staying limber"]?.label).toBe("effort");
+    expect(state.categories.byName["Morning stretch"]?.parent).toBe("Staying limber");
+    expect(state.categories.byName["Yoga"]?.parent).toBe("Staying limber");
+  });
+  it("can start with no task yet, and adds no items then", () => {
+    const w = effortRun([{ type: "effort", name: "Staying limber" }, { type: "under", categories: [] }, { type: "skip" }]);
+    expect(w.step).toBe("review");
+    const p = plan(w.answers, PLAYER, () => "x");
+    expect(p.items).toEqual([]);
+    expect(p.arrange).toEqual([{ kind: "category-labeled", category: "Staying limber", label: "effort" }]);
+  });
+  it("refuses an empty or too-long name, and a name under it that's too long", () => {
+    for (const bad of ["", "  ", "x".repeat(61)]) expect(walk(startEffort, { type: "effort", name: bad })).toBe(startEffort);
+    const named = effortRun([{ type: "effort", name: "Limber" }]);
+    expect(walk(named, { type: "under", categories: ["x".repeat(61)] })).toBe(named);
+  });
+  it("the core walkthrough's plan says nothing about efforts", () => {
+    fc.assert(
+      fc.property(completed, (w) => {
+        expect(plan(w.answers, PLAYER, () => "x").arrange).toEqual([]);
       })
     );
   });

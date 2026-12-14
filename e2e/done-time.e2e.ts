@@ -49,7 +49,7 @@ test("Done logs five minutes, the menu chooses the time, and logged time isn't c
 
   // Start, then the menu offers "since Start"; other… takes any minutes.
   await page.getByRole("link", { name: "Stretch" }).click();
-  await page.getByRole("button", { name: "Start" }).click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
   await page.getByRole("button", { name: "Choose how long Stretch took" }).click();
   await expect(page.getByRole("button", { name: /since Start · 1m/ })).toBeVisible();
   await page.getByRole("button", { name: "other…" }).click();

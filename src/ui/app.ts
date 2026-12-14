@@ -19,12 +19,15 @@ import { dayKey, fromDayKey, isDayKey } from "../core/time";
 import type { BvStep, Cadence, ItemState, LogEntryState, State } from "../core/types";
 import { CADENCE_KINDS, isCadenceKind } from "../core/types";
 import { newId } from "../shell/ids";
+import type { DeviceStep, QuickStartId, WhatNextSettings } from "../core/whatnext";
+import { DEVICE_STEPS, QUICK_STARTS, parseWhatNext, showWhatNext, whatNext } from "../core/whatnext";
+import { deviceHtml, whatNextHtml, type WhatNextPlace } from "./whatnext";
 import type { EventStore } from "../shell/storage";
 import { checkinFields, checkinShows } from "../core/checkin";
 import { loopLink, startLink } from "../core/loop";
 import { DEFAULT_CONFIG } from "../core/config";
 import type { Planned, Walk, WalkAction } from "../core/quickstart";
-import { MAX_CATEGORY, beginWalk, parseTime, plan, walk, youtubeId } from "../core/quickstart";
+import { MAX_CATEGORY, beginWalk, parseTime, plan, startEffort, walk, youtubeId } from "../core/quickstart";
 import type { BackgroundHow } from "../core/quickstart";
 import { exampleByKey } from "../core/photosearch";
 import { PHOTOS_FORMAT, formatOf } from "../core/photobundle";
@@ -105,11 +108,17 @@ interface UiState {
   backupPlanOpen: boolean;
   /** Story O7: what the walkthrough's backup step did, for its last screen. */
   quickBackup?: string;
+  /** Story O8: the What next? card opened from the top bar (it shows even when put away). */
+  whatNextOpen: boolean;
+  /** Story O10: moving to another device, while it's open: its steps and where it is. */
+  device?: { steps: DeviceStep[]; at: number; error: string };
 }
 
 /** Story K1: this device's backup plan and last backup, and "Not now" before one is chosen.
  * Settings of this browser, not facts for the log. */
 const BACKUP_KEY = "cycle-in.backup";
+/** Story O8: quick starts finished on this device, and whether the card was put away. */
+const WHAT_NEXT_KEY = "cycle-in.what-next";
 const BACKUP_PENDING_KEY = "cycle-in.backup-pending";
 
 function readKey(key: string): string | undefined {
@@ -214,9 +223,15 @@ export async function startApp(
     bgSearch: SEARCH_START,
     bgAdding: false,
     backupPlanOpen: false,
+    whatNextOpen: false,
   };
   let backup: BackupSettings | undefined = parseSettings(readKey(BACKUP_KEY));
   let backupPending = parsePending(readKey(BACKUP_PENDING_KEY));
+  let whatNextSettings: WhatNextSettings = parseWhatNext(readKey(WHAT_NEXT_KEY));
+  const saveWhatNext = (next: WhatNextSettings): void => {
+    whatNextSettings = next;
+    writeKey(WHAT_NEXT_KEY, JSON.stringify(next));
+  };
   /** Story M3: the walkthrough opens on choosing a background, unless this device has a photo. */
   const firstStep = (): Walk => beginWalk(backdrop === undefined || backdrop.has());
   // Story O1: an empty cycle-in opens on the welcome, until it has been answered once.
@@ -677,6 +692,16 @@ export async function startApp(
       renderQuickstart(ui.quick);
       return;
     }
+    if (ui.device !== undefined) {
+      const d = ui.device;
+      root.innerHTML = deviceHtml(d.steps[d.at] ?? "backup", d.at === 0, {
+        address: new URL(import.meta.env.BASE_URL, location.href).href,
+        hasPlan: backup !== undefined,
+        error: d.error,
+      });
+      root.querySelector<HTMLElement>(".qs-card button.primary")?.focus();
+      return;
+    }
     if (location.hash === "#history") {
       renderHistory(now);
       return;
@@ -754,6 +779,7 @@ export async function startApp(
             ${focusNav}
             <a href="#history">History</a>
             <button data-action="open-quickstart">QuickStart</button>
+            <button data-action="whatnext-show">What next?</button>
             <button data-action="open-add">Add item…</button>
             <button data-action="open-background">Background…</button>
             <button data-action="peek" class="peek-btn" title="See the whole photo until your next tap">Peek</button>
@@ -768,6 +794,7 @@ export async function startApp(
         </div>
         ${statusHtml()}
         ${backupBlock(now)}
+        ${ui.whatNextOpen ? whatNextCard("opened") : showWhatNext(state, whatNextSettings) ? whatNextCard("board") : ""}
         ${addForm(cats)}
         ${
           anyItems || state.logEntries.length > 0
@@ -787,6 +814,35 @@ export async function startApp(
   }
 
   /** Story K1: the plan question, or the line saying a backup is due, or nothing. */
+  /** Story O8: the What next? card, with what's done from the log and this device's settings. */
+  function whatNextCard(place: WhatNextPlace): string {
+    const entries = whatNext(state, whatNextSettings);
+    return entries.length > 0 ? whatNextHtml(entries, place) : "";
+  }
+
+  /** Story O10: open moving to another device, at its first step. The photos step only shows when
+   * this device has photos. */
+  function startQuickStart(id: QuickStartId): void {
+    if (id !== "device" && id !== "effort") return; // the others aren't built yet, and aren't on the card
+    closeForms();
+    delete ui.quick;
+    delete ui.quickAdded;
+    delete ui.quickBackup;
+    ui.whatNextOpen = false;
+    if (id === "effort") {
+      // Story O9: the walkthrough, opened on naming an effort.
+      delete ui.device;
+      ui.quick = startEffort;
+      ui.quickRows = 1;
+      ui.quickError = "";
+      render();
+      return;
+    }
+    const has = backdrop?.has() ?? false;
+    ui.device = { steps: DEVICE_STEPS.filter((st) => st !== "photos" || has), at: 0, error: "" };
+    render();
+  }
+
   function backupBlock(now: Date): string {
     const count = changeCount(events);
     if (ui.backupPlanOpen || askForPlan(backup, backupPending, count, now)) {
@@ -802,8 +858,12 @@ export async function startApp(
     const count = changeCount(events);
     const sent = await sendBackup(serializeBundle(events, now.toISOString()), s.how, now);
     const inWalk = ui.quick?.step === "backup";
+    const device = ui.device;
     if (sent === "cancelled") {
-      if (inWalk) {
+      if (device !== undefined) {
+        device.error = "No backup made. Back up when you're ready.";
+        render();
+      } else if (inWalk) {
         ui.quickError = "No backup made. Back up now when you're ready, or choose Not now.";
         render();
       } else say("No backup made. Back up whenever you're ready.");
@@ -817,14 +877,20 @@ export async function startApp(
         : s.how === "email"
           ? "Backup saved as a file. Attach it to the email that just opened, and send it to yourself."
           : "Backup saved as a file. Move it into a folder you sync.";
-    if (inWalk) {
+    if (device !== undefined) {
+      // Story O10: backed up, so on to the other device's steps.
+      ui.device = { ...device, at: device.at + 1, error: "" };
+      ui.status = told;
+      ui.statusError = false;
+      render();
+    } else if (inWalk) {
       ui.quickBackup = told;
       answer({ type: "backed-up" }, "");
     } else say(told);
   }
 
   function renderQuickstart(w: Walk): void {
-    const planned = w.step === "done" ? (ui.quickAdded ?? { items: [], loops: [] }) : plan(w.answers, DEFAULT_CONFIG.playerBase, () => "preview");
+    const planned = w.step === "done" ? (ui.quickAdded ?? { items: [], arrange: [], loops: [] }) : plan(w.answers, DEFAULT_CONFIG.playerBase, () => "preview");
     root.innerHTML = quickstartHtml(w, {
       rows: ui.quickRows,
       error: ui.quickError,
@@ -833,6 +899,8 @@ export async function startApp(
       search: ui.bgSearch,
       adding: ui.bgAdding,
       backupNote: w.step === "done" ? ui.quickBackup : undefined,
+      categories: categoriesOf(state),
+      whatNext: w.step === "done" ? whatNextCard("walk") : "",
     });
     // Each step's first field, or else its first button, takes the focus, so the keyboard (and a
     // screen reader) starts on the question.
@@ -859,6 +927,8 @@ export async function startApp(
       ui.quick = next;
       markQuickstartSeen();
       void dispatch(
+        // Story O9: the effort and its arrangement first, so the items land under it.
+        ...p.arrange.map((x): EventInput => x),
         ...p.items.map((item): EventInput => ({ kind: "item-added", item })),
         ...p.loops.map((l): EventInput => ({ kind: "loop-step-set", ...l }))
       );
@@ -1756,6 +1826,49 @@ export async function startApp(
         ui.backupPlanOpen = false;
         render();
         break;
+      case "whatnext-show":
+        closeForms();
+        ui.whatNextOpen = true;
+        render();
+        root.querySelector<HTMLElement>(".what-next h2")?.scrollIntoView({ block: "nearest" });
+        break;
+      case "whatnext-close":
+        ui.whatNextOpen = false;
+        render();
+        break;
+      case "whatnext-dismiss":
+        saveWhatNext({ ...whatNextSettings, dismissed: true });
+        say("Put away. What next? is always at the top.");
+        break;
+      case "whatnext-start": {
+        const id = QUICK_STARTS.find((q) => q.id === target.dataset["qsid"])?.id;
+        if (id !== undefined) startQuickStart(id);
+        break;
+      }
+      case "device": {
+        const d = ui.device;
+        const step = target.dataset["step"];
+        if (d === undefined) break;
+        if (step === "close") {
+          delete ui.device;
+          say("Another device: stopped. It's under What next? whenever you want it.");
+        } else if (step === "back") {
+          ui.device = { ...d, at: Math.max(0, d.at - 1), error: "" };
+          render();
+        } else if (step === "next") {
+          ui.device = { ...d, at: Math.min(d.steps.length - 1, d.at + 1), error: "" };
+          render();
+        } else if (step === "backup") {
+          void doBackup(backup ?? { how: "email", plan: "daily" });
+        } else if (step === "photos") {
+          backdrop?.open();
+        } else if (step === "finish") {
+          delete ui.device;
+          saveWhatNext({ ...whatNextSettings, done: [...new Set([...whatNextSettings.done, "device" as const])] });
+          say("Another device: done. Import the newest backup there whenever it falls behind.");
+        }
+        break;
+      }
       case "backup-later":
         backupPending = { notNow: dayKey(now) };
         writeKey(BACKUP_PENDING_KEY, JSON.stringify(backupPending));
@@ -1899,6 +2012,11 @@ export async function startApp(
           void searchBackground(q);
         }
       } else if (step === "skill") answer({ type: "skill", name: str("skill") }, "Type the skill, or choose Not right now.");
+      else if (step === "effort") answer({ type: "effort", name: str("effort") }, `Name the effort in a few words, at most ${String(MAX_CATEGORY)} characters.`);
+      else if (step === "effort-under") {
+        const categories = new FormData(form).getAll("under").filter((v): v is string => typeof v === "string");
+        answer({ type: "under", categories }, "");
+      }
       else if (step === "task") answer({ type: "task", name: str("task") }, "Type the task in a few words.");
       else if (step === "task-parts") {
         const parts = partsOf(data, ui.quickRows);

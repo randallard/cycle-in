@@ -392,7 +392,7 @@ html[data-bg="frost"] { --ink: #f1f3f5; --ink-2: #dde2e6; --ink-3: #ced5db; --ov
   html[data-bg="frost"] { --ink: #0f141a; --ink-2: #262e37; --ink-3: #323b46; --overdue: #7a3a00; --frost-alpha: 30%; }
 }
 html[data-bg="frost"] :is(.panel, .balance, .card:not(.overdue), .firstrun, .qs-card, .tile, .panelbox, .segctl,
-  .top, .status:not(:empty), footer.page, .filters, .inline-form, .backup-choice, .backup-due) {
+  .top, .status:not(:empty), footer.page, .filters, .inline-form, .backup-choice, .backup-due, .what-next:not(.qs-card .what-next)) {
   background: color-mix(in srgb, var(--panel) var(--frost-alpha), transparent);
   -webkit-backdrop-filter: blur(3px) var(--frost-shift);
   backdrop-filter: blur(3px) var(--frost-shift);
@@ -514,3 +514,24 @@ button.do.primary { border-color: #1f62b8; background: #1f62b8; color: #fff; }
 .backup-due { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0.6rem 0; padding: 0.5rem 0.9rem;
   background: var(--panel); border: 1px solid var(--line); border-radius: 0.75rem; }
 .backup-due span { margin-right: auto; }
+
+/* Story O8: What next?, on the board and on the QuickStart's last screen. O10's steps. */
+.what-next { margin: 0.75rem 0; padding: 1rem 1.1rem; background: var(--panel); border: 1px solid var(--line); border-radius: 0.75rem; }
+.qs-card .what-next { margin: 1.2rem 0 0; padding: 0.9rem 0 0; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+.what-next h2 { margin: 0 0 0.3rem; font-size: 1.05rem; }
+.what-next > p { color: var(--ink-2); margin: 0 0 0.5rem; font-size: 0.9rem; }
+.what-next ul { list-style: none; margin: 0; padding: 0; }
+.what-next li { display: flex; align-items: center; gap: 0.8rem; padding: 0.6rem 0; border-top: 1px solid var(--line); }
+.what-next .wn-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+.what-next .wn-text span, .what-next .wn-text small { color: var(--ink-2); font-size: 0.85rem; }
+.what-next li button.do { flex: none; font-size: 0.85rem; padding: 0.45rem 0.9rem; }
+.what-next .wn-foot { margin: 0.6rem 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.what-next .wn-foot small { color: var(--ink-2); }
+.qs-steps { margin: 0.4rem 0 0.8rem; padding-left: 1.3rem; }
+.qs-steps li { margin: 0.35rem 0; }
+.qs-steps a { color: var(--ink); overflow-wrap: anywhere; }
+/* Story O9: what goes under a new effort. */
+.qs-under { border: 1px solid var(--line); border-radius: 0.5rem; margin: 0 0 0.8rem; padding: 0.4rem 0.75rem 0.6rem; }
+.qs-under legend { color: var(--ink-2); font-size: 0.85rem; }
+.qs-form label.qs-check { flex-direction: row; align-items: center; gap: 0.6rem; margin: 0.2rem 0; font-size: 0.95rem; color: var(--ink); min-height: 2.25rem; }
+.qs-form label.qs-check input { width: 1.15rem; height: 1.15rem; flex: none; margin: 0; padding: 0; }
