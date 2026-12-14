@@ -244,6 +244,25 @@ export function reduce(events: readonly CycleEvent[]): State {
       case "category-renamed":
         categoryEvents.push(e);
         break;
+      case "post-published": {
+        // Story W2 (ADR-0042): kept if it's well formed; a folder already recorded is the same post.
+        const dir: unknown = e.dir;
+        const title: unknown = e.title;
+        const item: unknown = e.item;
+        const entryId: unknown = e.entryId;
+        if (
+          typeof e.itemId === "string" &&
+          typeof dir === "string" &&
+          /^\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(dir) &&
+          typeof title === "string" &&
+          typeof item === "string" &&
+          /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(item) &&
+          !state.posts.some((p) => p.dir === dir)
+        ) {
+          state.posts.push({ itemId: e.itemId, dir, title, item, at: e.at, ...(typeof entryId === "string" ? { entryId } : {}) });
+        }
+        break;
+      }
       case "site-set": {
         const repo: unknown = e.repo;
         if (repo === undefined || typeof repo === "string") siteRepos.push(repo);

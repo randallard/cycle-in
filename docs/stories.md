@@ -958,7 +958,7 @@ no server and no password in cycle-in.*
   prefilled-file links with no token (as R2 decided for effort repos). Its posts are never in the
   cycle-in repo, which forks copy.
 
-### W2. Publish a post: Proposed 2026-12-13, after W1
+### W2. Publish a post: Built 2026-12-14 (ADR-0042), after W1
 *As Ryan, I want to publish an item or one of its check-ins as a post, see exactly what will be
 public first, and have it on my site in one commit.*
 - **Publish** on an item, or on one check-in, opens a preview of the post: title, category, tags,
@@ -969,6 +969,10 @@ public first, and have it on my site in one commit.*
   gathers them.
 - **cycle-in records that it was published** (an event with the post's path), so the item shows
   "published" and links to the post. Nothing is ever published without this step.
+- *Built 2026-12-14:* the preview shows the fields and the exact file; the post is recorded when Ryan
+  presses "I've committed it" (ADR-0042), not on opening GitHub. The video shows as its link in the
+  preview; the site embeds it. A post too long for a link is copied and pasted instead. Images wait
+  for W3.
 
 ### W3. Images for a post, with the location taken out: Proposed 2026-12-13, with W2
 *As Ryan, I want to add photos to a post from my phone, without my location going public.*

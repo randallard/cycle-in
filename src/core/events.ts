@@ -98,6 +98,10 @@ export type CycleEvent = EventBase &
     /** Story W1 (ADR-0035): your public site's repo, by its GitHub address. Left out, there's no
      * site. The last one wins. */
     | { kind: "site-set"; repo?: string }
+    /** Story W2 (ADR-0042): a post on the public site, recorded once the person says it's committed.
+     * `dir` is its folder under `posts/`, `item` its item slug on the site; `entryId` is the check-in
+     * it was made from, if any. */
+    | { kind: "post-published"; itemId: string; dir: string; title: string; item: string; entryId?: string }
   );
 
 /** Deterministic total order: primary `at` (ISO strings sort chronologically),

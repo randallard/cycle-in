@@ -21,8 +21,10 @@ import { CADENCE_KINDS, isCadenceKind } from "../core/types";
 import { newId } from "../shell/ids";
 import type { Guide, QuickStartId, WhatNextSettings } from "../core/whatnext";
 import { DEVICE_STEPS, QUICK_STARTS, SITE_STEPS, parseWhatNext, showWhatNext, whatNext } from "../core/whatnext";
-import { parseSite, pagesUrl } from "../core/site";
+import { parseSite, pagesUrl, postUrl } from "../core/site";
 import { guideHtml, whatNextHtml, type WhatNextPlace } from "./whatnext";
+import { postsHtml, publishHtml, type PublishUi } from "./publish";
+import { checkDraft, fitsInLink, itemSlugFor, localIso, newFileUrl, postDir, postMarkdown } from "../core/post";
 import type { EventStore } from "../shell/storage";
 import { checkinFields, checkinShows } from "../core/checkin";
 import { loopLink, startLink } from "../core/loop";
@@ -114,6 +116,8 @@ interface UiState {
   /** Stories O10 and O11: a quick start that's a few screens of steps, while it's open: which one,
    * its steps, and where it is. */
   guide?: Guide & { at: number; error: string };
+  /** Story W2: publishing an item or one of its check-ins, while it's open. */
+  publish?: PublishUi;
 }
 
 /** Story K1: this device's backup plan and last backup, and "Not now" before one is chosen.
@@ -1134,7 +1138,12 @@ export async function startApp(
       )}${
         editing
           ? editEntryForm(l)
-          : ` <button class="do small" data-action="edit-entry" data-entry="${esc(l.id)}" aria-label="Edit ${esc(entryWhat(l))}">edit</button>`
+          : ` <button class="do small" data-action="edit-entry" data-entry="${esc(l.id)}" aria-label="Edit ${esc(entryWhat(l))}">edit</button>${
+              // Story W2: a check-in with something to say can be its own post.
+              l.link !== undefined || l.notes !== undefined
+                ? ` <button class="do small" data-action="publish-open" data-item="${esc(item.id)}" data-entry="${esc(l.id)}" aria-label="Publish ${esc(entryWhat(l))}">publish</button>`
+                : ""
+            }${state.posts.some((p) => p.entryId === l.id) ? ` <span class="chip">published</span>` : ""}`
       }</li>`;
     };
     const steps = item.bvSource?.steps ?? [];
@@ -1268,11 +1277,14 @@ export async function startApp(
             ${holdVerb}
             <button class="do" data-action="open-log" data-item="${esc(item.id)}">Log time…</button>
             <button class="do" data-action="open-cadence" data-item="${esc(item.id)}">Change cadence…</button>
+            <button class="do" data-action="publish-open" data-item="${esc(item.id)}">Publish…</button>
             ${archiveVerb}
           </div>
           ${doneMenuFor(item)}
           ${verbsFor(item)}
         </section>
+        ${publishPanel(item)}
+        ${postsHtml(state.posts.filter((p) => p.itemId === item.id), state.site)}
         ${stepsPanel(item)}
         <section class="panel">
           <header>
@@ -1291,6 +1303,30 @@ export async function startApp(
           ${visitList(deriveVisits(events).get(item.id) ?? [])}
         </section>
       </div>`;
+  }
+
+  /** Story W2: the publish form or preview for this item, while it's open. */
+  function publishPanel(item: ItemState): string {
+    const p = ui.publish;
+    if (p?.itemId !== item.id) return "";
+    return publishHtml(p, state.site, p.entryId !== undefined ? "this check-in" : item.name);
+  }
+
+  /** Story W2: what a new post starts with: the item's name, or for a check-in its note; the
+   * check-in's link, or the item's own YouTube video. */
+  function publishStart(item: ItemState, entryId: string | undefined): PublishUi {
+    const entry = entryId !== undefined ? state.logEntries.find((l) => l.id === entryId) : undefined;
+    const videoId = item.bvSource?.steps[0]?.videoId;
+    const video = entry?.link ?? (videoId !== undefined ? `https://youtu.be/${videoId}` : "");
+    const note = entry?.notes ?? "";
+    const title = entry !== undefined && note !== "" ? `${item.name}: ${note.length > 60 ? `${note.slice(0, 57)}…` : note}` : item.name;
+    return {
+      itemId: item.id,
+      ...(entryId !== undefined ? { entryId } : {}),
+      stage: "edit",
+      fields: { title, tags: "", video, notes: note },
+      error: "",
+    };
   }
 
   function renderHistory(now: Date): void {
@@ -1441,6 +1477,7 @@ export async function startApp(
     delete ui.logPanelCat;
     delete ui.doneMenu;
     delete ui.editEntry;
+    delete ui.publish;
     ui.addOpen = false;
   }
 
@@ -1840,6 +1877,60 @@ export async function startApp(
         ui.backupPlanOpen = false;
         render();
         break;
+      case "publish-open": {
+        const item = itemId !== undefined ? state.items[itemId] : undefined;
+        if (item === undefined) break;
+        closeForms();
+        ui.publish = publishStart(item, target.dataset["entry"]);
+        render();
+        root.querySelector<HTMLElement>(".publish input, .publish button.primary")?.focus();
+        break;
+      }
+      case "publish-cancel":
+        delete ui.publish;
+        say("Nothing published.");
+        break;
+      case "publish-edit":
+        if (ui.publish !== undefined) {
+          ui.publish = { ...ui.publish, stage: "edit", error: "" };
+          render();
+        }
+        break;
+      case "publish-opened":
+        // The link opens GitHub in a new tab; nothing is recorded until "I've committed it".
+        break;
+      case "publish-copy": {
+        const v = ui.publish?.preview;
+        if (v === undefined) break;
+        void navigator.clipboard.writeText(v.markdown).then(
+          () => {
+            say("Copied. Paste it into GitHub's editor, then commit.");
+          },
+          () => {
+            say("Couldn't copy here. Open “The file” above and copy it from there.", true);
+          }
+        );
+        break;
+      }
+      case "publish-done": {
+        const p = ui.publish;
+        const v = p?.preview;
+        const site = state.site;
+        if (p === undefined || v === undefined || site === undefined) break;
+        const item = state.items[p.itemId];
+        delete ui.publish;
+        ui.status = `Recorded. Your post will be at ${postUrl(site, v.dir)} in a minute or two.`;
+        ui.statusError = false;
+        void dispatch({
+          kind: "post-published",
+          itemId: p.itemId,
+          dir: v.dir,
+          title: v.title,
+          item: itemSlugFor(state.posts, p.itemId, item?.name ?? v.title),
+          ...(p.entryId !== undefined ? { entryId: p.entryId } : {}),
+        });
+        break;
+      }
       case "whatnext-show":
         closeForms();
         ui.whatNextOpen = true;
@@ -2006,6 +2097,54 @@ export async function startApp(
         : undefined;
     };
     const now = new Date();
+
+    if (kind === "publish") {
+      // Story W2: the preview, built exactly as it will be committed.
+      const p = ui.publish;
+      const site = state.site;
+      const item = p !== undefined ? state.items[p.itemId] : undefined;
+      if (p === undefined || site === undefined || item === undefined) return;
+      const fields = { title: str("title"), tags: str("tags"), video: str("video"), notes: form.querySelector("textarea")?.value ?? "" };
+      const c = checkDraft({
+        title: fields.title,
+        item: itemSlugFor(state.posts, item.id, item.name),
+        itemName: item.name,
+        category: item.category,
+        tags: fields.tags.split(","),
+        video: fields.video,
+        notes: fields.notes,
+      });
+      if (!c.ok) {
+        ui.publish = { ...p, fields, error: c.error };
+        render();
+        return;
+      }
+      const now = new Date();
+      const date = localIso(now);
+      const dir = postDir(now, c.draft.title, new Set(state.posts.map((x) => x.dir)));
+      const markdown = postMarkdown(c.draft, date);
+      const fits = fitsInLink(site, dir, markdown);
+      ui.publish = {
+        ...p,
+        fields,
+        stage: "preview",
+        error: "",
+        preview: {
+          dir,
+          date,
+          markdown,
+          url: newFileUrl(site, dir, markdown, fits),
+          fits,
+          title: c.draft.title,
+          category: c.draft.category,
+          tags: c.draft.tags,
+          ...(c.draft.video !== undefined ? { video: c.draft.video } : {}),
+          notes: c.draft.notes,
+        },
+      };
+      render();
+      return;
+    }
 
     if (kind === "site") {
       // Story W1 (ADR-0035): the site's repo, into the log; O11 goes on to naming the site.

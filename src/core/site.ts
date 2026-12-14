@@ -42,7 +42,13 @@ export function parseSite(text: string): Site | undefined {
 
 export const repoUrl = (s: Site): string => `https://github.com/${s.owner}/${s.repo}`;
 /** Where GitHub Pages serves a project repo. A custom domain (site.yaml's `url`) isn't known here. */
-export const pagesUrl = (s: Site): string => `https://${s.owner.toLowerCase()}.github.io/${s.repo}/`;
+export const pagesUrl = (s: Site): string => {
+  const host = `${s.owner.toLowerCase()}.github.io`;
+  // A repo named after the host is the owner's user site, served at the root (as the site's own paths do).
+  return s.repo.toLowerCase() === host ? `https://${host}/` : `https://${host}/${s.repo}/`;
+};
+/** A post's page on the site. */
+export const postUrl = (s: Site, dir: string): string => `${pagesUrl(s)}posts/${dir}/`;
 /** GitHub's editor on the site's settings file. */
 export const settingsUrl = (s: Site): string => `${repoUrl(s)}/edit/main/site.yaml`;
 /** GitHub's "Use this template" page for the site template. */
