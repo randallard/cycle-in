@@ -1,7 +1,7 @@
 # ADR-0031: Photos live in their own IndexedDB database, outside the event log, the bundle and the repo
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-13
-- Deciders: Claude, building story M1; for Ryan to accept. The direction comes from the Epic M
+- Deciders: Claude, building story M1; accepted by Ryan 2026-12-14. The direction comes from the Epic M
   journal ([2026-12-13 (13)](../journal/2026-12-13-13-epic-m-a-photo-behind-the-app.md)): photos are
   stored in IndexedDB, never in the repo or the event log.
 
