@@ -583,3 +583,6 @@ button.do.primary { border-color: #1f62b8; background: #1f62b8; color: #fff; }
 .pub-photos { grid-template-columns: minmax(0, 1fr); }
 .pub-photo { grid-template-columns: 4.5rem minmax(0, 1fr); }
 .pub-add input { width: 100%; box-sizing: border-box; }
+
+/* Story O13: the items to choose from for a first post. */
+.qs-choices { list-style: none; padding: 0; margin: 0.5rem 0 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }

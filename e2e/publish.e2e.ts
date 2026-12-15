@@ -208,3 +208,36 @@ test("photos: cleaned on the device, described, and saved with the post for one 
   await pub(page).getByRole("button", { name: "I've committed it" }).click();
   await expect(status(page)).toContainText("posts/2026-12-14-cello/");
 });
+
+test("publish your first post (O13): offered once there's a site, choose an item, publish it, and it's ticked", async ({ page }) => {
+  const wn = page.locator("section.what-next");
+  await page.locator(".top nav").getByRole("button", { name: "What next?" }).click();
+  await expect(wn.locator("li b")).not.toContainText(["Publish your first post"]);
+  await wn.getByRole("button", { name: "Close" }).click();
+
+  await setSite(page);
+  await page.locator(".top nav").getByRole("button", { name: "What next?" }).click();
+  await expect(wn.locator("li b").last()).toHaveText("Publish your first post");
+  await wn.getByRole("button", { name: "Start: Publish your first post" }).click();
+  const card = page.locator(".qs-card");
+  await expect(card.getByRole("heading", { level: 2 })).toHaveText("Publish your first post");
+  await expect(card.getByRole("link", { name: "https://someone.github.io/my-cycle-in/" })).toBeVisible();
+  await noViolations(page);
+  // Close keeps it on the card.
+  await page.locator(".quickstart nav").getByRole("button", { name: "Close" }).click();
+  await expect(status(page)).toHaveText("Your first post: stopped. It's under What next? whenever you want it.");
+
+  await page.locator(".top nav").getByRole("button", { name: "What next?" }).click();
+  await wn.getByRole("button", { name: "Start: Publish your first post" }).click();
+  await card.getByRole("button", { name: "Cello" }).click();
+  await expect(page).toHaveURL(/#item\//);
+  await expect(pub(page).getByLabel("Title")).toHaveValue("Cello");
+  await pub(page).getByRole("button", { name: "Preview" }).click();
+  await pub(page).getByRole("button", { name: "I've committed it" }).click();
+  await expect(status(page)).toContainText("Recorded.");
+
+  await page.goto("./");
+  await page.locator(".top nav").getByRole("button", { name: "What next?" }).click();
+  await expect(wn.locator("li.done b")).toContainText(["Start your public site", "Publish your first post"]);
+  await expect(wn.getByRole("button", { name: "Again: Publish your first post" })).toBeVisible();
+});
