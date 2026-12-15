@@ -1022,7 +1022,7 @@ and to Instagram with the image and caption ready.*
   (remembered in the browser) and the Copy caption button come from the site's one small script,
   on post pages only (cycle-in-site ADR-0013, Proposed); without it every link still works.
 
-### W6. Subscribe by email, by category: Proposed 2026-12-13, after W4
+### W6. Subscribe by email, by category: first step Built 2026-12-14 in cycle-in-site (its PR #7, its ADR-0014), after W4
 *As a reader, I want new posts in the categories I choose by email.*
 - **A sign-up form** on the site with a checkbox per category. Tags stay feeds-only, since each
   emailed tag needs its own sending rule.
@@ -1035,6 +1035,12 @@ and to Instagram with the image and caption ready.*
 - Switching from Buttondown to the home service means exporting the list and changing the config.
 - **Before building:** confirm Buttondown's free-tier limit, tag-filtered RSS automations on that
   tier, and list export.
+- *Built 2026-12-14, the "none" option:* Buttondown's tags and RSS-to-email are $9 a month each,
+  and no per-feed tag filter is documented (journal 2026-12-14-8), so Ryan chose no sending service
+  first. Each category page has "get it by email" and the footer "by email", linking to Feedrabbit
+  with the feed filled in; the reader signs up there and the site keeps no list. `email_link` in
+  `site.yaml` picks another service or turns it off. A Buttondown or W7 sign-up form is a later
+  decision, and moving to one means readers sign up again.
 
 ### W7. Ryan's own sending service on the home box: Proposed 2026-12-13, a separate project
 *As Ryan, I want my own email list and automatic posting, with no subscriber cap, shared by
