@@ -1,5 +1,5 @@
 # ADR-0024: The QuickStart writes only what the add form and C2 already write
-- Status: Accepted
+- Status: Superseded by [ADR-0041](0041-the-quickstart-writes-only-events-another-screen-already-writes.md)
 - Date: 2026-12-13
 - Deciders: Ryan (Epic O, accepted 2026-12-12; "switch tracks to the onboarding flow"); built by Claude
 

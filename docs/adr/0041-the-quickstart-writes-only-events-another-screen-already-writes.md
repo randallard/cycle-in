@@ -1,7 +1,7 @@
 # ADR-0041: The QuickStart writes only events another screen already writes
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-14
-- Deciders: Ryan (story O9, "go straight to tasks for now", 2026-12-14); drafted by Claude
+- Deciders: Ryan (story O9, "go straight to tasks for now", 2026-12-14); drafted by Claude; accepted by Ryan 2026-12-14
 - Supersedes: [ADR-0024](0024-the-quickstart-writes-only-what-the-add-form-and-c2-already-write.md), once accepted
 
 ## Context

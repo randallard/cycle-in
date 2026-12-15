@@ -1,7 +1,7 @@
 # ADR-0032: Frosted panels stay see-through, and the photo behind them is dimmed or lifted just enough for text at WCAG AA
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-13
-- Deciders: Claude, building story M1; for Ryan to accept. Ryan chose frosted panels from the
+- Deciders: Claude, building story M1; accepted by Ryan 2026-12-14. Ryan chose frosted panels from the
   prototype, and M1 requires text contrast at WCAG AA over light and dark photos, in both themes.
   Revised the same day, before acceptance, after Ryan saw the first version's near-solid panels:
   *"we lost any image coming through with that opacity try again - i want to see at least enough
