@@ -1007,7 +1007,7 @@ whatever I use.*
   cycle-in" credit, which links to this repo until the splash page exists. Not yet tried: a
   first real post, and following it through Bridgy Fed.
 
-### W5. Share links on every post: Proposed 2026-12-13, after W4
+### W5. Share links on every post: Built 2026-12-14 in cycle-in-site (its PR #5, its ADR-0013), after W4
 *As Ryan, I want to send a post to Facebook, X, Bluesky, Mastodon, Threads or Pinterest in one tap,
 and to Instagram with the image and caption ready.*
 - Each post page has share links that open the platform's own post box, filled in with the title
@@ -1017,6 +1017,10 @@ and to Instagram with the image and caption ready.*
   for posting from the app.
 - Automatic posting (Bluesky, Mastodon, then Instagram through a creator account) comes with the
   home service (W7). X's API is paid, so X stays a share link.
+- *Built 2026-12-14:* a "Share this post" section on every post page. The five links are plain
+  links; Bluesky's 300-character limit shortens the title, never the link. The Mastodon server box
+  (remembered in the browser) and the Copy caption button come from the site's one small script,
+  on post pages only (cycle-in-site ADR-0013, Proposed); without it every link still works.
 
 ### W6. Subscribe by email, by category: Proposed 2026-12-13, after W4
 *As a reader, I want new posts in the categories I choose by email.*
