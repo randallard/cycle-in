@@ -11,8 +11,8 @@ build momentum), instead of relying on memory or a stale mental list.
 > **QuickStart** and **What next?** quick starts, **backups** by email or a synced folder, a
 > **photo behind the app**, **efforts** with skills and tasks under them, starting your own
 > **public site**, and **branching-video import** are all built and driven end to end in a
-> browser. Posting to your public site, an effort's research notebook, and phone reminders are
-> next. Built with Vite + TypeScript (strict) + Vitest + `fast-check`, deployed via GitHub Actions
+> browser. Researching an effort happens in [research-kit](https://github.com/randallard/research-kit)
+> (see below). Phone reminders are next. Built with Vite + TypeScript (strict) + Vitest + `fast-check`, deployed via GitHub Actions
 > to Pages. See [`docs/PROGRESS.md`](docs/PROGRESS.md) for exactly where things stand and what's
 > next, and [`docs/stories.md`](docs/stories.md) for every story.
 
@@ -55,12 +55,27 @@ The list items are called **time-options**. Most of this is built; what isn't sa
   `config.json`, choose which nodes are steps, and it becomes one time-option you walk step by
   step (advance / jump), attaching a progress link to the current step as a **check-in** *(built)*;
   cycle-in's own added items *(built)*; or a freeform custom list of reminders.
-- **Coming next:** publishing posts to your public site, a research notebook on an effort, and,
+- **Research an effort:** in its own research site, made from
+  [research-kit](https://github.com/randallard/research-kit) (see
+  [Research an effort](#research-an-effort) below). *(new, being verified)*
+- **Coming next:** cycle-in reading an effort's research site, and,
   later, an "every N minutes" cadence with **snooze** and a phone **reminder ding** (see
   [ADR-0005](docs/adr/0005-interval-cadence-foreground-reminders-snooze.md)).
 
 Full design, including what's still explicitly undecided (the cross-device sync model, most
 notably): [`docs/PROGRESS.md`](docs/PROGRESS.md).
+
+## Research an effort
+
+Research on an effort, such as "should I get more flexible, and how?", lives outside the app, in
+its own repo and public site made from the [research-kit](https://github.com/randallard/research-kit)
+template. An AI research partner works it through with you, peer-reviewed sources first, and the
+research ends in decisions with skills and tasks to bring back here.
+
+**Start with research-kit's [walkthrough](https://github.com/randallard/research-kit/blob/main/docs/walkthrough.md).** Its section 0 shows how
+cycle-in, your [public site](https://github.com/randallard/cycle-in-site) and research sites fit
+together, and the path between them. research-kit is new and still being verified:
+[issues and pull requests are welcome](https://github.com/randallard/research-kit/blob/main/CONTRIBUTING.md).
 
 ## Fork it
 

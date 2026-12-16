@@ -374,13 +374,22 @@ can suggest sources later. The weighing step is
 [the 2026-09-18 journal](journal/2026-09-18-1-a-finite-time-flow-around-the-fourth-item-source.md)'s
 missing piece, and R5 is its first form.
 
+**2026-12-15: research moved out of the app, to [research-kit](https://github.com/randallard/research-kit).**
+R1 and R2 are withdrawn. Research on an effort now gets its own repo and site, made from the
+research-kit template and worked through with an AI research partner: define, research, verify,
+correct, learn the terms, decide, then the skills and tasks that follow. Its
+[walkthrough](https://github.com/randallard/research-kit/blob/main/docs/walkthrough.md) is where a newcomer starts (research-kit ADR-0019). The
+research site's `research.json` is how cycle-in will read the outcome (kiss-ai's worklist,
+step 9). R3, R4 and R5 still stand, reading research from there instead of from an in-app
+notebook. The decision and its reasons are in `work/kiss-ai`'s journal for 2026-12-14 and 12-15.
+
 **The loop:** research (R1) → publish (R2) → tasks (B2a) → review (R4) → more research. Every step
 is saved as it happens, so it can stop anywhere, and R3 shows where each one stands.
 
 **Order for B2 and these epics:** B2 → R1 → R3 → R5 → O9 (was O6) → D1 + R2 → B2a → R4 → D6. R5 comes early
 because it's useful every day once efforts exist.
 
-### R1. A research notebook on an effort: Accepted 2026-12-13, after B2
+### R1. A research notebook on an effort: Withdrawn 2026-12-15, replaced by research-kit (above)
 *As someone starting an effort, I want to collect sources, keep or skip each one, and mark the key
 references and the items that matter most, a bit at a time.*
 - Sources are added by hand (a link and a note) to begin with. TCSearch or Haiku can suggest them
@@ -390,7 +399,7 @@ references and the items that matter most, a bit at a time.*
 - Every choice is an event keyed to the effort's name, so it syncs and the notebook can be left at
   any point.
 
-### R2. Publish an effort's research on GitHub Pages: Accepted 2026-12-13, after R1 and D1
+### R2. Publish an effort's research on GitHub Pages: Withdrawn 2026-12-15, replaced by research-kit (above)
 *As someone with research I've chosen, I want it in a repo with its own page that I can come back to
 and send to people.*
 - Ryan, 2026-12-13: *"i want to utilize github pages"*.
