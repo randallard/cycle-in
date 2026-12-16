@@ -1,7 +1,8 @@
 // Story O8's What next? card, and story O10's quick start for moving to another device (pure HTML).
 import type { Site } from "../core/site";
 import { pagesUrl, repoUrl, settingsUrl, templateUrl } from "../core/site";
-import type { DeviceStep, SiteStep, WhatNextEntry } from "../core/whatnext";
+import type { ItemState } from "../core/types";
+import type { DeviceStep, PostStep, SiteStep, WhatNextEntry } from "../core/whatnext";
 import { esc } from "./format";
 
 /** Where the card is: on the board (it can be put away), opened from the top bar (closed again),
@@ -45,6 +46,8 @@ export interface DeviceOpts {
   readonly error: string;
   /** Story O11: the site already in the log (W1). */
   readonly site?: Site | undefined;
+  /** Story O13: the items offered for a first post. */
+  readonly candidates?: readonly ItemState[];
 }
 
 const qbtn = (verb: string, label: string, primary = false): string =>
@@ -99,18 +102,40 @@ function siteInner(step: SiteStep, opts: DeviceOpts): string {
   }
 }
 
-/** One step of a guided quick start (O10, O11), in the QuickStart's frame. */
+/** Story O13: choose what your first post is about; W2's publish form, on that item's page, does
+ * the rest. */
+function postInner(_step: PostStep, opts: DeviceOpts): string {
+  const items = opts.candidates ?? [];
+  const site = opts.site;
+  const choices =
+    items.length === 0
+      ? `<p>Add something to keep up with first: a skill, a task or a video. Then come back here.</p>`
+      : `<ul class="qs-choices">${items
+          .map(
+            (i) =>
+              `<li><button type="button" class="do" data-action="whatnext-publish" data-item="${esc(i.id)}">${esc(i.name)}</button></li>`
+          )
+          .join("")}</ul>`;
+  return `
+    <h2>Publish your first post</h2>
+    <p>A post is one of your items, or one check-in, on your site${site !== undefined ? ` at <a href="${esc(pagesUrl(site))}" target="_blank" rel="noopener noreferrer">${esc(pagesUrl(site))}</a>` : ""}. You'll see exactly what goes public before anything does, and nothing is published until you commit it on GitHub.</p>
+    <p class="qs-hint">Each item's page also has <b>Publish…</b>, and each check-in with a note or a link has <b>publish</b>, whenever you want another.</p>
+    <h3>What's it about?</h3>
+    ${choices}`;
+}
+
+/** One step of a guided quick start (O10, O11, O13), in the QuickStart's frame. */
 export function guideHtml(
-  g: { id: "device"; step: DeviceStep } | { id: "site"; step: SiteStep },
+  g: { id: "device"; step: DeviceStep } | { id: "site"; step: SiteStep } | { id: "post"; step: PostStep },
   first: boolean,
   opts: DeviceOpts
 ): string {
-  const inner = g.id === "site" ? siteInner(g.step, opts) : deviceInner(g.step, opts);
+  const inner = g.id === "site" ? siteInner(g.step, opts) : g.id === "post" ? postInner(g.step, opts) : deviceInner(g.step, opts);
   const err = opts.error !== "" ? `<p class="status error" role="alert">${esc(opts.error)}</p>` : "";
   const back = first ? "" : qbtn("back", "← Back");
   return `
     <div class="board quickstart">
-      <div class="top"><h1>cycle-in</h1><span class="date">${g.id === "site" ? "Your public site" : "Another device"}</span><nav>${back}${qbtn("close", "Close")}</nav></div>
+      <div class="top"><h1>cycle-in</h1><span class="date">${g.id === "site" ? "Your public site" : g.id === "post" ? "Your first post" : "Another device"}</span><nav>${back}${qbtn("close", "Close")}</nav></div>
       <section class="qs-card" aria-live="polite">${inner}${err}</section>
     </div>`;
 }

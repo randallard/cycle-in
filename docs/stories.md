@@ -556,7 +556,7 @@ computer: two minutes in, on a phone, "make a GitHub account" is where people gi
 Ryan's answers: the backup plan goes **in the core**; the What next? card shows **both** at the end
 of the QuickStart and on the board; an effort is **its own quick start**, not a third choice in the
 core; the public site is **offered to everyone**.
-**Order for these:** O7 → O8 → O10 → O9 → O11 (after W1) → O12 (after R2).
+**Order for these:** O7 → O8 → O10 → O9 → O11 (after W1) → O13 (after O11 and W2) → O12 (after R2).
 
 ### O1. A welcome that offers help or gets out of the way: Done 2026-12-13, #71 ([ADR-0024](adr/0024-the-quickstart-writes-only-what-the-add-form-and-c2-already-write.md))
 *As someone opening cycle-in for the first time, I want to be asked whether I'd like help, so I'm
@@ -688,7 +688,7 @@ I like, and see which I've done.*
   device's setting in `localStorage`, as K1's plan is. Dismissing the card is a setting too.
 - A quick start left halfway shows where it stopped, and opens there (R3's "where I left off").
 
-### O9. Quick start: start an effort: Done 2026-12-14, #94, "Go straight to tasks" only ([ADR-0041](adr/0041-the-quickstart-writes-only-events-another-screen-already-writes.md), Proposed; replaces O6)
+### O9. Quick start: start an effort: Done 2026-12-14, #94, "Go straight to tasks" only ([ADR-0041](adr/0041-the-quickstart-writes-only-events-another-screen-already-writes.md), accepted; replaces O6)
 *As someone with something bigger to work on, I want a short walk that sets up an effort and gets me
 started on it.*
 - **"Is there an effort you'd like to start? Something to work on, like staying limber."** It names
@@ -709,7 +709,7 @@ it, so I get used to export and import early.*
 - It ends by saying the two devices don't keep each other up to date by themselves: the newest
   backup is the one to import (M5 and K3 are where that could change).
 
-### O11. Quick start: start your public site: Built 2026-12-14 on branch `o11-public-site`, with W1
+### O11. Quick start: start your public site: Done 2026-12-14, #95, with W1
 *As anyone with a cycle-in, I want to be walked through starting my public site and making a first
 post.*
 - **Offered to everyone** (Ryan, 2026-12-14), labelled *"best on a computer; needs a free GitHub
@@ -723,6 +723,17 @@ post.*
 people to.*
 - Shown on What next? once an effort has kept sources. Walks R2: make the effort repo from D1's
   template, turn on Pages, and commit the research doc and recipe through prefilled-file links.
+
+### O13. Quick start: publish your first post: Built 2026-12-14, after O11 and W2
+*As someone who has just started a public site, I want to be shown how to put something on it.*
+- Ryan, 2026-12-14: "Publish your post quick start".
+- **On What next? once the site is started** (O11, the address in the log), and ticked once a post
+  is in the log (W2's `post-published`), so it shows done on every device.
+- **One screen:** what a post is, the site's address, that nothing goes public until it's
+  committed on GitHub, where Publish… lives for next time, and the items to choose from (the most
+  recently checked in first, up to 8). Choosing one opens W2's own publish form on that item's
+  page; from there it's W2 and W3 unchanged.
+- No new events and no new publishing code.
 
 ## Epic P: work through a piece over weeks, section by section (cello)
 Ryan, 2026-12-13: *"a flow where i find a video i want to start either in an existing skill or a new

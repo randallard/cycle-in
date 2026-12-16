@@ -20,7 +20,7 @@ import type { BvStep, Cadence, ItemState, LogEntryState, State } from "../core/t
 import { CADENCE_KINDS, isCadenceKind } from "../core/types";
 import { newId } from "../shell/ids";
 import type { Guide, QuickStartId, WhatNextSettings } from "../core/whatnext";
-import { DEVICE_STEPS, QUICK_STARTS, SITE_STEPS, parseWhatNext, showWhatNext, whatNext } from "../core/whatnext";
+import { DEVICE_STEPS, POST_STEPS, QUICK_STARTS, SITE_STEPS, parseWhatNext, postCandidates, showWhatNext, whatNext } from "../core/whatnext";
 import { parseSite, pagesUrl, postUrl } from "../core/site";
 import { guideHtml, whatNextHtml, type WhatNextPlace } from "./whatnext";
 import { postsHtml, publishHtml, type PublishUi } from "./publish";
@@ -706,12 +706,15 @@ export async function startApp(
         hasPlan: backup !== undefined,
         error: g.error,
         site: state.site,
+        candidates: g.id === "post" ? postCandidates(state) : [],
       };
       root.innerHTML =
         g.id === "site"
           ? guideHtml({ id: "site", step: g.steps[g.at] ?? "intro" }, g.at === 0, opts)
-          : guideHtml({ id: "device", step: g.steps[g.at] ?? "backup" }, g.at === 0, opts);
-      root.querySelector<HTMLElement>(".qs-card button.primary")?.focus();
+          : g.id === "post"
+            ? guideHtml({ id: "post", step: g.steps[g.at] ?? "pick" }, g.at === 0, opts)
+            : guideHtml({ id: "device", step: g.steps[g.at] ?? "backup" }, g.at === 0, opts);
+      root.querySelector<HTMLElement>(".qs-card button.primary, .qs-card .qs-choices button")?.focus();
       return;
     }
     if (location.hash === "#history") {
@@ -854,6 +857,12 @@ export async function startApp(
       // Story O11: once the address is in the log (from any device), it picks up at naming the site.
       const steps = [...SITE_STEPS];
       ui.guide = { id: "site", steps, at: state.site !== undefined ? steps.indexOf("settings") : 0, error: "" };
+      render();
+      return;
+    }
+    if (id === "post") {
+      // Story O13: choose an item, then W2's publish form on its page.
+      ui.guide = { id: "post", steps: [...POST_STEPS], at: 0, error: "" };
       render();
       return;
     }
@@ -2026,6 +2035,18 @@ export async function startApp(
         saveWhatNext({ ...whatNextSettings, dismissed: true });
         say("Put away. What next? is always at the top.");
         break;
+      case "whatnext-publish": {
+        // Story O13: open W2's publish form on the chosen item's page. Done is the post in the log.
+        const item = itemId !== undefined ? state.items[itemId] : undefined;
+        if (item === undefined || ui.guide?.id !== "post") break;
+        delete ui.guide;
+        closeForms();
+        ui.publish = publishStart(item, undefined);
+        location.hash = `#item/${encodeURIComponent(item.id)}`;
+        render();
+        root.querySelector<HTMLElement>(".publish input, .publish button.primary")?.focus();
+        break;
+      }
       case "whatnext-start": {
         const id = QUICK_STARTS.find((q) => q.id === target.dataset["qsid"])?.id;
         if (id !== undefined) startQuickStart(id);
@@ -2035,7 +2056,7 @@ export async function startApp(
         const d = ui.guide;
         const step = target.dataset["step"];
         if (d === undefined) break;
-        const what = d.id === "site" ? "Your public site" : "Another device";
+        const what = d.id === "site" ? "Your public site" : d.id === "post" ? "Your first post" : "Another device";
         if (step === "close") {
           delete ui.guide;
           say(`${what}: stopped. It's under What next? whenever you want it.`);
@@ -2593,7 +2614,8 @@ export async function startApp(
   });
 
   window.addEventListener("hashchange", () => {
-    closeForms();
+    // Story O13 opens a publish form and moves to its item's page: keep that form.
+    if (ui.publish === undefined || itemRoute() !== ui.publish.itemId) closeForms();
     render();
   });
 
