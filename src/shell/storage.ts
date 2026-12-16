@@ -62,12 +62,22 @@ export function openIndexedDbStore(dbName = DB_NAME): Promise<EventStore> {
     open.onsuccess = () => {
       const db = open.result;
       resolve({
-        append: async (e) => {
-          const store = db
-            .transaction(STORE, "readwrite")
-            .objectStore(STORE);
-          await asPromise(store.put(e));
-        },
+        // Resolves when the transaction commits, not when the put succeeds: a reload or a
+        // closed tab between the two would lose the event.
+        append: (e) =>
+          new Promise<void>((resolveAppend, rejectAppend) => {
+            const tx = db.transaction(STORE, "readwrite");
+            tx.objectStore(STORE).put(e);
+            tx.oncomplete = () => {
+              resolveAppend();
+            };
+            tx.onerror = () => {
+              rejectAppend(tx.error ?? new Error("IndexedDB write failed"));
+            };
+            tx.onabort = () => {
+              rejectAppend(tx.error ?? new Error("IndexedDB write aborted"));
+            };
+          }),
         all: async () => {
           const store = db.transaction(STORE, "readonly").objectStore(STORE);
           const rows: unknown[] = await asPromise(store.getAll());
