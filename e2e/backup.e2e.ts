@@ -63,6 +63,9 @@ test("email to yourself, once a day: the file and an email draft, then the board
 
   // More progress the same day: the daily plan doesn't ask yet.
   await addItem(page, "Brush the cat");
+  // Wait for it to show: the board re-renders only once the event is stored, so the reload below
+  // can't race the write.
+  await expect(page.getByText("Brush the cat").first()).toBeVisible();
   await expect(due(page)).toHaveCount(0);
 
   // The next day it does, saying how much changed.
