@@ -1129,7 +1129,34 @@ condition of using it.*
 - The app itself stays where it is; the splash is a separate page, so nobody's links to the app
   change.
 
-**Order:** W1 → W2 + W3 → W4 → W5 → W6 (Buttondown). W7 runs as its own project alongside, and W6
+### W10. Save a post for later, or just for me: Proposed 2026-12-17
+*As Ryan, I want to write a post when it happens and publish it later, or keep it in cycle-in
+without publishing it at all.*
+- Ryan, 2026-12-17 (UAT on his phone, writing a post about walking Beatrice): *"I don't want to
+  publish now… i want to create the post and publish it later or be able to just save it for myself
+  in cycle-in"*.
+- **Save** beside Publish, on the publish form and on its preview. A saved post keeps everything:
+  title, notes, tags, and its photos (already cleaned, as W3 does).
+- **Saved posts show on the item's page**, under "on your site" as *saved, not published*. Opening
+  one goes back to the form: change it, publish it, keep it, or delete it.
+- **"Just for me" is a saved post that's never published.** Nothing about it is public, and it
+  leaves the device only in backups.
+- Open points, for its ADR: the post's text goes in the event log (so it syncs and is backed up
+  like a check-in); its photos go in the photos database, as M1's do, and are backed up with M4's
+  photo backups; editing a saved post is a new event, so History shows it.
+
+### W11. Publish in one tap: Proposed 2026-12-17 ([ADR-0046](adr/0046-publish-in-one-tap-with-an-optional-key-scoped-to-the-site-repo.md), Proposed)
+*As Ryan, I want Publish to put the post and its photos on my site without saving files and going
+to GitHub.*
+- Ryan, 2026-12-17: *"Combine 2 and 1 so the app falls back to 1 if no key"*.
+- **With a key** (a fine-grained GitHub token for the site repo only, Contents read and write, added
+  once per device and never in backups): Publish → the preview → Publish commits the post and its
+  photos in one commit, and records it.
+- **Without one:** **Share the files** opens the share sheet with all of them at once; then GitHub's
+  upload page, as now. Where a browser can't share files, one save per file, as now.
+- The key's steps live with the site's settings, beside the site's address (O11).
+
+**Order:** W1 → W2 + W3 → W4 → W5 → W6 (Buttondown); W10 and W11 after W3, in either order. W7 runs as its own project alongside, and W6
 switches to it when it's ready. W9 lands with W4; W8's banners after W4, its ad service once there's
 a custom domain and enough posts.
 

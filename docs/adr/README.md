@@ -114,6 +114,7 @@ That's the valuable part, and it's exactly what an in-place edit destroys.
 | [0041](0041-the-quickstart-writes-only-events-another-screen-already-writes.md) | The QuickStart writes only events another screen already writes (supersedes 0024) | Accepted |
 | [0042](0042-a-post-is-recorded-when-you-say-its-committed.md) | A post is recorded when you say it's committed | Accepted |
 | [0043](0043-no-http-api-of-our-own-outside-services-are-consumed-only.md) | No HTTP API of our own; outside services are only consumed | Accepted |
+| [0046](0046-publish-in-one-tap-with-an-optional-key-scoped-to-the-site-repo.md) | Publish in one tap with an optional key scoped to the site repo; without one, one share sheet | Proposed |
 | [1000](1000-template-standards-adrs-are-inherited.md) | Template standards ADRs are inherited, numbered 1000 and up | Accepted |
 | [1001](1001-project-conventions-is-the-canonical-standard.md) | project-conventions is the canonical provable-code standard | Accepted |
 | [1002](1002-provable-is-a-four-rung-ladder.md) | "Provable" means a four-rung ladder, and a project claims only the rungs CI enforces | Accepted |
