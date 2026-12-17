@@ -1132,3 +1132,32 @@ condition of using it.*
 **Order:** W1 → W2 + W3 → W4 → W5 → W6 (Buttondown). W7 runs as its own project alongside, and W6
 switches to it when it's ready. W9 lands with W4; W8's banners after W4, its ad service once there's
 a custom domain and enough posts.
+
+## Epic H: beyond a static site, hosted or an app
+Ryan, 2026-12-16: *"maybe add 'reminders that push when phone is locked' to future iteration - maybe a
+version that isn't a static site - either hosted or an app - i bet we come across a few of these that
+can only be implemented when not GitHub pages"*. cycle-in is a static GitHub Pages site with its data on
+the device, and that's deliberate (ADR-0043: no API of our own). Some wanted things can't be done that
+way. This epic collects them, so that when there are enough, one decision about a hosted version or an
+app serves them all, rather than each growing its own server.
+
+Already waiting on this, from other epics:
+- **K3. Backups that need no tap:** "the first thing cycle-in runs on a server".
+- **O4. A helper that understands plain answers:** needs a key-holding proxy hosted elsewhere.
+- **B4. A reminder for due items:** its open question is whether foreground reminders are enough.
+
+### H1. Reminders that arrive while the phone is locked: Proposed 2026-12-16, later
+*As someone who forgets, I want my phone to remind me when something is due, even when cycle-in isn't
+open.*
+- ADR-0005's reminders only sound while cycle-in is open. A static site has no server to push from, and
+  the browser APIs that wake a closed web app are experimental and Android-only.
+- Two ways to get there, to weigh when this starts: **a hosted version** (a push service sends Web Push
+  to the installed web app) or **an app** (a native or wrapped app schedules local notifications on the
+  phone itself, needing no server).
+- An app that schedules its own notifications keeps data on the device. A push service is the first
+  time a reminder schedule leaves it. Either way it needs its own ADRs before any work.
+- It uses the same reminder settings as ADR-0005 (the sound per item), so turning it on changes how a
+  reminder arrives, not what it says.
+
+**Order:** after B4 ships foreground reminders, and whenever enough of this epic is wanted to decide
+between hosted and app.

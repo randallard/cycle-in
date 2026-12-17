@@ -11,7 +11,9 @@
      `backdrop.test.ts`). Backup import, the nearest thing to sync, has 10 properties. Nothing wants a
      proof over a property test. **Checked, unchanged.**
    - ADR-0005 (interval cadence, reminders, snooze): **still Proposed, five months on** (2026-07-17).
-     The work it describes (stories B3 and B4) hasn't started.
+     None of it is built (no `interval` or `snooze` in `src/`). Story B4 (reminders for due items) is
+     Accepted and waits on its reminder mechanism. (This line first said B3 hadn't started either; B3
+     was done on 2026-12-13, #75.)
    - ADR-0015 (one-day age gate): revisit if a compromise slips through a one-day window. None
      reached us (item 4). **Unchanged.** For context, cooldowns.dev reports GitHub made three days the
      Dependabot default in July 2026, and PyPI's April report shows 3 days. The template keeps one day
@@ -81,10 +83,21 @@
 
 - **Done on this branch:** ADRs 1026–1035 copied in; ADR-0043 (no HTTP API of our own).
 - **Proposed, waiting on Ryan** (a stance change is his call):
-  - ADR-0005: keep it Proposed until B3/B4 start (record that here), or mark it Deprecated.
-  - The risk tool: keep it deferred (the defences held), or trial Socket's free GitHub app on cycle-in
-    for a month. If kept deferred, the next look stays "a compromise reaches a version range we use".
-  - TS 7: run the oxlint + tsgolint trial in one repo, as input to the template's first stance review.
+  - ADR-0005: **decided (Ryan, 2026-12-16): it stays Proposed until B4 or the cardistry work
+    starts.** Then it's split into one ADR per decision (the interval kind and its due-ness, snooze,
+    the list that re-renders through the day, foreground reminders). Each supersedes the part of
+    ADR-0003 it changes, rather than amending it. ADR-0005 is then marked replaced by them. Its
+    "amends" wording and five bundled decisions predate the one-decision, supersede-don't-amend rule.
+    Ryan also asked for reminders that arrive while the phone is locked, as a later version that
+    isn't a static site: story H1 in `docs/stories.md`.
+  - The risk tool: **decided (Ryan, 2026-12-16): stays deferred.** The trigger is sharpened from "a
+    compromise reaches a dependency we use" to **"a compromise reaches a version range we use"**.
+    ChainDrop met the first (keyv) but not the second (6.0.0 against our 5.6.0), and the one-day
+    gate, `trustPolicy: no-downgrade`, blocked build scripts and signature checks would each have
+    stood in its way.
+  - TS 7: **decided (Ryan, 2026-12-16): the oxlint + tsgolint trial runs in cycle-in before the
+    template's January stance review** (due 2027-01-15), as evidence for ADR-1010. Tracked in the
+    template-propagation effort. If typescript-eslint supports 7 by then, the trial is moot.
 - **Noted for elsewhere:** git-redundancy's unpinned actions (ADR-0013's consequence); the three-day
   cooldown question for the template stance review.
 - **Next review due:** 2027-01-15.
