@@ -1,5 +1,5 @@
 # ADR-0042: A post is recorded when you say it's committed
-- Status: Accepted
+- Status: Superseded by [ADR-0046](0046-publish-in-one-tap-with-an-optional-key-scoped-to-the-site-repo.md) in part: for posts published with a key, GitHub's confirmed commit records the post; the rest stands
 - Date: 2026-12-14
 - Deciders: Ryan (story W2, handed to this session 2026-12-14; accepted 2026-12-14); drafted by Claude
 
