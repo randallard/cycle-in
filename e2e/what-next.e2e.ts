@@ -224,6 +224,11 @@ test("start your public site: the template, Pages, the address into the log, sit
   await choose(page, "Done, next");
   await expect(heading(page)).toHaveText("Your site is on its way");
   await expect(card(page).getByRole("link", { name: "https://someone.github.io/my-cycle-in/" })).toBeVisible();
+  await expect(card(page)).toContainText("404");
+  await expect(card(page).getByRole("link", { name: "Watch it build on GitHub" })).toHaveAttribute(
+    "href",
+    "https://github.com/someone/my-cycle-in/actions"
+  );
   await noViolations(page);
   await choose(page, "Done");
   await expect(status(page)).toHaveText("Your public site: done. It's at https://someone.github.io/my-cycle-in/");

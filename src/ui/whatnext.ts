@@ -1,6 +1,6 @@
 // Story O8's What next? card, and story O10's quick start for moving to another device (pure HTML).
 import type { Site } from "../core/site";
-import { pagesUrl, repoUrl, settingsUrl, templateUrl } from "../core/site";
+import { actionsUrl, pagesUrl, repoUrl, settingsUrl, templateUrl } from "../core/site";
 import type { ItemState } from "../core/types";
 import type { DeviceStep, PostStep, SiteStep, WhatNextEntry } from "../core/whatnext";
 import { esc } from "./format";
@@ -76,8 +76,9 @@ function siteInner(step: SiteStep, opts: DeviceOpts): string {
         <h2>Turn on Pages</h2>
         <ol class="qs-steps">
           <li>In your new repo, open <b>Settings → Pages</b> and set <b>Source</b> to <b>GitHub Actions</b>.</li>
-          <li>Then <b>Settings → Secrets and variables → Actions → Variables</b>: add <b>DEPLOY_PAGES</b> with the value <b>true</b>.</li>
+          <li>Then <b>Settings → Secrets and variables → Actions → Variables</b>. Under <b>Repository variables</b> (not environment variables), add <b>DEPLOY_PAGES</b> with the value <b>true</b>.</li>
         </ol>
+        <p class="qs-hint">If your phone writes <b>True</b>, that's fine: GitHub doesn't mind the capital.</p>
         <p class="qs-actions">${qbtn("next", "Done, next", true)}</p>`;
     case "address":
       return `
@@ -95,9 +96,11 @@ function siteInner(step: SiteStep, opts: DeviceOpts): string {
     case "ready":
       return `
         <h2>Your site is on its way</h2>
-        <p>GitHub builds it after each change, in a minute or two. It will be at:</p>
+        <p>GitHub builds it after each change, in a few minutes. It will be at:</p>
         <p>${s !== undefined ? `<a href="${esc(pagesUrl(s))}" target="_blank" rel="noopener noreferrer">${esc(pagesUrl(s))}</a>` : ""}</p>
-        <p class="qs-hint">Publishing posts from cycle-in comes next (story W2). Until then it shows your site's front page.</p>
+        <p class="qs-hint">Until the first build finishes, that address shows GitHub's <b>404</b> page. That's expected. You can watch the build on GitHub: when the newest run there has a green tick, reload your site.</p>
+        ${s !== undefined ? `<p><a href="${esc(actionsUrl(s))}" target="_blank" rel="noopener noreferrer">Watch it build on GitHub</a></p>` : ""}
+        <p class="qs-hint">After that, each item's page has <b>Publish…</b> to put a post on it.</p>
         <p class="qs-actions">${qbtn("finish", "Done", true)}</p>`;
   }
 }
