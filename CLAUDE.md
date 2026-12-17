@@ -18,6 +18,10 @@ Quick reference for the things most often got wrong:
 - **No IO in `src/core/`.** That's what makes the property tests possible.
 - **Run the app in a browser before calling something done.** Tests passing is not evidence a
   feature works — see `.claude/skills/verify/SKILL.md`.
+- **A change to something a quick start walks through updates that quick start too** (the core
+  QuickStart and the What next? ones, O1–O13: `src/ui/quickstart.ts`, `src/ui/whatnext.ts` and
+  their e2e tests), in the same branch. A story names the quick starts it touches. Ryan,
+  2026-12-17: *"make sure development always includes updates to the related quick start"*.
 - **Update the docs when you finish a chunk of work** — README, PROGRESS, journal, ADRs — so
   the effort can be resumed from the docs alone after a cleared context.
 

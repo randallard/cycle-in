@@ -1144,8 +1144,10 @@ without publishing it at all.*
 - Open points, for its ADR: the post's text goes in the event log (so it syncs and is backed up
   like a check-in); its photos go in the photos database, as M1's do, and are backed up with M4's
   photo backups; editing a saved post is a new event, so History shows it.
+- **Quick starts:** O13 (publish your first post) offers **Save for later** beside Publish, and
+  says a saved post can stay just for you.
 
-### W11. Publish in one tap: Proposed 2026-12-17 ([ADR-0046](adr/0046-publish-in-one-tap-with-an-optional-key-scoped-to-the-site-repo.md), Proposed)
+### W11. Publish in one tap: Accepted 2026-12-17 ([ADR-0046](adr/0046-publish-in-one-tap-with-an-optional-key-scoped-to-the-site-repo.md), Accepted)
 *As Ryan, I want Publish to put the post and its photos on my site without saving files and going
 to GitHub.*
 - Ryan, 2026-12-17: *"Combine 2 and 1 so the app falls back to 1 if no key"*.
@@ -1155,6 +1157,9 @@ to GitHub.*
 - **Without one:** **Share the files** opens the share sheet with all of them at once; then GitHub's
   upload page, as now. Where a browser can't share files, one save per file, as now.
 - The key's steps live with the site's settings, beside the site's address (O11).
+- **Quick starts:** O11 gains an optional last step, *Publish from cycle-in in one tap*, that walks
+  making the key and adding it; O13 says which path this device will take, and offers adding a key
+  when there's none.
 
 **Order:** W1 → W2 + W3 → W4 → W5 → W6 (Buttondown); W10 and W11 after W3, in either order. W7 runs as its own project alongside, and W6
 switches to it when it's ready. W9 lands with W4; W8's banners after W4, its ad service once there's

@@ -1,11 +1,11 @@
 # ADR-0046: Publish in one tap with an optional key scoped to the site repo; without one, one share sheet
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-17
 - Deciders: Ryan (UAT on his phone, 2026-12-17: *"how can we make publish easier than saving all
   the files individually then going to GitHub and finding the folder and uploading each one"*, then
   *"Combine 2 and 1 so the app falls back to 1 if no key"* and *"write the new adr"*); proposed by
-  Claude, for Ryan to accept or change
-- Would supersede, once accepted: [ADR-0035](0035-the-public-site-is-its-own-repo-from-a-template-written-with-no-token.md)'s
+  Claude; accepted the same day (*"That's great - accept the adr"*)
+- Supersedes: [ADR-0035](0035-the-public-site-is-its-own-repo-from-a-template-written-with-no-token.md)'s
   "cycle-in holds no token for the site" only (the rest of ADR-0035 stands), and
   [ADR-0042](0042-a-post-is-recorded-when-you-say-its-committed.md) for posts published with a key
   (it stands for the link path)
@@ -45,6 +45,9 @@ calls from a browser page with such a key, so cycle-in can commit with no server
   **Save to Files** puts them in one place; then GitHub's upload page for the post's folder, as now.
   Where a browser can't share files, it falls back to today's one save per file. A post without
   photos keeps W2's one link.
+- **The quick starts change with it.** O11 (start your public site) gains an optional last step,
+  *Publish from cycle-in in one tap*, with the key's steps; O13 (publish your first post) says
+  which path this device will take.
 - Publish says which path it will take before it starts: *"Publishes to RKhetlyr-Quests"* with a key,
   *"You'll add these on GitHub"* without one.
 

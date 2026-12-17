@@ -1,5 +1,5 @@
 # ADR-0035: The public site is its own repo from a template, written to with no token
-- Status: Accepted
+- Status: Superseded by [ADR-0046](0046-publish-in-one-tap-with-an-optional-key-scoped-to-the-site-repo.md) in part: "cycle-in holds no token for the site"; the rest stands
 - Date: 2026-12-13 (accepted the same day: Ryan, *"Yea"*)
 - Deciders: Ryan (Epic W, 2026-12-13: *"one public site"*, and *"anybody that forks a project for
   their own cycle in has the means to start their own public site"*); proposed by Claude, for Ryan
