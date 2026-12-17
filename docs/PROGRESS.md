@@ -8,6 +8,8 @@ _Last updated: 2026-12-16_
 
 **Where things stand (2026-12-14).** On main: Epic M (photos, #89), Epic K's K1 and K2 (backups, #90), Epic W's W4 (the site, in cycle-in-site, #92), and Epic O's core QuickStart with its backup step (O7, #93) and What next? with start an effort and another device (O8–O10, #94). W1 and O11 (start your public site, #95). W2, publish a post (#96, ADR-0042 accepted). W3, photos in a post (#97). W5, share links, in cycle-in-site (its #5, auto-merge on; its ADR-0013 Proposed). Built but not committed: R1, the research notebook, in a stash (`R1 research notebook + 2026-12-14 docs (uncommitted)`), to be discussed with Ryan. Ryan accepted 0031, 0032 and 0041 on 2026-12-14 (0041 supersedes 0024); 0040 (R1, in the stash) stays Proposed for the R1 discussion. W6's first step, email by category as a Feedrabbit link (cycle-in-site #7, its ADR-0014 accepted); Ryan chose no sending service over Buttondown's $18 a month. O13, publish your first post, a new quick start (#101). Next: a first real post in Ryan's own copy of the site (O13 walks it), R1's discussion, then R2 and O12. The `e2e/backup.e2e.ts` flake is fixed (#105, 2026-12-16): the store's `append` now resolves when its transaction commits, so a reload can't lose the write ([journal](journal/2026-12-16-2-backup-e2e-race.md)). Open question to come back to (Ryan, 2026-12-14): the pasted site address and its path, e.g. a `<owner>.github.io` repo served at the root. Ryan's own posts go in his own copy of the template; `cycle-in-site` stays clean. ADR numbers: this session (work-71) has 0040–0044 (0042 used), 7561 released 0036–0039; journals for 2026-12-14 are numbered from 1.
 
+**2026-12-16 (3): compliance and stance review merged (#108); ADR-0005's plan; Epic H.** All 4 compliance gaps closed. Stance review ([review](reviews/2026-12-16-stance-review.md)): nothing stale but a dead pnpm key, removed. **ADR-0005 stays Proposed** (Ryan, 2026-12-16) until B4 or the cardistry work starts; then it splits into one ADR per decision, each superseding the part of ADR-0003 it changes. **New Epic H** in [stories](stories.md): things a static site can't do (H1, reminders while the phone is locked), with K3, O4 and B4 noted as already waiting on a hosted version or an app. **The risk tool stays deferred** (Ryan), next look when a compromise reaches a version range we use. **The TypeScript 7 lint trial** (oxlint + tsgolint, ADR-1010) runs here before 2027-01-15 (Ryan), tracked in the template-propagation effort.
+
 **2026-12-14 (9): O13 built, publish your first post** ([journal](journal/2026-12-14-9-o13-publish-your-first-post.md)), #101, auto-merge on. A new quick start on What next?, offered once the site is started and ticked once a post is in the log. Its one screen explains posts and lists the items (newest check-in first); choosing one opens W2's publish form on that item's page. Also fixed the O9 and O11 story headers. 311 unit, 118 e2e. **Next:** Ryan's first real post.
 
 **2026-12-16 (2): the backup e2e flake was a lost write** ([journal](journal/2026-12-16-2-backup-e2e-race.md)), #105, merged. `append` resolved before IndexedDB committed, so a reload right after an action could lose it. That unblocked #101 (O13, publish your first post) and #104, both merged. **Next:** as in (1).
@@ -519,10 +521,13 @@ Found by re-walking the described flow against the docs and the then-current
   Free for open-source projects. Deliberately deprioritised on 2026-07-18 after
   [ADR-0008](adr/0008-age-gate-dependency-admission.md)'s 14-day install-time quarantine
   closed most of the same window at zero added surface — a third-party GitHub app with repo
-  read access is itself supply-chain surface. **Revisit if** the age-gate ever has to be
-  shortened, or if a dependency lands that can't wait 14 days.
-- **git-redundancy still tag-pins its Actions**, so the fleet is inconsistent with
-  [ADR-0013](adr/0013-pin-actions-to-commit-shas.md). That project should adopt SHA pinning too.
+  read access is itself supply-chain surface. That trigger ("revisit if the age gate is
+  shortened") fired when ADR-0015 cut the gate to one day. The stance reviews of 2026-10-31 and
+  2026-12-16 kept it deferred anyway: `trustPolicy: no-downgrade`, blocked build scripts and
+  signature checks cover much of the same ground. **Revisit when a compromise reaches a version
+  range we use** (Ryan, 2026-12-16).
+- ~~git-redundancy still tag-pins its Actions~~ **Done 2026-12-16** (git-redundancy #1): all 16 pinned
+  to SHAs, so the fleet now matches [ADR-0013](adr/0013-pin-actions-to-commit-shas.md).
 
 - **Import/step model sub-questions** (from ADR-0004) — _resolved during Phase 1:_ `showId` is a
   slug of the show title (`slugify`); a check-in reuses `time-logged` + `nodeId` (no dedicated
