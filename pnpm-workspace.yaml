@@ -6,7 +6,6 @@ allowBuilds:
   # --format json`), so its native build script is deliberately never needed —
   # reviewed 2026-07-08, not silently skipped.
   libxmljs2: false
-onlyBuiltDependencies: []
 # Fail the install when a dependency has a build script that isn't allowed above, rather than
 # skipping it quietly. pnpm's default, set explicitly per ADR-1016 (stance review 2026-10-31:
 # it's in pnpm's recommended baseline and was the one setting not stated here).
