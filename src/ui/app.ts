@@ -3,7 +3,8 @@ import { parseBvConfig } from "../core/bvimport";
 import type { CycleEvent } from "../core/events";
 import { reduce } from "../core/reduce";
 import { isPeriod, minutesByCategory, minutesByCategoryTree } from "../core/rollup";
-import { ancestors, categoryName, childrenOf, type CategoryLabel } from "../core/categories";
+import { GENERAL, ancestors, categoryName, childrenOf, matchCategory, type CategoryLabel } from "../core/categories";
+import { entriesToMove, moveItem } from "../core/move";
 import type { SelectionEntry } from "../core/select";
 import { selectOptions } from "../core/select";
 import { stepProgress } from "../core/steps";
@@ -71,6 +72,8 @@ interface UiState {
   openItem?: string;
   logItem?: string;
   cadenceItem?: string;
+  /** Story O14: the item whose category is being changed. */
+  categoryItem?: string;
   checkinItem?: string;
   /** The item whose Done menu is open, and whether its "other…" minutes box is showing (story T1). */
   doneMenu?: { itemId: string; other: boolean };
@@ -678,7 +681,7 @@ export async function startApp(
         <div class="head"><span class="micro">Add an item</span></div>
         <form class="inline-form" data-form="add">
           <label>name <input type="text" name="name" required maxlength="120" /></label>
-          <label>category <input type="text" name="category" list="cats" required maxlength="60" /></label>
+          <label>category <input type="text" name="category" list="cats" maxlength="60" placeholder="${GENERAL}" /></label>
           <datalist id="cats">${datalist}</datalist>
           <label>sub-category <input type="text" name="subCategory" maxlength="60" /></label>
           <label>cadence <select name="kind">
@@ -971,8 +974,10 @@ export async function startApp(
       return;
     }
     ui.quickError = "";
-    if (next.step === "task-parts" && w.step !== "task-parts") {
-      ui.quickRows = Math.max(next.answers.inParts ? 2 : 1, next.answers.inParts ? next.answers.parts.length : 1);
+    if (next.step !== w.step && (next.step === "task-parts" || next.step === "skill-parts")) {
+      const n = next.answers;
+      const [inParts, parts] = next.step === "skill-parts" ? [n.skillInParts, n.skillParts] : [n.inParts, n.parts];
+      ui.quickRows = inParts ? Math.max(2, parts.length) : 1;
     }
     if (w.step === "review" && (next.step === "done" || next.step === "backup")) {
       const p = plan(w.answers, DEFAULT_CONFIG.playerBase, () => newId());
@@ -1312,10 +1317,12 @@ export async function startApp(
             ${holdVerb}
             <button class="do" data-action="open-log" data-item="${esc(item.id)}">Log time…</button>
             <button class="do" data-action="open-cadence" data-item="${esc(item.id)}">Change cadence…</button>
+            <button class="do" data-action="open-category" data-item="${esc(item.id)}">Change category…</button>
             <button class="do" data-action="publish-open" data-item="${esc(item.id)}">Publish…</button>
             ${archiveVerb}
           </div>
           ${doneMenuFor(item)}
+          ${categoryForm(item, cats)}
           ${verbsFor(item)}
         </section>
         ${publishPanel(item)}
@@ -1338,6 +1345,25 @@ export async function startApp(
           ${visitList(deriveVisits(events).get(item.id) ?? [])}
         </section>
       </div>`;
+  }
+
+  /** Story O14 (ADR-0048): change an item's category, with the time it logged unless unticked. */
+  function categoryForm(item: ItemState, cats: readonly string[]): string {
+    if (ui.categoryItem !== item.id) return "";
+    const ids = new Set(entriesToMove(state, item));
+    const minutes = state.logEntries.reduce((n, l) => n + (ids.has(l.id) ? (l.minutes ?? 0) : 0), 0);
+    const bring =
+      ids.size === 0
+        ? ""
+        : `<label class="bring"><input type="checkbox" name="bring" checked /> bring what it logged along${minutes > 0 ? ` (${esc(fmtMin(minutes))})` : ""}</label>`;
+    return `
+      <form class="inline-form" data-form="category" data-item="${esc(item.id)}">
+        <label>category <input type="text" name="category" list="move-cats" required maxlength="${String(MAX_CATEGORY)}" placeholder="${esc(item.category)}" autocomplete="off" /></label>
+        <datalist id="move-cats">${cats.filter((c) => c !== item.category).map((c) => `<option value="${esc(c)}"></option>`).join("")}</datalist>
+        ${bring}
+        <button class="do" type="submit">Change</button>
+        <button class="do" type="button" data-action="close-forms">Cancel</button>
+      </form>`;
   }
 
   /** Story W2: the publish form or preview for this item, while it's open. */
@@ -1576,6 +1602,7 @@ export async function startApp(
     delete ui.openItem;
     delete ui.logItem;
     delete ui.cadenceItem;
+    delete ui.categoryItem;
     delete ui.checkinItem;
     delete ui.loopForm;
     delete ui.logPanelCat;
@@ -1925,6 +1952,12 @@ export async function startApp(
         if (itemId !== undefined) ui.cadenceItem = itemId;
         render();
         break;
+      case "open-category":
+        closeForms();
+        if (itemId !== undefined) ui.categoryItem = itemId;
+        render();
+        root.querySelector<HTMLInputElement>('form[data-form="category"] input[name="category"]')?.focus();
+        break;
       case "open-loop": {
         const node = target.dataset["node"];
         closeForms();
@@ -1983,11 +2016,12 @@ export async function startApp(
           const form = target.closest("form");
           if (form !== null && ui.quick !== undefined) {
             const parts = partsOf(new FormData(form), ui.quickRows);
-            ui.quick = { ...ui.quick, answers: { ...ui.quick.answers, parts } };
+            ui.quick = { ...ui.quick, answers: { ...ui.quick.answers, ...(ui.quick.step === "skill-parts" ? { skillParts: parts } : { parts }) } };
           }
           ui.quickRows = Math.min(ui.quickRows + 1, 6);
           render();
-        } else if (verb === "whole") answer({ type: "range" }, "");
+        } else if (verb === "part-of" && cat !== undefined) answer({ type: "part-of", category: cat }, "");
+        else if (verb === "whole") answer({ type: "range" }, "");
         else if (head === "bg" && (arg === "example" || arg === "search")) answer({ type: "background", how: arg }, "");
         else if (head === "example" && arg !== undefined) {
           const ex = exampleByKey(arg);
@@ -2385,14 +2419,18 @@ export async function startApp(
           ui.quickError = "";
           void searchBackground(q);
         }
-      } else if (step === "skill") answer({ type: "skill", name: str("skill") }, "Type the skill, or choose Not right now.");
+      } else if (step === "skill") answer({ type: "skill", name: matchCategory(str("skill"), categoriesOf(state)) }, "Type the skill, or choose Not right now.");
       else if (step === "effort") answer({ type: "effort", name: str("effort") }, `Name the effort in a few words, at most ${String(MAX_CATEGORY)} characters.`);
       else if (step === "effort-under") {
         const categories = new FormData(form).getAll("under").filter((v): v is string => typeof v === "string");
         answer({ type: "under", categories }, "");
       }
       else if (step === "task") answer({ type: "task", name: str("task") }, "Type the task in a few words.");
-      else if (step === "task-parts") {
+      else if (step === "skill-do") answer({ type: "practice", name: str("practice") }, "Type what you do for it in a few words, or leave it at just the skill.");
+      else if (step === "part-of") {
+        const known = [...categoriesOf(state), ...(ui.quick?.answers.skill !== undefined ? [ui.quick.answers.skill] : [])];
+        answer({ type: "part-of", category: matchCategory(str("category"), known) }, "Type a category, choose one, or Skip for now.");
+      } else if (step === "task-parts" || step === "skill-parts") {
         const parts = partsOf(data, ui.quickRows);
         answer(
           { type: "parts", parts },
@@ -2534,10 +2572,23 @@ export async function startApp(
       ui.status = `"${cadName}" is now ${cadenceLabel(cad)}`;
       ui.statusError = false;
       void dispatch({ kind: "cadence-changed", itemId, cadence: cad });
+    } else if (kind === "category") {
+      const item = state.items[form.dataset["item"] ?? ""];
+      const category = categoryName(matchCategory(str("category"), categoriesOf(state)));
+      if (item === undefined || category === undefined) return;
+      const out = moveItem(state, item, category, data.get("bring") !== null);
+      closeForms();
+      if (out.length === 0) {
+        say(`${item.name} is already in ${category}`);
+        return;
+      }
+      ui.status = `moved "${item.name}" to ${category}${out.length > 1 ? ", with what it logged" : ""}`;
+      ui.statusError = false;
+      void dispatch(...out);
     } else if (kind === "add") {
       const name = str("name");
-      const category = str("category");
-      if (name === "" || category === "") return;
+      const category = str("category") === "" ? GENERAL : str("category");
+      if (name === "") return;
       const addKind = cadenceKind();
       if (addKind === undefined) return;
       const subCategory = str("subCategory") !== "" ? str("subCategory") : undefined;
@@ -2563,8 +2614,8 @@ export async function startApp(
       const p = ui.picker;
       if (p === undefined) return;
       const name = str("name");
-      const category = str("category");
-      if (name === "" || category === "") return;
+      const category = str("category") === "" ? GENERAL : str("category");
+      if (name === "") return;
       const pickKind = cadenceKind();
       if (pickKind === undefined) return;
       const subCategory =

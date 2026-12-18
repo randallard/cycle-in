@@ -38,6 +38,8 @@ test("no field is small enough to make a phone zoom in", async ({ page }) => {
   small.push(...(await smallFields(page, "log time")));
   await page.getByRole("button", { name: "Change cadence…" }).click();
   small.push(...(await smallFields(page, "cadence")));
+  await page.getByRole("button", { name: "Change category…" }).click();
+  small.push(...(await smallFields(page, "category")));
   await page.getByRole("button", { name: "Add check-in…" }).click();
   small.push(...(await smallFields(page, "check-in")));
   await page.getByRole("button", { name: "Publish…" }).click();

@@ -3,6 +3,7 @@
  * The app turns both into `walk` actions. */
 import type { Answers, Part, Planned, Walk } from "../core/quickstart";
 import { MAX_CATEGORY, MAX_NAME } from "../core/quickstart";
+import { GENERAL } from "../core/categories";
 import type { Hit } from "../core/photosearch";
 import { EXAMPLES, MAX_QUERY, isSoft } from "../core/photosearch";
 import { backupChoiceHtml } from "./backup";
@@ -59,15 +60,22 @@ function oftenChoices(current: string): string {
   return OFTEN.map(([kind, label]) => btn(`often:${kind}`, label, kind === current)).join("");
 }
 
-function partRows(a: Answers, rows: number): string {
+/** The part rows of whichever is being asked about: the skill's practice or the task. */
+interface Doing {
+  readonly name: string | undefined;
+  readonly inParts: boolean;
+  readonly parts: readonly Part[];
+}
+
+function partRows(a: Doing, rows: number): string {
   const one = !a.inParts;
   const out: string[] = [];
   for (let i = 0; i < rows; i++) {
     const p = a.parts[i];
-    const nameVal = one ? (p?.name ?? a.task ?? "") : (p?.name ?? "");
+    const nameVal = one ? (p?.name ?? a.name ?? "") : (p?.name ?? "");
     out.push(`
       <div class="qs-part">
-        <label>${one ? "Task" : `Part ${String(i + 1)}`}
+        <label>${one ? "Name" : `Part ${String(i + 1)}`}
           <input type="text" name="part-name-${String(i)}" maxlength="${String(MAX_NAME)}" value="${esc(nameVal)}"
             ${one ? "required" : `placeholder="e.g. ${i === 0 ? "set out a glass of water" : i === 1 ? "drink the glass of water" : "another part"}"`} />
         </label>
@@ -99,6 +107,41 @@ function searchResults(search: BgSearch, adding: boolean): string {
           )
           .join("")}</ul>`;
   }
+}
+
+const shapeHtml = (inParts: boolean): string => `
+        <h2>Does it happen at one time of day, or is it in parts?</h2>
+        <p class="qs-hint">In parts, like a morning and an evening, adds each part on its own.</p>
+        <p class="qs-actions">${btn("shape:one", "One time", !inParts)}${btn("shape:parts", "In parts", inParts)}</p>`;
+
+const partsHtml = (d: Doing, rows: number): string => `
+        <h2>${d.inParts ? "What are the parts, and when?" : "When does it happen?"}</h2>
+        <p class="qs-hint">The time is when it shows up as due. Leave it empty for any time that day.${d.inParts ? " A part left blank is skipped." : ""}</p>
+        <form data-form="qs" class="qs-form" data-rows="${String(rows)}">
+          ${partRows(d, rows)}
+          <p class="qs-actions">${d.inParts ? btn("add-part", "Add a part") : ""}<button class="do primary" type="submit">Next</button></p>
+        </form>`;
+
+/** Story O14: the skill just named first, then the categories already in use. */
+function partOfHtml(a: Answers, categories: readonly string[]): string {
+  const offers = [...new Set([...(a.skill !== undefined ? [a.skill] : []), ...categories])].filter((c) => c !== GENERAL);
+  const picks = offers
+    .map(
+      (c) =>
+        `<button type="button" class="do${c === a.partOf ? " primary" : ""}" data-action="qs" data-qs="part-of" data-cat="${esc(c)}">${esc(c)}</button>`
+    )
+    .join("");
+  const typed = a.partOf !== undefined && !offers.includes(a.partOf) ? a.partOf : "";
+  return `
+        <h2>What's ${a.kind === "video" ? "the video" : esc(a.task ?? "it")} part of?</h2>
+        <p>Categories show where your time goes across what matters to you: health, family, musicality, art, education…</p>
+        ${picks !== "" ? `<p class="qs-actions" role="group" aria-label="Categories you have">${picks}</p>` : ""}
+        <form data-form="qs" class="qs-form">
+          <label>${picks !== "" ? "Or a new one" : "Category"} <input type="text" name="category" maxlength="${String(MAX_CATEGORY)}" value="${esc(typed)}"
+            placeholder="e.g. Health" autocomplete="off" /></label>
+          <p class="qs-actions"><button class="do primary" type="submit">Next</button>${btn("skip", "Skip for now")}</p>
+        </form>
+        <p class="qs-hint">Skipped, it goes in ${GENERAL}. You can change its category later on its page.</p>`;
 }
 
 function body(w: Walk, o: QuickOpts): string {
@@ -173,18 +216,32 @@ function body(w: Walk, o: QuickOpts): string {
     case "skill":
       return `
         <h2>Got a skill you'd like to build?</h2>
+        <p>You'll add the things you do for it, and cycle-in keeps track of the time you spend on it.</p>
         <form data-form="qs" class="qs-form">
           <label>Skill <input type="text" name="skill" maxlength="${String(MAX_CATEGORY)}" value="${esc(a.skill ?? "")}"
             placeholder="e.g. Cello" autocomplete="off" /></label>
           <p class="qs-actions"><button class="do primary" type="submit">Next</button>${btn("no-skill", "Not right now")}</p>
         </form>`;
+    case "skill-do":
+      return `
+        <h2>What do you do to work on ${esc(a.skill ?? "it")}?</h2>
+        <p>Something you'll come back to, like practice or scales. You can add more later.</p>
+        <form data-form="qs" class="qs-form">
+          <label>What you do <input type="text" name="practice" maxlength="${String(MAX_CATEGORY)}" value="${esc(a.practice ?? "")}"
+            placeholder="e.g. Practice" autocomplete="off" /></label>
+          <p class="qs-actions"><button class="do primary" type="submit">Next</button>${btn("skip", `Just ${a.skill ?? "that"}`)}</p>
+        </form>`;
     case "skill-often":
       return `
-        <h2>How often do you want to come back to ${esc(a.skill ?? "it")}?</h2>
+        <h2>How often do you want to come back to ${esc(a.practice ?? a.skill ?? "it")}?</h2>
         <p class="qs-actions">${oftenChoices(a.skillOften)}</p>`;
+    case "skill-shape":
+      return shapeHtml(a.skillInParts);
+    case "skill-parts":
+      return partsHtml({ name: a.practice, inParts: a.skillInParts, parts: a.skillParts }, rows);
     case "what":
       return `
-        <h2>Is there a video or a task you want to keep up with?</h2>
+        <h2>${a.skill !== undefined ? "Anything else you want to keep up with?" : "Is there a video or a task you want to keep up with?"}</h2>
         <p class="qs-actions">${btn("what:task", "A task", a.kind === "task")}${btn("what:video", "A video", a.kind === "video")}${btn("what:none", "Not yet", a.kind === "none")}</p>`;
     case "task":
       return `
@@ -194,22 +251,16 @@ function body(w: Walk, o: QuickOpts): string {
             placeholder="${a.effort !== undefined ? "e.g. Morning stretch" : "e.g. Water glass"}" autocomplete="off" /></label>
           <p class="qs-actions"><button class="do primary" type="submit">Next</button>${a.effort !== undefined ? btn("skip", "Not yet") : ""}</p>
         </form>`;
+    case "part-of":
+      return partOfHtml(a, o.categories ?? []);
     case "task-often":
       return `
         <h2>How often?</h2>
         <p class="qs-actions">${oftenChoices(a.taskOften)}</p>`;
     case "task-shape":
-      return `
-        <h2>Does it happen at one time of day, or is it in parts?</h2>
-        <p class="qs-actions">${btn("shape:one", "One time", !a.inParts)}${btn("shape:parts", "In parts", a.inParts)}</p>`;
+      return shapeHtml(a.inParts);
     case "task-parts":
-      return `
-        <h2>${a.inParts ? "What are the parts, and when?" : "When does it happen?"}</h2>
-        <p class="qs-hint">The time is when it shows up as due. Leave it empty for any time that day.${a.inParts ? " A part left blank is skipped." : ""}</p>
-        <form data-form="qs" class="qs-form" data-rows="${String(rows)}">
-          ${partRows(a, rows)}
-          <p class="qs-actions">${a.inParts ? btn("add-part", "Add a part") : ""}<button class="do primary" type="submit">Next</button></p>
-        </form>`;
+      return partsHtml({ name: a.task, inParts: a.inParts, parts: a.parts }, rows);
     case "video":
       return `
         <h2>Paste the YouTube link</h2>
@@ -248,7 +299,7 @@ export function planLines(p: Planned): string[] {
     const t = it.cadence.atTime;
     const when = t !== undefined ? ` at ${hhmm(t)}` : "";
     const often = OFTEN.find(([k]) => k === it.cadence.kind)?.[1].toLowerCase() ?? it.cadence.kind;
-    return `<b>${esc(it.name)}</b>${sameName(it.name, it.category) ? "" : ` in ${esc(it.category)}`}, ${esc(often)}${esc(when)}${looped.has(it.id) ? ", and Start plays your part of the video on a loop" : ""}`;
+    return `<b>${esc(it.name)}</b>${sameName(it.name, it.category) ? "" : ` in ${esc(it.category)}${it.subCategory !== undefined ? ` · ${esc(it.subCategory)}` : ""}`}, ${esc(often)}${esc(when)}${looped.has(it.id) ? ", and Start plays your part of the video on a loop" : ""}`;
   })];
 }
 

@@ -738,7 +738,7 @@ people to.*
   page; from there it's W2 and W3 unchanged.
 - No new events and no new publishing code.
 
-### O14. The QuickStart asks what a task is part of: Proposed 2026-12-18 ([ADR-0048](adr/0048-an-item-with-no-category-chosen-goes-in-general.md), Proposed)
+### O14. The QuickStart asks what a task is part of: Built 2026-12-18, passed by Ryan on his phone ([ADR-0048](adr/0048-an-item-with-no-category-chosen-goes-in-general.md), Accepted)
 *As someone new, I want to say what a task is part of, or skip that and sort it out later, so I
 don't end up with a category for every task.*
 - From UAT findings 5 and 22. Ryan, 2026-12-18: *"it would be better to ask about the category and
@@ -754,13 +754,17 @@ don't end up with a category for every task.*
   4. *"What's it part of?"*, saying categories show where your time goes across what matters to you
      (health, family, musicality, art, education). It offers categories already in use and a box for
      a new one. **Skip for now** puts it in General.
-- A video with no skill named asks the same, instead of going into "Practice".
+- A video goes on the skill's own item when nothing was named for the skill; otherwise it's an item
+  of its own and asks the same, instead of going into "Practice".
+- A task or practice in parts keeps its name as the parts' sub-category: "Morning practice in
+  Cello · Practice".
 - **Change category…** on an item's page, which doesn't exist today, assigns it later. It offers to
   bring the time already logged along.
 - The add form's category can be left blank (General).
 - An item with its category's name (Cello in Cello) says it once wherever both would show. Built with
   T7.
-- **Quick starts:** the core QuickStart (O2, O3) and start an effort (O9), whose first task offers
+- A typed category matches one already in use whatever its capitals ("cello" is Cello).
+- **Quick starts:** the core QuickStart (O2, O3) and start an effort (O9), whose first task goes in
   the effort itself.
 
 ## Epic P: work through a piece over weeks, section by section (cello)

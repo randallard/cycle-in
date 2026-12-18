@@ -15,6 +15,7 @@ async function walkToReview(page: Page, skill: string | undefined): Promise<void
   else {
     await card(page).getByLabel("Skill").fill(skill);
     await choose(page, "Next");
+    await choose(page, `Just ${skill}`);
     await choose(page, "Every day");
   }
   await choose(page, "Not yet");

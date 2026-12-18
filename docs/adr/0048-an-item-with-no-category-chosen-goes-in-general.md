@@ -1,10 +1,11 @@
 # ADR-0048: An item with no category chosen goes in General, an ordinary category
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-18
 - Deciders: Ryan (UAT findings 5 and 22: *"ask about the category and allow Skip to assign later -
   not create one of the same name - we could have a general or none category of that's easier to
-  implement"*); drafted by Claude, for Ryan to accept or change
-- Supersedes, once accepted: [ADR-0041](0041-the-quickstart-writes-only-events-another-screen-already-writes.md)
+  implement"*); drafted by Claude; accepted by Ryan
+  2026-12-18, after trying it on his phone
+- Supersedes: [ADR-0041](0041-the-quickstart-writes-only-events-another-screen-already-writes.md)
   in part (a task's category is no longer named after the task, and a skill is a category first)
 
 ## Context
@@ -21,7 +22,10 @@ event, but no screen writes it, so today an item can't be moved at all.
   do to work on Cello?": Practice, whose items (one, or one per part) go in Cello. Skipping that
   makes one item named after the skill, in its category, as now.
 - **Anything else is asked what it's part of,** offering categories already in use, the new skill's
-  included, then a new name. A category is never named after the task.
+  included, then a new name. A category is never named after the task. An effort's first task (O9)
+  goes in the effort itself, with no placement of its own.
+- **A task in parts keeps its name as the parts' sub-category** (Cello · Practice), since the parts
+  are the items and the name would otherwise be lost.
 - **Skip puts it in `General`,** an ordinary category name written in the item like any other. No
   new event kinds, no optional field, and nothing in the core treats it specially.
 - **An item's page gains Change category…,** which writes `item-recategorized`. It offers to bring

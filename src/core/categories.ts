@@ -29,6 +29,16 @@ export function emptyCategories(): Categories {
   return { byName: {}, alias: {} };
 }
 
+/** Story O14 (ADR-0048): where an item goes when no category was chosen. A name like any other:
+ * nothing treats it specially. */
+export const GENERAL = "General";
+
+/** A typed category, as the one already in use when they differ only by case ("cello", "Cello"). */
+export function matchCategory(typed: string, inUse: readonly string[]): string {
+  const t = typed.trim();
+  return inUse.includes(t) ? t : (inUse.find((c) => c.toLowerCase() === t.toLowerCase()) ?? t);
+}
+
 /** A usable category name: trimmed, non-empty, at most MAX_CATEGORY characters. Payloads are only
  * envelope-checked on import, so anything else is skipped, never trusted. */
 export function categoryName(v: unknown): string | undefined {

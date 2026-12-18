@@ -1,5 +1,5 @@
 # ADR-0041: The QuickStart writes only events another screen already writes
-- Status: Accepted
+- Status: Superseded by [ADR-0048](0048-an-item-with-no-category-chosen-goes-in-general.md) in part: which category a task goes in; the rest stands
 - Date: 2026-12-14
 - Deciders: Ryan (story O9, "go straight to tasks for now", 2026-12-14); drafted by Claude; accepted by Ryan 2026-12-14
 - Supersedes: [ADR-0024](0024-the-quickstart-writes-only-what-the-add-form-and-c2-already-write.md), once accepted

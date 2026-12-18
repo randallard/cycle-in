@@ -29,6 +29,7 @@ test("the QuickStart ends on What next?; the board keeps it until it's put away;
   await choose(page, "Walk me through it");
   await card(page).getByLabel("Skill").fill("Cello");
   await choose(page, "Next");
+  await choose(page, "Just Cello");
   await choose(page, "Every day");
   await choose(page, "Not yet");
   await choose(page, "Add these");
@@ -152,8 +153,7 @@ test("start an effort: name it, put what's there under it, add a first task, and
   await expect(card(page).locator("ul.qs-plan li")).toHaveText([
     "Staying limber, a new effort",
     "Music goes under Staying limber",
-    "Morning stretch goes under Staying limber",
-    "Morning stretch, every week",
+    "Morning stretch in Staying limber, every week",
   ]);
   await choose(page, "Add these");
   await expect(heading(page)).toHaveText("You're set up"); // a plan is chosen, so no backup step
@@ -162,7 +162,7 @@ test("start an effort: name it, put what's there under it, add a first task, and
 
   await page.goto("./#focus/Staying%20limber");
   await expect(page.locator(".panel").first()).toContainText("effort");
-  await expect(page.locator(".panel .includes").first()).toContainText("Includes Morning stretch, Music.");
+  await expect(page.locator(".panel .includes").first()).toContainText("Includes Music.");
 });
 
 test("an effort can start with no task yet; Back from the first task returns to what goes under it", async ({ page }) => {
