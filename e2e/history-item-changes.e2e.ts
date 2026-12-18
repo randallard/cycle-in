@@ -72,7 +72,7 @@ test("an undone Done leaves no row in History", async ({ page }) => {
   await expect(page.getByText(/put back "Sweep"/)).toBeVisible();
   await page.getByRole("link", { name: "History" }).click();
   await expect(rows(page)).toHaveCount(1);
-  await expect(rows(page)).toContainText("added");
+  await expect(rows(page)).toContainText("Added");
 });
 
 // Ryan's phone run (2026-12-17): a tap anywhere on an item's row opens the item, not only its name.
@@ -137,4 +137,40 @@ test("a Done can be removed from History, after the fact, with a step to confirm
   await page.getByRole("button", { name: "Item changes" }).click();
   await expect(rows(page).filter({ hasText: "done" })).toHaveCount(1);
   await expect(rows(page).filter({ hasText: "done" })).toContainText("5m");
+});
+
+// Ryan's phone run (UAT finding 12): three "Take Beatrice…" rows looked like repeats. Each row now
+// says what happened, first, with the time of day; on a phone the row stacks, the minutes stay on
+// screen, and empty sub-category and tags take no room.
+test("each History row says what happened and when, and stacks on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("./");
+  await add(page, "Take Beatrice around", "farm");
+  await page.getByRole("link", { name: "Take Beatrice around" }).click();
+  await page.locator(".detail").getByRole("button", { name: /^Done/ }).first().click();
+  await expect(page.getByText(/done · 5m to farm/)).toBeVisible();
+  await page.goto("./#history");
+  const happened = rows(page).locator("td.happened");
+  await expect(happened).toHaveText(["Done", "Added"]);
+  await expect(rows(page).first().locator("td.when .tod")).toHaveText(/\d{1,2}:\d{2}/);
+  const min = rows(page).first().locator("td.min");
+  await expect(min).toHaveText("5m");
+  await min.scrollIntoViewIfNeeded();
+  await expect(min).toBeInViewport({ ratio: 1 });
+  await expect(rows(page).first().locator("td.sub")).toBeHidden();
+  await expect(rows(page).first().locator("td.tagcell")).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  // An item with its category's name says it once (Ryan, 2026-12-18).
+  await page.goto("./");
+  await add(page, "Cello", "Cello");
+  await page.goto("./#history");
+  const same = rows(page).filter({ hasText: "Cello" });
+  await expect(same.locator("td.cat")).toBeHidden();
+  await expect(same.locator("td.what .dot")).toBeVisible();
+  await expect(rows(page).filter({ hasText: "Beatrice" }).first().locator("td.cat")).toBeVisible();
+  await expectNoViolations(page);
+  // On a computer it's a column of its own, with a header.
+  await page.setViewportSize({ width: 1200, height: 900 });
+  await expect(page.getByRole("columnheader", { name: "What happened" })).toBeVisible();
+  await expect(rows(page).first().locator("td.sub")).toHaveText("—");
 });

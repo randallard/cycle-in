@@ -95,6 +95,12 @@ export function creditHtml(c: Credit): string {
   return `${a(c.pageUrl, c.title ?? "Photo")}${by} on ${a(c.siteUrl, c.site)} · ${a(c.licenceUrl, c.licence)}`;
 }
 
+/** Whether an item has its category's name ("Cello" in "Cello"), so a screen says it once (Ryan,
+ * 2026-12-18). */
+export function sameName(name: string, category: string): boolean {
+  return name.trim().toLowerCase() === category.trim().toLowerCase();
+}
+
 /** A day key as a short date: "Dec 13". */
 export function fmtDay(key: string): string {
   return fromDayKey(key).toLocaleDateString(undefined, { month: "short", day: "numeric" });

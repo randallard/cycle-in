@@ -101,7 +101,7 @@ Then open the URL it prints — **http://localhost:5173/cycle-in/**.
 > project, that's the confusion. Renaming the repo in a fork? See
 > [Fork it](#fork-it-you-start-clean): this is the one setting you must change.
 
-First load shows the empty state — **Add an item…**, **Import a video…**, **Import bundle…**.
+First load shows the empty state — **Add an item…**, **Import a video…**, **Import backup…**.
 Add one item and it starts working; nothing else needs configuring.
 
 ### Running more than one copy at once
@@ -125,8 +125,8 @@ Consequences worth knowing before you rely on it:
 
 - Different browser, different profile, or private window → different data.
 - Clearing site data for `localhost` (or your Pages domain) **deletes your log.**
-- Moving between machines is manual and deliberate: **Back up** (or **Export events**) writes a
-  JSON bundle, **Import bundle…** merges one in. The merge is a union by event id, so importing
+- Moving between machines is manual and deliberate: **Back up** writes a
+  JSON bundle, **Import backup…** merges one in. The merge is a union by event id, so importing
   the same bundle twice is harmless and two devices' logs combine cleanly in either direction.
   **What next? → Use it on another device** walks through it.
 - **Back up** is your backup. cycle-in asks you to choose a plan (email it to yourself, or a folder
@@ -165,7 +165,7 @@ To try it without having a branching-video project, save this as `demo-config.js
 
 Import it, give it a name and category, and **Add to rotation**. Feeding it the wrong file is
 safe — the parser rejects non-configs with a specific reason, and recognises a cycle-in event
-bundle well enough to tell you to use **Import bundle…** instead.
+bundle well enough to tell you to use **Import backup…** instead.
 
 ## The other commands
 

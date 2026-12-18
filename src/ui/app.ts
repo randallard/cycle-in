@@ -42,7 +42,7 @@ import { backupChoiceHtml, backupDueHtml } from "./backup";
 import { searchPhotos } from "../shell/openverse";
 import { SEARCH_START, quickstartHtml } from "./quickstart";
 import type { BgSearch } from "./quickstart";
-import { cadenceLabel, catColor, checkinHtml, esc, fmtClock, fmtDay, fmtMin, wasHtml } from "./format";
+import { cadenceLabel, catColor, checkinHtml, esc, fmtClock, fmtDay, fmtMin, sameName, wasHtml } from "./format";
 import type { HistKind, HistoryModel } from "./history";
 import type { Backdrop } from "./backdrop";
 import { chartSvg, historyHtml, historyModel, tooltipHtml } from "./history";
@@ -703,12 +703,12 @@ export async function startApp(
         <h2>Nothing in rotation yet</h2>
         <p>cycle-in surfaces what to practice or revisit right now — old skills cycling back
         in, new ones building momentum. Add your first item, import a branching-video, or
-        import an event bundle exported from another device.</p>
+        import a backup from another device.</p>
         <p>
           <button class="do" data-action="open-quickstart">Walk me through it</button>
           <button class="do" data-action="open-add">Add an item…</button>
           <button class="do" data-action="import-video">Import a video…</button>
-          <button class="do" data-action="import">Import bundle…</button>
+          <button class="do" data-action="import">Import backup…</button>
         </p>
       </section>`;
   }
@@ -777,11 +777,11 @@ export async function startApp(
       .map((e) => {
         const it = e.item;
         const flavor = e.due.kind === "overdue" || e.due.kind === "soon"
-          ? esc(`${it.category} — ${dueLabel(e.due)}`)
+          ? esc(`${sameName(it.name, it.category) ? "" : `${it.category} — `}${dueLabel(e.due)}`)
           : e.orange
           ? `${cadenceLabel(it.cadence)} — it went by`
           : e.reason === "held"
-            ? `${esc(it.category)} — pinned until you release it`
+            ? `${sameName(it.name, it.category) ? "" : `${esc(it.category)} — `}pinned until you release it`
             : cadenceLabel(it.cadence);
         return `
           <div class="card${e.orange ? " overdue" : ""}">
@@ -827,8 +827,7 @@ export async function startApp(
             <button data-action="next-photo" class="next-photo-btn">Next photo</button>
             <button data-action="import-video">Import video…</button>
             <button data-action="backup-now">Back up</button>
-            <button data-action="export">Export events</button>
-            <button data-action="import">Import bundle…</button>
+            <button data-action="import">Import backup…</button>
             <input id="import-file" type="file" accept=".json,application/json" hidden />
             <input id="video-file" type="file" accept=".json,application/json" hidden />
           </nav>
@@ -1306,7 +1305,7 @@ export async function startApp(
             <span class="dot" style="background:${catColor(item.category, cats)}"></span>
             ${esc(item.name)}
           </h2>
-          <p class="detmeta">${esc(item.category)}${sub} · ${esc(cadenceLabel(item.cadence))} ${show}</p>
+          <p class="detmeta">${sameName(item.name, item.category) && sub === "" ? "" : `${esc(item.category)}${sub} · `}${esc(cadenceLabel(item.cadence))} ${show}</p>
           <div class="allverbs">
             ${doneControl(item)}
             <button class="do" data-action="start" data-item="${esc(item.id)}">Start</button>
@@ -1440,8 +1439,7 @@ export async function startApp(
           <span class="date">${esc(dateStr)} · history</span>
           <nav>
             <a href="#">← board</a>
-            <button data-action="export">Export events</button>
-            <button data-action="import">Import bundle…</button>
+            <button data-action="import">Import backup…</button>
             <input id="import-file" type="file" accept=".json,application/json" hidden />
           </nav>
         </div>
@@ -1542,7 +1540,11 @@ export async function startApp(
       window.setTimeout(() => {
         if (ui.doneFlash !== item.id) return;
         delete ui.doneFlash;
-        render();
+        // Only the button's words change: drawing the whole page again would wipe a form opened and
+        // typed into since the Done.
+        for (const b of root.querySelectorAll<HTMLElement>('[data-action="done"]')) {
+          if (b.dataset["item"] === item.id) b.textContent = "Done";
+        }
       }, DONE_FLASH_MS);
       render();
     });
@@ -1589,19 +1591,6 @@ export async function startApp(
     return dayKey(d);
   }
 
-  function doExport(): void {
-    const blob = new Blob([serializeBundle(events, new Date().toISOString())], {
-      type: "application/json",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `cycle-in-events-${dayKey(new Date())}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    say(`exported ${String(events.length)} events`);
-  }
-
   async function loadVideoConfig(file: File): Promise<void> {
     try {
       const show = parseBvConfig(await file.text());
@@ -1644,7 +1633,7 @@ export async function startApp(
         added++;
       }
       state = reduce(events);
-      say(`imported ${String(added)} new of ${String(incoming.length)} in bundle`);
+      say(`imported ${String(added)} new of ${String(incoming.length)} in the backup`);
     } catch (err) {
       say(
         `import failed: ${err instanceof Error ? err.message : String(err)}`,
@@ -2175,9 +2164,6 @@ export async function startApp(
         backupPending = { notNow: dayKey(now) };
         writeKey(BACKUP_PENDING_KEY, JSON.stringify(backupPending));
         say("No backup for now. cycle-in will ask again tomorrow.");
-        break;
-      case "export":
-        doExport();
         break;
       case "import":
         root.querySelector<HTMLInputElement>("#import-file")?.click();

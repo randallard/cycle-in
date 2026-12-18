@@ -123,11 +123,12 @@ test("each check-in shows its link, note, both or time, grouped under its step",
   await page.getByRole("button", { name: "Time only" }).click(); // T4: time entries, not item changes
   const rows = page.locator('section[aria-label="Log entries"] tbody tr');
   await expect(rows).toHaveCount(5);
-  const bare = rows.filter({ has: page.locator(".citime") });
+  // T7: a bare check-in's time range is under When, and said once.
+  const bare = rows.filter({ has: page.locator(".tod", { hasText: range }) });
   await expect(bare).toHaveCount(1);
   await expect(bare).toContainText("Cello accompaniment");
   await expect(bare).toContainText("step 2 · Chorus");
-  await expect(bare.locator(".citime")).toHaveText(range);
+  await expect(rows.locator(".citime")).toHaveCount(0);
   await expect(rows.filter({ hasText: "warm-up only" })).toHaveCount(1);
   const both = rows.filter({ hasText: "bar 12 clean" });
   await expect(both.getByRole("link", { name: "example.com/take-2 ↗" })).toBeVisible();

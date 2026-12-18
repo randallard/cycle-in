@@ -153,7 +153,7 @@ test("start an effort: name it, put what's there under it, add a first task, and
     "Staying limber, a new effort",
     "Music goes under Staying limber",
     "Morning stretch goes under Staying limber",
-    "Morning stretch in Morning stretch, every week",
+    "Morning stretch, every week",
   ]);
   await choose(page, "Add these");
   await expect(heading(page)).toHaveText("You're set up"); // a plan is chosen, so no backup step

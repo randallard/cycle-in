@@ -126,8 +126,8 @@ export function parseBvConfig(text: string): BvShow {
   const c = raw as Record<string, unknown>;
   if (c["format"] === "cycle-in-events") {
     throw new Error(
-      "that's a cycle-in event bundle, not a branching-video config — " +
-        "use Import bundle for that"
+      "that's a cycle-in backup, not a branching-video config — " +
+        "use Import backup for that"
     );
   }
   const nodesRaw = c["nodes"];

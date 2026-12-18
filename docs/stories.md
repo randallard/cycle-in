@@ -174,6 +174,9 @@ something to lose, with a clear best choice and a schedule that suits me.*
 - Every backup email has the same subject, *"cycle-in backup"* and the date, so a filter can match
   it (K2).
 - When the last backup was, and the plan, are this device's settings, not events in the log.
+- 2026-12-18: **Export events** is dropped (Ryan, UAT finding 23). It wrote the same file as Back up
+  without recording a backup, so having both only raised the question of how they differ. **Import bundle…** is now **Import
+  backup…**, to match; O10's steps say so.
 
 ### K2. Help filing backups in your email: Done 2026-12-13, #90
 *As someone backing up by email, I want the backups out of my inbox and old ones cleared away,
@@ -735,6 +738,31 @@ people to.*
   page; from there it's W2 and W3 unchanged.
 - No new events and no new publishing code.
 
+### O14. The QuickStart asks what a task is part of: Proposed 2026-12-18 ([ADR-0048](adr/0048-an-item-with-no-category-chosen-goes-in-general.md), Proposed)
+*As someone new, I want to say what a task is part of, or skip that and sort it out later, so I
+don't end up with a category for every task.*
+- From UAT findings 5 and 22. Ryan, 2026-12-18: *"it would be better to ask about the category and
+  allow Skip to assign later - not create one of the same name"*.
+- **The flow** (Ryan, 2026-12-18: *"We should explain the skill will have recurring items that we want
+  to keep track of"*, and categories *"help us keep track of how much time we're spending on the
+  different priorities"*):
+  1. *"Got a skill you'd like to build?"*, saying you'll add the things you do for it and cycle-in
+     keeps track of the time you spend on it. The skill is the category.
+  2. *"What do you do to work on Cello?"*, something you'll come back to, like practice or scales.
+     Then how often, and one time or in parts, as today. Skipping makes one item called Cello.
+  3. *"Anything else you want to keep up with?"*, a task or a video.
+  4. *"What's it part of?"*, saying categories show where your time goes across what matters to you
+     (health, family, musicality, art, education). It offers categories already in use and a box for
+     a new one. **Skip for now** puts it in General.
+- A video with no skill named asks the same, instead of going into "Practice".
+- **Change category…** on an item's page, which doesn't exist today, assigns it later. It offers to
+  bring the time already logged along.
+- The add form's category can be left blank (General).
+- An item with its category's name (Cello in Cello) says it once wherever both would show. Built with
+  T7.
+- **Quick starts:** the core QuickStart (O2, O3) and start an effort (O9), whose first task offers
+  the effort itself.
+
 ## Epic P: work through a piece over weeks, section by section (cello)
 Ryan, 2026-12-13: *"a flow where i find a video i want to start either in an existing skill or a new
 skill and i can start a branching video for it and go back and forth as i progress through the
@@ -954,6 +982,27 @@ check-ins); item events are in the event log but on no list except an item's own
   item's page. Only on the focus page; the board's panels stay as they are. `doneOnDay` in
   `core/donetime.ts`.
 - **Quick starts:** none walk the focus page, so none change.
+
+### T7. History says what happened, and when, and fits a phone: Built 2026-12-17
+*As Ryan, I want each History row to say what it records, so rows for one item don't look like
+repeats, and to read it on my phone.*
+- Ryan's phone run, 2026-12-17 (UAT finding 12): three "Take Beatrice…" rows looked like repeats;
+  they were a Done, another Done and the add, but nothing said so, no row had its time of day, and
+  at phone width the time column was cut off (5m read "5"). Ryan: *"there should be a column for
+  what the entry is logging … item created, activity time logged, checking in"*.
+- Each row starts with **what happened**: Added, Done, Renamed, Moved, Cadence changed, Archived,
+  Unarchived, Held on list, Released, Time logged, Check-in (an entry with a link or a note, or no
+  minutes). **When** gives the day and, when it happened that day, the time of day. A rename, move
+  or cadence change keeps its detail beside the name ("from Plumber", "daily → weekly").
+- On a computer what happened is its own column. On a phone (640 px and under) each row stacks:
+  what happened · when, with the minutes at the right; the name; the category; sub-category and
+  tags only when set.
+- The time is said once, under When: a range when the entry closed a visit, and no clock time for an
+  entry logged for an earlier day. A Moved row shows the category the item went to, with the one it
+  left beside the name (UAT findings 24 and 25, 2026-12-18).
+- An item with its category's name says it once, with the category's colour beside it. A Moved row
+  still names both.
+- **Quick starts:** none walk History, so none change.
 
 ## Epic W: a public web people can follow
 Ryan, 2026-12-13: *"I want to be able to have a public page that I publish chosen selected items to

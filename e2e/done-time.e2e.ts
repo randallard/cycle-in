@@ -100,6 +100,22 @@ async function expectNoViolations(page: Page): Promise<void> {
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
 }
 
+// The tick's end once drew the whole page again, which wiped a form typed into just after a Done.
+test("what's typed right after a Done is kept when its tick ends", async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 11, 18, 12, 0) });
+  await page.goto("./");
+  await add(page, "Take Beatrice around", "farm");
+  await page.getByRole("link", { name: "Take Beatrice around" }).click();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Done ✓", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Add check-in…" }).click();
+  const note = page.locator('form[data-form="checkin"] input[name="notes"]');
+  await note.fill("she found the creek");
+  await page.clock.fastForward(2000);
+  await expect(page.getByRole("button", { name: "Done", exact: true })).toBeVisible();
+  await expect(note).toHaveValue("she found the creek");
+});
+
 // Story T6, from Ryan's phone run (UAT finding 6): once an item is done it leaves the focus page's
 // list ("Caught up here for now"), so the focus page keeps a "Done today" list, linked to each item.
 test("the focus page keeps today's done items, linked, with their time", async ({ page }) => {
