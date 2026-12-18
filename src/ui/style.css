@@ -114,7 +114,9 @@ button { font: inherit; }
   background: var(--panel); border: 1px solid var(--line); border-radius: 0.75rem;
   padding: 1rem 1rem 0.75rem; border-top: 3px solid var(--line); min-width: 0;
 }
-.panel > header { display: flex; align-items: center; gap: 0.5rem; }
+.panel > header { display: flex; align-items: center; gap: 0.25rem 0.5rem; flex-wrap: wrap; }
+/* A panel's own heading keeps its words whole; what's beside it wraps under it on a phone. */
+.panel > header h2 { flex: 0 0 auto; max-width: 100%; }
 .panel h2 { font-size: 0.95rem; font-weight: 700; margin: 0; overflow-wrap: anywhere; }
 .panel > header a { margin-left: auto; font-size: 0.72rem; color: var(--ink-3); text-decoration: none; white-space: nowrap; }
 .panel > header a:hover, .panel > header a:focus-visible { color: var(--ink); text-decoration: underline; }
@@ -227,6 +229,8 @@ button.more:hover, button.more:focus-visible { border-color: var(--line); color:
 /* ── time-option detail view ──────────────────────────────────────────── */
 .itemlink { color: inherit; text-decoration: none; }
 .itemlink:hover, .itemlink:focus-visible { text-decoration: underline; }
+tr[data-row-href] { cursor: pointer; }
+tr[data-row-href]:hover .itemlink { text-decoration: underline; }
 .detail .head { display: flex; align-items: center; gap: 0.6rem; }
 .detname { display: flex; align-items: center; gap: 0.5rem; font-size: 1.15rem; margin: 0.5rem 0 0.2rem; }
 .detname .dot { width: 0.7rem; height: 0.7rem; }
@@ -419,8 +423,10 @@ html.peek[data-bg="window"] #bg { width: 100%; height: 100vh; }
 }
 
 /* The Background dialog. */
+/* `dvh`: on a phone, 100vh is the screen with the browser's bars hidden, so a tall dialog ran up
+   under the address bar (Ryan's phone run, 2026-12-17). `vh` stays as the fallback. */
 dialog.bgd {
-  width: min(36rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); overflow: auto;
+  width: min(36rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); overflow: auto;
   color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 0.75rem;
   padding: 1.25rem 1.5rem;
 }
@@ -428,7 +434,12 @@ dialog.bgd::backdrop { background: rgb(0 0 0 / 0.55); }
 .bgd h2 { margin: 0; font-size: 1.15rem; }
 .bgd h3 { margin: 1.1rem 0 0.5rem; font-size: 0.95rem; }
 .bgd p.qs-hint { color: var(--ink-2); margin: 0.4rem 0 0; }
-.bgd-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+/* The title and Close stay at the top while the dialog scrolls, with the dialog's own padding. */
+.bgd-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  position: sticky; top: -1.25rem; z-index: 1; background: var(--panel);
+  margin: -1.25rem -1.5rem 0; padding: 1.25rem 1.5rem 0.6rem;
+}
 .bgd-style { border: 1px solid var(--line); border-radius: 0.5rem; margin: 1rem 0 0; padding: 0.5rem 0.85rem 0.7rem; }
 .bgd-style legend { font-size: 0.85rem; color: var(--ink-2); padding: 0 0.3rem; }
 .bgd-style label { display: block; padding: 0.25rem 0; cursor: pointer; }
@@ -586,3 +597,16 @@ button.do.primary { border-color: #1f62b8; background: #1f62b8; color: #fff; }
 
 /* Story O13: the items to choose from for a first post. */
 .qs-choices { list-style: none; padding: 0; margin: 0.5rem 0 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+/* On a touch screen, every text box, menu and text area is at least 16px. iOS browsers (all
+   WebKit, Chrome included) zoom the whole page when a smaller one is tapped, and it stays zoomed
+   (Ryan's phone run, 2026-12-17). Pinch zoom stays on: the viewport doesn't lock scale.
+   `:not([hidden])` only lifts these to the weight of rules like `.filters select`; last, this wins.
+   e2e/phone-zoom.e2e.ts checks every view with a field. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
+  select:not([hidden]),
+  textarea:not([hidden]) {
+    font-size: max(16px, 1em);
+  }
+}

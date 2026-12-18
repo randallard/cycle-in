@@ -289,3 +289,80 @@ test("a different photo on each open and each new day, the same one while moving
   await expect.poll(shownSrc).not.toBe(before);
   expect((await stored()).day).toBe("2026-12-14");
 });
+
+// Ryan's phone run (2026-12-17): after setting a subject on his phone, the dialog's title sat
+// against the top with no padding, and Close scrolled away. The head stays at the top, padded.
+test("at phone size, the dialog's title and Close stay at the top, padded, as it scrolls", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.goto("./");
+  await upload(page, "sky-3");
+  const dialog = page.getByRole("dialog", { name: "Background" });
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await dialog.evaluate((d) => {
+    d.scrollTop = d.scrollHeight;
+  });
+  const close = dialog.getByRole("button", { name: "Close" });
+  await expect(close).toBeInViewport();
+  const [d, h] = await Promise.all([dialog.boundingBox(), dialog.getByRole("heading", { name: "Background" }).boundingBox()]);
+  if (d === null || h === null) throw new Error("no dialog");
+  expect(h.y - d.y).toBeGreaterThanOrEqual(16);
+});
+
+// Ryan's phone run (2026-12-17): pulling past the top or the bottom of the page does what Peek does.
+test.describe("pull past either end to peek", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  /** A one-finger drag from y0 to y1, as touch events, at the middle of the screen. */
+  async function pull(page: Page, y0: number, y1: number): Promise<void> {
+    await page.evaluate(
+      ({ a, b }) => {
+        const at = (y: number): Touch => new Touch({ identifier: 1, target: document.body, clientX: 195, clientY: y });
+        document.dispatchEvent(new TouchEvent("touchstart", { touches: [at(a)], bubbles: true }));
+        const step = b >= a ? 10 : -10;
+        for (let y = a; step > 0 ? y <= b : y >= b; y += step) document.dispatchEvent(new TouchEvent("touchmove", { touches: [at(y)], bubbles: true }));
+        document.dispatchEvent(new TouchEvent("touchend", { touches: [], bubbles: true }));
+      },
+      { a: y0, b: y1 }
+    );
+  }
+
+  test("a long pull peeks, a short one doesn't, and a tap ends it", async ({ page }) => {
+    await page.goto("./");
+    await upload(page, "sky-3");
+    const dialog = page.getByRole("dialog", { name: "Background" });
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(dialog).toBeHidden();
+    const html = page.locator("html");
+    await pull(page, 200, 240);
+    await expect(html).not.toHaveClass(/peek/);
+    await pull(page, 200, 300);
+    await expect(html).toHaveClass(/peek/);
+    await page.mouse.click(195, 400);
+    await expect(html).not.toHaveClass(/peek/);
+
+    // At the bottom, a pull up does the same; in the middle of the page, neither does.
+    for (let i = 0; i < 6; i++) await addItemQuick(page, `Chore ${String(i)}`);
+    await page.evaluate(() => {
+      window.scrollTo(0, document.documentElement.scrollHeight / 2);
+    });
+    await pull(page, 600, 450);
+    await pull(page, 300, 450);
+    await expect(html).not.toHaveClass(/peek/);
+    await page.evaluate(() => {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+    });
+    await pull(page, 600, 560);
+    await expect(html).not.toHaveClass(/peek/);
+    await pull(page, 600, 500);
+    await expect(html).toHaveClass(/peek/);
+  });
+});
+
+async function addItemQuick(page: Page, name: string): Promise<void> {
+  await page.getByRole("button", { name: "Add item…" }).click();
+  const form = page.locator('form[data-form="add"]');
+  await form.locator('input[name="name"]').fill(name);
+  await form.locator('input[name="category"]').fill("home");
+  await form.locator('button[type="submit"]').click();
+  await expect(page.getByRole("link", { name })).toBeVisible();
+}

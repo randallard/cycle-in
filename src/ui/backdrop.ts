@@ -56,6 +56,8 @@ export interface Backdrop {
   importPhotos(text: string): void;
 }
 
+/** How far a pull past the top or bottom of the page goes before it peeks, in CSS pixels. */
+const PULL_PEEK_PX = 70;
 const STYLE_KEY = "cycle-in.backdrop-style";
 const STYLE_LABEL: Record<BackdropStyle, string> = {
   frost: "Frosted panels",
@@ -241,6 +243,42 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
       document.addEventListener("keydown", endPeek, true);
     }, 0);
   }
+
+  // Pulling past either end of the page peeks too (Ryan's phone run, 2026-12-17): down when it's
+  // already at the top, up when it's already at the bottom. One finger, at least PULL_PEEK_PX.
+  // Listeners are passive, so scrolling is never held up.
+  const atTop = (): boolean => window.scrollY <= 0;
+  const atBottom = (): boolean => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 1;
+  let pull: { from: number; top: boolean; bottom: boolean } | undefined;
+  document.addEventListener(
+    "touchstart",
+    (e) => {
+      const t = e.touches[0];
+      const ready = t !== undefined && e.touches.length === 1 && !dialog.open && html.dataset.bg !== undefined && !html.classList.contains("peek");
+      pull = ready && (atTop() || atBottom()) ? { from: t.clientY, top: atTop(), bottom: atBottom() } : undefined;
+    },
+    { passive: true }
+  );
+  document.addEventListener(
+    "touchmove",
+    (e) => {
+      const t = e.touches[0];
+      if (pull === undefined || t === undefined) return;
+      const moved = t.clientY - pull.from;
+      if ((pull.top && atTop() && moved >= PULL_PEEK_PX) || (pull.bottom && atBottom() && -moved >= PULL_PEEK_PX)) {
+        pull = undefined;
+        peek();
+      }
+    },
+    { passive: true }
+  );
+  document.addEventListener(
+    "touchend",
+    () => {
+      pull = undefined;
+    },
+    { passive: true }
+  );
 
   // ── the Background dialog ─────────────────────────────────────────────────────────────────
   const dialog = document.createElement("dialog");

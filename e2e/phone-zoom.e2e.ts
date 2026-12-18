@@ -1,0 +1,54 @@
+// Ryan's phone run (2026-12-17): tapping the Background dialog's link box zoomed the page on his
+// iPhone and it stayed zoomed. iOS browsers zoom on focus when a field's text is under 16px. This
+// opens every view with a field, at a phone's size with touch, and checks each visible field.
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+
+test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("cycle-in.quickstart-seen", "e2e");
+  });
+});
+
+/** Every visible text field, menu and text area under 16px, as "where: font-size". */
+async function smallFields(page: Page, where: string): Promise<string[]> {
+  const sizes = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>("input, select, textarea")]
+      .filter((el) => !["checkbox", "radio", "file", "range", "hidden"].includes((el as HTMLInputElement).type))
+      .filter((el) => el.offsetParent !== null)
+      .map((el) => `${el.getAttribute("name") ?? el.tagName.toLowerCase()} ${getComputedStyle(el).fontSize}`)
+  );
+  return sizes.filter((s) => parseFloat(s.split(" ").pop() ?? "0") < 16).map((s) => `${where}: ${s}`);
+}
+
+test("no field is small enough to make a phone zoom in", async ({ page }) => {
+  const small: string[] = [];
+  await page.goto("./");
+  await page.getByRole("button", { name: "Add item…" }).click();
+  small.push(...(await smallFields(page, "add form")));
+  const form = page.locator('form[data-form="add"]');
+  await form.locator('input[name="name"]').fill("Walk the puppy");
+  await form.locator('input[name="category"]').fill("farm");
+  await form.locator('button[type="submit"]').click();
+
+  await page.getByRole("link", { name: "Walk the puppy" }).click();
+  await page.getByRole("button", { name: "Log time…" }).first().click();
+  small.push(...(await smallFields(page, "log time")));
+  await page.getByRole("button", { name: "Change cadence…" }).click();
+  small.push(...(await smallFields(page, "cadence")));
+  await page.getByRole("button", { name: "Add check-in…" }).click();
+  small.push(...(await smallFields(page, "check-in")));
+  await page.getByRole("button", { name: "Publish…" }).click();
+  small.push(...(await smallFields(page, "publish")));
+
+  await page.goto("./");
+  await page.getByRole("button", { name: "Background…" }).click();
+  small.push(...(await smallFields(page, "background")));
+  await page.keyboard.press("Escape");
+
+  await page.goto("./#history");
+  small.push(...(await smallFields(page, "history")));
+  expect(small).toEqual([]);
+});
