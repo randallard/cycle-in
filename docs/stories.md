@@ -936,6 +936,15 @@ check-ins); item events are in the event log but on no list except an item's own
 
 **Order:** after T2, which builds the list's links and "show all".
 
+### T5. Remove a Done from History, after the fact: Built 2026-12-17 ([ADR-0047](adr/0047-a-done-can-be-removed-from-history-after-the-fact.md), Accepted)
+*As Ryan, I want to take back a Done I pressed by mistake, even after its Undo is gone.*
+- Ryan's phone run, 2026-12-17: a double tap on Done left two "done" rows for "Take Beatrice around
+  the property", and nothing could remove the extra one (UAT finding 13).
+- The Entries panel's gear (⚙) opens a menu with **Remove a Done…**, which shows **Remove…** on each
+  Done's row until **Finished**. Remove… asks *Remove this Done?* in the row (**Remove**, **Keep**).
+  Remove takes back exactly what that Done wrote: the Done and its own minutes.
+- **Quick starts:** none walk History or Done, so none change.
+
 ## Epic W: a public web people can follow
 Ryan, 2026-12-13: *"I want to be able to have a public page that I publish chosen selected items to
 that people can subscribe to different categories and maybe even tags"*, and *"I do want this

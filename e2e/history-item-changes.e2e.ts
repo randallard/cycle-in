@@ -91,3 +91,50 @@ test("a tap anywhere on an item's row in History opens the item", async ({ page 
   await rows(page).first().locator("td").first().click();
   await expect(page.locator(".detail .detname")).toContainText("Walk the puppy");
 });
+
+// Story T5 (ADR-0047), from Ryan's phone run: an accidental second Done can be removed from History
+// later, with one step to confirm, and takes back exactly what it wrote.
+test("a Done can be removed from History, after the fact, with a step to confirm", async ({ page }) => {
+  await page.goto("./");
+  await add(page, "Take Beatrice around", "farm");
+  await page.getByRole("link", { name: "Take Beatrice around" }).click();
+  const done = page.locator(".detail").getByRole("button", { name: /^Done/ }).first();
+  await done.click();
+  await expect(page.getByText(/done · 5m to farm/)).toBeVisible();
+  // The double tap: a second Done, which logs nothing more.
+  await done.click();
+  await expect(page.getByText(/5m already logged today/)).toBeVisible();
+
+  await page.goto("./#history");
+  await page.getByRole("button", { name: "Item changes" }).click();
+  await expect(rows(page).filter({ hasText: "done" })).toHaveCount(2);
+  // The rows stay clean until Remove a Done is chosen from the Entries gear (Ryan's phone review).
+  const removeButtons = page.getByRole("button", { name: /^Remove Take Beatrice around's Done on/ });
+  await expect(removeButtons).toHaveCount(0);
+  const gear = page.getByRole("button", { name: "Entries options" });
+  await gear.click();
+  await expect(gear).toHaveAttribute("aria-expanded", "true");
+  await expectNoViolations(page);
+  await page.getByRole("button", { name: "Remove a Done…" }).click();
+  await expect(gear).toHaveAttribute("aria-expanded", "false");
+  // Newest first: the second Done, with no minutes. Remove… asks first; Keep leaves it.
+  await expect(removeButtons).toHaveCount(2);
+  await removeButtons.first().click();
+  await expect(page.getByRole("group", { name: "Remove this Done?" })).toBeVisible();
+  await expectNoViolations(page);
+  await page.getByRole("button", { name: "Keep", exact: true }).click();
+  await expect(rows(page).filter({ hasText: "done" })).toHaveCount(2);
+
+  await removeButtons.first().click();
+  await page.getByRole("group", { name: "Remove this Done?" }).getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(page.getByText(/removed "Take Beatrice around" done on/)).toBeVisible();
+  await expect(rows(page).filter({ hasText: "done" })).toHaveCount(1);
+  // Finished puts the rows back to clean.
+  await page.getByRole("button", { name: "Finished", exact: true }).click();
+  await expect(removeButtons).toHaveCount(0);
+  // The first Done keeps its 5 minutes; after a reload too.
+  await page.reload();
+  await page.getByRole("button", { name: "Item changes" }).click();
+  await expect(rows(page).filter({ hasText: "done" })).toHaveCount(1);
+  await expect(rows(page).filter({ hasText: "done" })).toContainText("5m");
+});

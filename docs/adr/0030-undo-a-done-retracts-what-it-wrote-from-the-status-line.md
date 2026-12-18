@@ -1,5 +1,5 @@
 # ADR-0030: Undo a Done retracts exactly what the Done wrote, from the status line
-- Status: Accepted
+- Status: Superseded by [ADR-0047](0047-a-done-can-be-removed-from-history-after-the-fact.md) in part: a Done can also be removed from History, at any time after; "only the latest Done can be undone" no longer holds
 - Date: 2026-12-13
 - Deciders: Ryan (story T3, 2026-12-13: *"an unobtrusive confirmation like a [toast] that has a link
   where you can undo and have the item added back if you accidentally clicked done"*, then *"Yes,

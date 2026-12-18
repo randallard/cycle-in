@@ -504,6 +504,17 @@ li.removed .what, tr.removed .what { text-decoration: line-through; }
 .panelbox .more { margin: 0.6rem 0 0; }
 /* Story T4: item changes in History's list, and its Everything / Time only / Item changes switch. */
 .panelbox > header .segctl { margin-left: 0.75rem; }
+/* Story T5 (ADR-0047): the Entries gear, at the header's right, and its menu below it. */
+/* On the same row as the panel's title, at its right, whatever wraps below (Ryan, phone review). */
+.panelbox > header.hasgear { position: relative; }
+@media (min-width: 480px) { .panelbox > header.hasgear { padding-right: 2.75rem; } }
+.panelbox > header .gearwrap { position: absolute; right: -0.6rem; top: -0.45rem; }
+button.do.gear { min-width: 2.75rem; min-height: 2.75rem; padding: 0; font-size: 1.2rem; line-height: 1;
+  background: transparent; border-color: transparent; color: var(--ink-2); }
+button.do.gear:hover, button.do.gear[aria-expanded="true"] { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.histmenu { position: absolute; right: 0; top: calc(100% + 0.25rem); z-index: 5; display: flex; flex-direction: column; gap: 0.25rem;
+  padding: 0.4rem; background: var(--panel); border: 1px solid var(--line); border-radius: 0.5rem; white-space: nowrap; box-shadow: 0 4px 14px rgb(0 0 0 / 0.25); }
+.removing-note { margin: 0.5rem 0 0; font-size: 0.85rem; color: var(--ink-2); }
 td.what .change { color: var(--ink-2); margin-left: 0.25rem; }
 
 /* Story K1: the backup plan question, and the line when a backup is due. */

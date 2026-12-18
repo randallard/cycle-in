@@ -31,6 +31,8 @@ const RANGE: Record<Period, { count: number; label: string }> = {
 /** Story T4 (ADR-0033): a change to an item, listed beside time entries. */
 interface ItemTableRow {
   kind: "item";
+  /** The change's own event (a Done's `item-done`). */
+  eventId: string;
   day: string;
   itemId: string;
   /** Whether the item still exists, so its name can link to its page. */
@@ -80,6 +82,12 @@ export interface HistoryModel {
   totalEntries: number;
   /** Story T4: Everything, Time only or Item changes. */
   kind: HistKind;
+  /** Story T5: the Done whose row is asking "Remove this Done?", by its event id. */
+  confirmRemove?: string;
+  /** Story T5 (ADR-0047): the Entries gear menu is open. */
+  menuOpen?: boolean;
+  /** Story T5 (ADR-0047): Remove… shows on each Done, chosen from the gear menu. */
+  removing?: boolean;
 }
 
 export function historyModel(
@@ -169,6 +177,7 @@ export function historyModel(
       at: r.at,
       row: (): TableRow => ({
         kind: "item",
+        eventId: r.eventId,
         day: r.day,
         itemId: r.itemId,
         linked: state.items[r.itemId] !== undefined,
@@ -466,15 +475,43 @@ function itemRowHtml(r: ItemTableRow, m: HistoryModel): string {
     c.kind === "done" && c.minutes !== undefined
       ? `${esc(fmtMin(c.minutes))}${wasHtml(c.wasMinutes !== undefined ? fmtMin(c.wasMinutes) : undefined)}`
       : "—";
+  // Story T5 (ADR-0047): a Done can be removed here, after the fact, with one step to confirm, once
+  // Remove a Done is chosen from the gear menu; the rows stay clean otherwise (Ryan, phone review).
+  const when = fmtDay(r.day);
+  const remove =
+    c.kind !== "done" || m.removing !== true
+      ? ""
+      : m.confirmRemove === r.eventId
+        ? ` <span class="confirm" role="group" aria-label="Remove this Done?">Remove this Done?
+            <button class="do small" data-action="remove-done" data-event="${esc(r.eventId)}">Remove</button>
+            <button class="do small" data-action="remove-done-keep">Keep</button></span>`
+        : ` <button class="do small" data-action="remove-done-ask" data-event="${esc(r.eventId)}" aria-label="Remove ${esc(r.name)}'s Done on ${esc(when)}">Remove…</button>`;
   return `
         <tr class="change"${rowLink(r.linked ? r.itemId : undefined)}>
-          <td class="mono">${esc(fmtDay(r.day))}</td>
-          <td class="what">${name} <span class="change">${esc(changeText(c))}</span></td>
+          <td class="mono">${esc(when)}</td>
+          <td class="what">${name} <span class="change">${esc(changeText(c))}</span>${remove}</td>
           <td><span class="dot" style="background:${catColor(r.category, m.cats)}"></span>${esc(r.category)}</td>
           <td>—</td>
           <td>—</td>
           <td class="min mono">${time}</td>
         </tr>`;
+}
+
+/** Story T5 (ADR-0047): the Entries gear and its menu, which holds the less common actions. */
+function gearHtml(m: HistoryModel): string {
+  const open = m.menuOpen === true;
+  const menu = open
+    ? `<div class="histmenu" id="hist-menu" role="group" aria-label="Entries options">
+        <button class="do" data-action="hist-removing" aria-pressed="${String(m.removing === true)}">Remove a Done…</button>
+      </div>`
+    : "";
+  return `<span class="gearwrap"><button class="do gear" data-action="hist-menu" aria-expanded="${String(open)}"${open ? ` aria-controls="hist-menu"` : ""} aria-label="Entries options">⚙\uFE0E</button>${menu}</span>`;
+}
+
+/** While removing, a line says what to do and how to stop. */
+function removingHtml(m: HistoryModel): string {
+  if (m.removing !== true) return "";
+  return `<p class="removing-note">Choose Remove… on the Done to take back. <button class="do small" data-action="hist-removing-off">Finished</button></p>`;
 }
 
 /** Story T4: Everything · Time only · Item changes. */
@@ -514,7 +551,7 @@ function tableHtml(m: HistoryModel): string {
     .join("");
   return `
     <section class="panelbox" aria-label="Log entries">
-      <header><h2>Entries</h2>${kindHtml(m.kind)}<span class="sub">${m.rows.length < m.totalEntries ? `${String(m.rows.length)} most recent of ${String(m.totalEntries)} in range` : `all ${String(m.totalEntries)} in range`}</span></header>
+      <header class="hasgear"><h2>Entries</h2>${gearHtml(m)}${kindHtml(m.kind)}<span class="sub">${m.rows.length < m.totalEntries ? `${String(m.rows.length)} most recent of ${String(m.totalEntries)} in range` : `all ${String(m.totalEntries)} in range`}</span></header>${removingHtml(m)}
       <div class="tablewrap">
         <table>
           <thead><tr>

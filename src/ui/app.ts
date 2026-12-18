@@ -11,7 +11,7 @@ import type { CadenceRefusal } from "../core/cadence";
 import { MAX_LEAD_DAYS, cadenceFrom, dueDate, leadDays } from "../core/cadence";
 import type { DueStatus } from "../core/due";
 import { MAX_DONE_MINUTES, doneChoices, minutesLogged, plainDoneMinutes, sinceStartMinutes, undoDone } from "../core/donetime";
-import { itemHistory } from "../core/itemlog";
+import { doneEventIds, itemHistory } from "../core/itemlog";
 import type { Visit } from "../core/visits";
 import { deriveVisits, visitedToday } from "../core/visits";
 import type { Period } from "../core/rollup";
@@ -74,6 +74,11 @@ interface UiState {
   checkinItem?: string;
   /** The item whose Done menu is open, and whether its "other…" minutes box is showing (story T1). */
   doneMenu?: { itemId: string; other: boolean };
+  /** Story T5: the Done (its event id) whose History row asks "Remove this Done?". */
+  removeDoneAsk?: string;
+  /** Story T5 (ADR-0047): the Entries gear menu, and Remove a Done chosen from it. */
+  histMenu?: boolean;
+  histRemoving?: boolean;
   /** The item whose Done button shows a tick for a moment after a Done, by the button itself. */
   doneFlash?: string;
   /** The step whose "practise on a loop" form is open (story C2). */
@@ -1403,6 +1408,9 @@ export async function startApp(
   function renderHistory(now: Date): void {
     const cats = categoriesOf(state);
     const model = historyModel(state, cats, ui.histPeriod, ui.histFocus, now, 1, deriveVisits(events), ui.histAll === true, ui.histKind, itemHistory(events, state));
+    if (ui.removeDoneAsk !== undefined) model.confirmRemove = ui.removeDoneAsk;
+    if (ui.histMenu === true) model.menuOpen = true;
+    if (ui.histRemoving === true) model.removing = true;
     histModel = model;
     const dateStr = now.toLocaleDateString(undefined, {
       weekday: "short",
@@ -1698,6 +1706,49 @@ export async function startApp(
         ui.statusError = false;
         ui.undo = { kind: "remove", status: ui.status, label: `Undo: put back ${what}`, entryId: entry.id, what };
         void dispatch({ kind: "log-corrected", targetEntryId: entry.id, patch: { removed: true } });
+        break;
+      }
+      // Story T5 (ADR-0047): remove a Done from History, after the fact, from the Entries gear.
+      case "hist-menu":
+        ui.histMenu = ui.histMenu !== true;
+        render();
+        break;
+      case "hist-removing":
+        delete ui.histMenu;
+        ui.histRemoving = ui.histRemoving !== true;
+        // Time only shows no Dones: show the item changes, where they are.
+        if (ui.histRemoving && ui.histKind === "time") ui.histKind = "items";
+        if (!ui.histRemoving) delete ui.removeDoneAsk;
+        render();
+        root.querySelector<HTMLElement>(ui.histRemoving ? ".removing-note button" : "button.gear")?.focus();
+        break;
+      case "hist-removing-off":
+        delete ui.histRemoving;
+        delete ui.removeDoneAsk;
+        render();
+        root.querySelector<HTMLElement>("button.gear")?.focus();
+        break;
+      case "remove-done-ask": {
+        const ev = target.dataset["event"];
+        if (ev !== undefined) ui.removeDoneAsk = ev;
+        render();
+        break;
+      }
+      case "remove-done-keep":
+        delete ui.removeDoneAsk;
+        render();
+        break;
+      case "remove-done": {
+        const row = itemHistory(events, state).find((r) => r.eventId === target.dataset["event"]);
+        delete ui.removeDoneAsk;
+        if (row === undefined || row.change.kind !== "done") {
+          render();
+          break;
+        }
+        const minutes = row.change.minutes;
+        ui.status = `removed "${row.name}" done on ${fmtDay(row.day)}${minutes !== undefined ? ` · ${fmtMin(minutes)} taken back from ${row.category}` : ""}`;
+        ui.statusError = false;
+        void dispatch(...undoDone(doneEventIds(row)));
         break;
       }
       case "put-back": {
@@ -2639,6 +2690,9 @@ export async function startApp(
   window.addEventListener("hashchange", () => {
     // Story O13 opens a publish form and moves to its item's page: keep that form.
     if (ui.publish === undefined || itemRoute() !== ui.publish.itemId) closeForms();
+    delete ui.histMenu;
+    delete ui.histRemoving;
+    delete ui.removeDoneAsk;
     render();
   });
 

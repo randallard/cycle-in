@@ -12,7 +12,7 @@ export type ItemChange =
   | { kind: "cadence"; from: Cadence; to: Cadence }
   /** A Done, with its own `via: "done"` log folded in (ADR-0033): that entry's current minutes and
    * trail, or no minutes once the entry is removed or when the Done logged none. */
-  | { kind: "done"; entryId?: string; minutes?: number; wasMinutes?: number }
+  | { kind: "done"; entryId?: string; logEventId?: string; minutes?: number; wasMinutes?: number }
   | { kind: "archived" }
   | { kind: "unarchived" }
   | { kind: "held" }
@@ -29,6 +29,13 @@ export interface ItemRow {
   /** The day it counts for: a Done's effective date, otherwise the local day of `at`. */
   day: string;
   change: ItemChange;
+}
+
+/** Story T5 (ADR-0047): what removing a Done from History retracts: exactly the events it wrote, its
+ * `item-done` and its own `via: "done"` log when it had one, as an Undo would (ADR-0030). */
+export function doneEventIds(row: Pick<ItemRow, "eventId" | "change">): string[] {
+  if (row.change.kind !== "done") return [];
+  return row.change.logEventId !== undefined ? [row.eventId, row.change.logEventId] : [row.eventId];
 }
 
 /** Every listed change to every item, oldest first, from the live log only: a retracted event (an
@@ -95,6 +102,7 @@ export function itemHistory(events: readonly CycleEvent[], state: State): ItemRo
         done.change = {
           kind: "done",
           entryId: e.entryId,
+          logEventId: e.id,
           ...(entry?.minutes !== undefined ? { minutes: entry.minutes } : {}),
           ...(entry?.was?.minutes !== undefined ? { wasMinutes: entry.was.minutes } : {}),
         };
