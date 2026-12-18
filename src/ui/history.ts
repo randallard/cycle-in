@@ -1,13 +1,13 @@
 import type { Period, PeriodBucket } from "../core/rollup";
 import { PERIODS, minutesSeries, periodKey } from "../core/rollup";
 import type { Weekday } from "../core/time";
-import { fromDayKey } from "../core/time";
+import { dayKey, fromDayKey } from "../core/time";
 import type { CheckinShows, VisitSpan } from "../core/checkin";
 import { checkinShows } from "../core/checkin";
 import type { ItemChange, ItemRow } from "../core/itemlog";
 import { foldedEntryIds } from "../core/itemlog";
 import type { LogEntryState, State } from "../core/types";
-import { cadenceLabel, catColor, checkinHtml, esc, fmtDay, fmtMin, wasHtml } from "./format";
+import { cadenceLabel, catColor, checkinHtml, esc, fmtDay, fmtMin, fmtTimeOfDay, sameName, wasHtml } from "./format";
 
 /** Story T4: which rows History's list shows. */
 export type HistKind = "all" | "time" | "items";
@@ -34,6 +34,8 @@ interface ItemTableRow {
   /** The change's own event (a Done's `item-done`). */
   eventId: string;
   day: string;
+  /** When it happened, for the time of day (Ryan's phone run, UAT finding 12). */
+  at: string;
   itemId: string;
   /** Whether the item still exists, so its name can link to its page. */
   linked: boolean;
@@ -48,6 +50,10 @@ interface TimeTableRow {
   kind: "time";
   entryId: string;
   day: string;
+  /** When it was logged, for the time of day. */
+  at: string;
+  /** What happened: time logged, or a check-in (one with a link or a note, or no minutes). */
+  happened: "Time logged" | "Check-in";
   /** The time-option the entry was logged against, when it still exists. */
   item?: string;
   /** Its id, for the link to its page (story T2), archived and finished items included. */
@@ -168,7 +174,10 @@ export function historyModel(
       : itemRows.filter(
           (r) =>
             keys.has(periodKey(period, fromDayKey(r.day), weekStartsOn)) &&
-            (!focus.startsWith("cat:") || r.category === focus.slice(4))
+            // A move shows under both categories: the one it left and the one it went to.
+            (!focus.startsWith("cat:") ||
+              r.category === focus.slice(4) ||
+              (r.change.kind === "moved" && r.change.from === focus.slice(4)))
         );
   const listed: { day: string; at: string; row: () => TableRow }[] = [
     ...timeListed.map((e) => ({ day: e.effectiveDay, at: e.at, row: () => timeRow(e) })),
@@ -179,6 +188,7 @@ export function historyModel(
         kind: "item",
         eventId: r.eventId,
         day: r.day,
+        at: r.at,
         itemId: r.itemId,
         linked: state.items[r.itemId] !== undefined,
         name: r.name,
@@ -207,6 +217,8 @@ export function historyModel(
       ...(e.was !== undefined ? { was: e.was } : {}),
       ...(e.itemId !== undefined && item !== undefined ? { itemId: e.itemId } : {}),
       day: e.effectiveDay,
+      at: e.at,
+      happened: e.link !== undefined || e.notes !== undefined || e.minutes === undefined ? "Check-in" : "Time logged",
       category: e.category,
       tags: e.tags ?? [],
       shows,
@@ -437,29 +449,74 @@ function byTagHtml(m: HistoryModel): string {
     </section>`;
 }
 
-/** Story T4: an item change, in words ("done", "renamed from Plumber", "cadence: daily → weekly"). */
-export function changeText(c: ItemChange): string {
+/** Story T4, and Ryan's phone run (UAT finding 12): what happened to an item, as the row's label
+ * ("Done", "Renamed"), and its detail beside the name ("from Plumber", "daily → weekly"). */
+export function changeLabel(c: ItemChange): string {
   switch (c.kind) {
     case "added":
-      return "added";
+      return "Added";
     case "renamed":
-      return `renamed from ${c.from}`;
+      return "Renamed";
     case "moved":
-      return `moved from ${c.from}`;
+      return "Moved";
     case "cadence":
-      return `cadence: ${cadenceLabel(c.from)} → ${cadenceLabel(c.to)}`;
+      return "Cadence changed";
     case "done":
-      return "done";
+      return "Done";
     case "archived":
-      return "archived";
+      return "Archived";
     case "unarchived":
-      return "unarchived";
+      return "Unarchived";
     case "held":
-      return "held on list";
+      return "Held on list";
     case "released":
-      return "released from hold";
+      return "Released";
   }
 }
+
+export function changeDetail(c: ItemChange): string {
+  switch (c.kind) {
+    case "renamed":
+    case "moved":
+      return `from ${c.from}`;
+    case "cadence":
+      return `${cadenceLabel(c.from)} → ${cadenceLabel(c.to)}`;
+    case "added":
+    case "done":
+    case "archived":
+    case "unarchived":
+    case "held":
+    case "released":
+      return "";
+  }
+}
+
+/** A row's day, with the time of day it happened when that was the same day (a retroactive entry
+ * counts for an earlier day, so its clock time would mislead). A bare check-in that closed a visit
+ * gives the visit's range (story C5): the time is said here, and nowhere else in the row. */
+function whenHtml(day: string, at: string, shows?: CheckinShows): string {
+  const on = (iso: string): boolean => dayKey(new Date(iso)) === day;
+  if (!on(at)) return esc(fmtDay(day));
+  const end = fmtTimeOfDay(at);
+  const start = shows?.kind === "time" && shows.to !== undefined && on(shows.from) ? fmtTimeOfDay(shows.from) : end;
+  return `${esc(fmtDay(day))} <span class="tod">${esc(start === end ? end : `${start}–${end}`)}</span>`;
+}
+
+const happenedHtml = (label: string): string => `<td class="happened"><span class="hlabel">${esc(label)}</span></td>`;
+
+/** Empty optional cells say "—" on a computer and are left out of a phone's stacked row. */
+const optCell = (cls: string, html: string | undefined): string =>
+  html !== undefined ? `<td class="${cls}">${html}</td>` : `<td class="${cls} none">—</td>`;
+
+const dotHtml = (category: string, m: HistoryModel, cls = ""): string =>
+  `<span class="dot${cls}" style="background:${catColor(category, m.cats)}"></span>`;
+
+/** The category cell. `once`: the row's name already says it ("Cello" in "Cello"), so on a computer
+ * the column keeps only the colour, and on a phone the colour moves beside the name. */
+const catCell = (category: string, m: HistoryModel, once: boolean, was = ""): string =>
+  once
+    ? `<td class="cat once"><span role="img" aria-label="${esc(category)}" title="${esc(category)}">${dotHtml(category, m)}</span></td>`
+    : `<td class="cat">${dotHtml(category, m)}${esc(category)}${was}</td>`;
 
 /** A row for an item opens its page from a tap anywhere on it (Ryan's phone run, 2026-12-17). The
  * name stays a real link, for the keyboard and screen readers; the row only adds a bigger target. */
@@ -478,6 +535,8 @@ function itemRowHtml(r: ItemTableRow, m: HistoryModel): string {
   // Story T5 (ADR-0047): a Done can be removed here, after the fact, with one step to confirm, once
   // Remove a Done is chosen from the gear menu; the rows stay clean otherwise (Ryan, phone review).
   const when = fmtDay(r.day);
+  // A move still names the category: where it went is the point of the row.
+  const once = c.kind !== "moved" && sameName(r.name, r.category);
   const remove =
     c.kind !== "done" || m.removing !== true
       ? ""
@@ -488,12 +547,13 @@ function itemRowHtml(r: ItemTableRow, m: HistoryModel): string {
         : ` <button class="do small" data-action="remove-done-ask" data-event="${esc(r.eventId)}" aria-label="Remove ${esc(r.name)}'s Done on ${esc(when)}">Remove…</button>`;
   return `
         <tr class="change"${rowLink(r.linked ? r.itemId : undefined)}>
-          <td class="mono">${esc(when)}</td>
-          <td class="what">${name} <span class="change">${esc(changeText(c))}</span>${remove}</td>
-          <td><span class="dot" style="background:${catColor(r.category, m.cats)}"></span>${esc(r.category)}</td>
-          <td>—</td>
-          <td>—</td>
-          <td class="min mono">${time}</td>
+          ${happenedHtml(changeLabel(c))}
+          <td class="when mono">${whenHtml(r.day, r.at)}</td>
+          <td class="what">${once ? dotHtml(r.category, m, " phone") : ""}${name}${changeDetail(c) !== "" ? ` <span class="change">${esc(changeDetail(c))}</span>` : ""}${remove}</td>
+          ${catCell(r.category, m, once)}
+          ${optCell("sub", undefined)}
+          ${optCell("tagcell", undefined)}
+          <td class="min mono${c.kind === "done" && c.minutes !== undefined ? "" : " none"}">${time}</td>
         </tr>`;
 }
 
@@ -537,15 +597,19 @@ function tableHtml(m: HistoryModel): string {
       const tags =
         r.tags.length > 0
           ? `<span class="tags">${r.tags.map((t) => `<span class="chip tag">${esc(t)}</span>`).join("")}</span>`
-          : "—";
+          : undefined;
+      // The time of a row with no link or note is under When, so it isn't repeated here.
+      const once = r.item !== undefined && r.was?.category === undefined && sameName(r.item, r.category);
+      const what = `${once ? dotHtml(r.category, m, " phone") : ""}${name}${r.step !== undefined ? `<span class="chip step">${esc(r.step)}</span> ` : ""}${r.shows.kind === "time" ? "" : checkinHtml(r.shows)}`;
       return `
         <tr${r.removed ? ` class="removed"` : ""}${rowLink(r.item !== undefined ? r.itemId : undefined)}>
-          <td class="mono">${esc(dateStr)}${wasHtml(r.was?.effectiveDay !== undefined ? fmtDay(r.was.effectiveDay) : undefined)}</td>
-          <td class="what">${name}${r.step !== undefined ? `<span class="chip step">${esc(r.step)}</span> ` : ""}${checkinHtml(r.shows)}</td>
-          <td><span class="dot" style="background:${catColor(r.category, m.cats)}"></span>${esc(r.category)}${wasHtml(r.was?.category)}</td>
-          <td>${r.subCategory !== undefined ? esc(r.subCategory) : "—"}</td>
-          <td>${tags}</td>
-          <td class="min mono">${time}</td>
+          ${happenedHtml(r.happened)}
+          <td class="when mono">${whenHtml(r.day, r.at, r.shows)}${wasHtml(r.was?.effectiveDay !== undefined ? fmtDay(r.was.effectiveDay) : undefined)}</td>
+          ${optCell("what", what !== "" ? what : undefined)}
+          ${catCell(r.category, m, once, wasHtml(r.was?.category))}
+          ${optCell("sub", r.subCategory !== undefined ? esc(r.subCategory) : undefined)}
+          ${optCell("tagcell", tags)}
+          <td class="min mono${r.minutes === undefined && !r.removed ? " none" : ""}">${time}</td>
         </tr>`;
     })
     .join("");
@@ -555,7 +619,7 @@ function tableHtml(m: HistoryModel): string {
       <div class="tablewrap">
         <table>
           <thead><tr>
-            <th>Date</th><th>What</th><th>Category</th><th>Sub-category</th><th>Tags</th><th class="min">Time</th>
+            <th>What happened</th><th>When</th><th>What</th><th>Category</th><th>Sub-category</th><th>Tags</th><th class="min">Time</th>
           </tr></thead>
           <tbody>${rows}</tbody>
         </table>

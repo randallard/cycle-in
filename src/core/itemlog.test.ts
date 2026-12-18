@@ -50,6 +50,8 @@ describe("itemHistory", () => {
       { kind: "unarchived" },
     ]);
     expect(rows(events).every((r) => r.name === "Pay the plumber")).toBe(true);
+    // Each row's category is the item's once it happened, so a move shows where it went.
+    expect(rows(events).map((r) => r.category)).toEqual(["home", "home", ...Array<string>(6).fill("money")]);
   });
 
   it("folds a Done's own log into its row, shaped by corrections, and drops it when removed", () => {

@@ -6,7 +6,7 @@ import { MAX_CATEGORY, MAX_NAME } from "../core/quickstart";
 import type { Hit } from "../core/photosearch";
 import { EXAMPLES, MAX_QUERY, isSoft } from "../core/photosearch";
 import { backupChoiceHtml } from "./backup";
-import { creditHtml, esc } from "./format";
+import { creditHtml, esc, sameName } from "./format";
 
 /** Story M3's photo search, as the shell last left it. */
 export interface BgSearch {
@@ -248,7 +248,7 @@ export function planLines(p: Planned): string[] {
     const t = it.cadence.atTime;
     const when = t !== undefined ? ` at ${hhmm(t)}` : "";
     const often = OFTEN.find(([k]) => k === it.cadence.kind)?.[1].toLowerCase() ?? it.cadence.kind;
-    return `<b>${esc(it.name)}</b> in ${esc(it.category)}, ${esc(often)}${esc(when)}${looped.has(it.id) ? ", and Start plays your part of the video on a loop" : ""}`;
+    return `<b>${esc(it.name)}</b>${sameName(it.name, it.category) ? "" : ` in ${esc(it.category)}`}, ${esc(often)}${esc(when)}${looped.has(it.id) ? ", and Start plays your part of the video on a loop" : ""}`;
   })];
 }
 

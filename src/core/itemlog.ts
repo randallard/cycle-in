@@ -23,7 +23,7 @@ export interface ItemRow {
   itemId: string;
   /** The item's name now (it may have been renamed since). */
   name: string;
-  /** The item's category when it happened. */
+  /** The item's category once it happened: for a move, the one it moved to. */
   category: string;
   at: string;
   /** The day it counts for: a Done's effective date, otherwise the local day of `at`. */
@@ -80,8 +80,8 @@ export function itemHistory(events: readonly CycleEvent[], state: State): ItemRo
       }
       case "item-recategorized": {
         const from = category.get(e.itemId);
-        if (from !== undefined && from !== e.category) push(e, e.itemId, { kind: "moved", from });
         category.set(e.itemId, e.category);
+        if (from !== undefined && from !== e.category) push(e, e.itemId, { kind: "moved", from });
         break;
       }
       case "cadence-changed": {

@@ -117,6 +117,7 @@ That's the valuable part, and it's exactly what an in-place edit destroys.
 | [0045](0045-a-plain-done-after-start-logs-the-time-since-it.md) | A plain Done after Start logs the time since it | Accepted |
 | [0046](0046-publish-in-one-tap-with-an-optional-key-scoped-to-the-site-repo.md) | Publish in one tap with an optional key scoped to the site repo; without one, one share sheet | Accepted |
 | [0047](0047-a-done-can-be-removed-from-history-after-the-fact.md) | A Done can be removed from History after the fact, with a step to confirm | Accepted |
+| [0048](0048-an-item-with-no-category-chosen-goes-in-general.md) | An item with no category chosen goes in General, an ordinary category | Proposed |
 | [1000](1000-template-standards-adrs-are-inherited.md) | Template standards ADRs are inherited, numbered 1000 and up | Accepted |
 | [1001](1001-project-conventions-is-the-canonical-standard.md) | project-conventions is the canonical provable-code standard | Accepted |
 | [1002](1002-provable-is-a-four-rung-ladder.md) | "Provable" means a four-rung ladder, and a project claims only the rungs CI enforces | Accepted |

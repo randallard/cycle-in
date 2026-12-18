@@ -635,3 +635,33 @@ button.do.primary { border-color: #1f62b8; background: #1f62b8; color: #fff; }
 .donetoday li a .name { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 0.2em; }
 .donetoday li a:hover .name, .donetoday li a:focus-visible .name { text-decoration-color: currentColor; }
 .donetoday .mono { color: var(--ink-3); font-size: 0.78rem; white-space: nowrap; }
+
+/* Ryan's phone run (UAT finding 12): each History row says what happened, first, with the time of
+   day. On a computer that's its own column; on a phone each row stacks: what happened · when, with
+   the time at the right; then the name; then the category, with sub-category and tags only when
+   set. The time column no longer runs off the right edge, and empty columns take no room. */
+.tablewrap td.happened .hlabel { font-weight: 600; color: var(--ink); white-space: nowrap; }
+.tablewrap td.when { white-space: nowrap; }
+.tablewrap td.what .dot.phone { display: none; }
+.tablewrap td.when .tod { color: var(--ink-3); margin-left: 0.3rem; }
+@media (max-width: 640px) {
+  .tablewrap { overflow-x: visible; }
+  .tablewrap table, .tablewrap tbody { display: block; }
+  .tablewrap thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .tablewrap tr {
+    display: grid; grid-template-columns: auto 1fr auto; column-gap: 0.6rem; row-gap: 0.2rem;
+    grid-template-areas: "happened when min" "what what what" "cat cat cat" "sub sub sub" "tags tags tags";
+    border-top: 1px solid var(--line); padding: 0.6rem 0;
+  }
+  .tablewrap td { display: block; border-top: none; padding: 0; }
+  .tablewrap td.happened { grid-area: happened; }
+  .tablewrap td.when { grid-area: when; color: var(--ink-2); }
+  .tablewrap td.what { grid-area: what; }
+  .tablewrap td.cat { grid-area: cat; color: var(--ink-2); }
+  .tablewrap td.sub { grid-area: sub; color: var(--ink-2); }
+  .tablewrap td.tagcell { grid-area: tags; }
+  .tablewrap td.min { grid-area: min; text-align: right; }
+  .tablewrap td.none, .tablewrap td.cat.once { display: none; }
+  .tablewrap td.what .dot.phone { display: inline-block; }
+  .tablewrap td.sub::before { content: "sub-category: "; color: var(--ink-3); }
+}

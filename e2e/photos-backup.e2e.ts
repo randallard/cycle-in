@@ -52,10 +52,11 @@ test("photos backed up on one device come across to another, which is asked abou
   const file: unknown = JSON.parse(readFileSync(path, "utf8"));
   expect(file).toMatchObject({ format: "cycle-in-photos", photosVersion: 1, style: "window" });
 
-  // The data's own export is unchanged: it carries no photos.
+  // The data's own backup is unchanged: it carries no photos.
   await dialog(a).getByRole("button", { name: "Close" }).click();
   const events = a.waitForEvent("download");
-  await a.getByRole("button", { name: "Export events" }).click();
+  await a.getByRole("button", { name: "Back up", exact: true }).click();
+  await a.locator(".backup-choice").getByRole("button", { name: "Back up now" }).click();
   const evPath = info.outputPath("events.json");
   await (await events).saveAs(evPath);
   expect(readFileSync(evPath, "utf8")).not.toContain("jpeg");

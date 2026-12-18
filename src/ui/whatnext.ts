@@ -159,7 +159,7 @@ function deviceInner(step: DeviceStep, opts: DeviceOpts): string {
         <ol class="qs-steps">
           <li>Open cycle-in at <a href="${esc(opts.address)}">${esc(opts.address)}</a>.</li>
           <li>Skip the background, then choose <b>I'll find my way</b>.</li>
-          <li>Press <b>Import bundle…</b> and choose the backup file: it's in the email you sent yourself, or in your synced folder.</li>
+          <li>Press <b>Import backup…</b> and choose the backup file: it's in the email you sent yourself, or in your synced folder.</li>
         </ol>
         <p>Importing adds what's in the file. It never removes anything already there.</p>
         <p class="qs-actions">${qbtn("next", "Next", true)}</p>`;
@@ -170,7 +170,7 @@ function deviceInner(step: DeviceStep, opts: DeviceOpts): string {
         <p>Photos are backed up on their own: they're bigger, and change less often.</p>
         <ol class="qs-steps">
           <li>Here, open <b>Background…</b> and choose <b>Back up photos</b>.</li>
-          <li>On the other device, import that file with <b>Import bundle…</b> too. It asks which style to use there.</li>
+          <li>On the other device, import that file with <b>Import backup…</b> too. It asks which style to use there.</li>
         </ol>
         <p class="qs-actions">${qbtn("photos", "Open my photos")}${qbtn("next", "Next", true)}</p>`;
       break;
