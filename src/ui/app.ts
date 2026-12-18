@@ -74,6 +74,8 @@ interface UiState {
   checkinItem?: string;
   /** The item whose Done menu is open, and whether its "other…" minutes box is showing (story T1). */
   doneMenu?: { itemId: string; other: boolean };
+  /** The item whose Done button shows a tick for a moment after a Done, by the button itself. */
+  doneFlash?: string;
   /** The step whose "practise on a loop" form is open (story C2). */
   loopForm?: { itemId: string; nodeId: string };
   logPanelCat?: string;
@@ -123,6 +125,8 @@ interface UiState {
 
 /** Story K1: this device's backup plan and last backup, and "Not now" before one is chosen.
  * Settings of this browser, not facts for the log. */
+/** How long Done shows its tick after a Done. */
+const DONE_FLASH_MS = 1500;
 const BACKUP_KEY = "cycle-in.backup";
 /** Story O8: quick starts finished on this device, and whether the card was put away. */
 const WHAT_NEXT_KEY = "cycle-in.what-next";
@@ -467,7 +471,8 @@ export async function startApp(
    * to choose the time. */
   function doneControl(item: ItemState): string {
     const open = ui.doneMenu?.itemId === item.id;
-    return `<span class="donesplit"><button class="do" data-action="done" data-item="${esc(item.id)}">Done</button><button class="do caret"
+    const flash = ui.doneFlash === item.id;
+    return `<span class="donesplit"><button class="do" data-action="done" data-item="${esc(item.id)}">${flash ? "Done ✓" : "Done"}</button><button class="do caret"
       data-action="toggle-done-menu" data-item="${esc(item.id)}" aria-expanded="${String(open)}"
       aria-label="Choose how long ${esc(item.name)} took">▾</button></span>`;
   }
@@ -1221,7 +1226,7 @@ export async function startApp(
    * `checkinStep`); shown when its item's form is open. */
   function checkinForm(item: ItemState): string {
     const step = checkinStep(item);
-    const target = step !== undefined ? `attaches to ${esc(step.label)}` : "attaches to this time-option";
+    const target = step !== undefined ? `attaches to ${esc(step.label)}` : "attaches to this item";
     return `
       <form class="inline-form" data-form="checkin" data-item="${esc(item.id)}">
         <label>link <input type="url" name="link" pattern="https?://.*"
@@ -1239,7 +1244,7 @@ export async function startApp(
     const topBar = `
       <div class="top">
         <h1><a href="#">cycle-in</a></h1>
-        <span class="date">time-option</span>
+        <span class="date">item</span>
         <nav><a href="#">← board</a></nav>
       </div>
       ${statusHtml()}`;
@@ -1249,7 +1254,7 @@ export async function startApp(
           ${topBar}
           <section class="firstrun">
             <h2>Not found</h2>
-            <p>That time-option doesn't exist (it may have been removed).</p>
+            <p>That item doesn't exist (it may have been removed).</p>
             <p><a href="#">← back to the board</a></p>
           </section>
         </div>`;
@@ -1273,7 +1278,7 @@ export async function startApp(
         ${topBar}
         <section class="balance detail">
           <div class="head">
-            <span class="micro">Time-option</span>
+            <span class="micro">Item</span>
             ${item.archived ? `<span class="chip">archived</span>` : ""}
           </div>
           <h2 class="detname">
@@ -1508,6 +1513,13 @@ export async function startApp(
         itemId: item.id,
         ...(minutes !== undefined ? { minutes } : {}),
       };
+      // The status line can be off screen on a phone: say it on the button too, for a moment.
+      ui.doneFlash = item.id;
+      window.setTimeout(() => {
+        if (ui.doneFlash !== item.id) return;
+        delete ui.doneFlash;
+        render();
+      }, DONE_FLASH_MS);
       render();
     });
   }
@@ -1620,8 +1632,15 @@ export async function startApp(
   root.addEventListener("click", (e) => {
     // cast (any-registry): listener on the app root: every target inside it is an element (text
     // nodes don't receive clicks as targets); `closest` then null-checks the match.
-    const target = (e.target as HTMLElement).closest<HTMLElement>("[data-action]");
-    if (!target) return;
+    const el = e.target as HTMLElement;
+    const target = el.closest<HTMLElement>("[data-action]");
+    if (!target) {
+      // A History row for an item: a tap anywhere on it, other than its own links and buttons,
+      // opens the item, as its name does.
+      const href = el.closest<HTMLElement>("tr[data-row-href]")?.dataset["rowHref"];
+      if (href !== undefined && el.closest("a, button, input, select, label") === null) location.hash = href;
+      return;
+    }
     const action = target.dataset["action"] ?? "";
     // Story M1: the photo behind the app lives outside #app, in its own module.
     if (action === "open-background" || action === "peek" || action === "next-photo") {
@@ -1703,19 +1722,23 @@ export async function startApp(
         render();
         break;
       case "done": {
-        // Story T1 (ADR-0028): a plain Done logs the default minutes, unless some are logged already today.
+        // Story T1 (ADR-0028, ADR-0045): a plain Done ends an open Start, logging the time since it;
+        // otherwise it logs the default minutes, unless some are logged already today.
         const it = itemId !== undefined ? state.items[itemId] : undefined;
         if (it === undefined) break;
-        const minutes = plainDoneMinutes(state.logEntries, it.id, dayKey(now), DEFAULT_CONFIG.doneMinutes);
+        const since = sinceStartMinutes(events, it.id, now, DEFAULT_CONFIG.sinceStartCapMinutes);
+        const minutes = plainDoneMinutes(state.logEntries, it.id, dayKey(now), DEFAULT_CONFIG.doneMinutes, since);
         const already = minutesLogged(state.logEntries, it.id, dayKey(now));
         markDone(
           it,
           minutes,
-          minutes !== undefined
-            ? `marked "${it.name}" done · ${fmtMin(minutes)} to ${it.category}`
-            : already > 0
-              ? `marked "${it.name}" done · ${fmtMin(already)} already logged today`
-              : `marked "${it.name}" done`
+          since !== undefined
+            ? `marked "${it.name}" done · ${fmtMin(since)} since Start to ${it.category}`
+            : minutes !== undefined
+              ? `marked "${it.name}" done · ${fmtMin(minutes)} to ${it.category}`
+              : already > 0
+                ? `marked "${it.name}" done · ${fmtMin(already)} already logged today`
+                : `marked "${it.name}" done`
         );
         break;
       }

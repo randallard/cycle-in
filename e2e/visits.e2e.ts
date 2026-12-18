@@ -33,3 +33,22 @@ test("opening an item records one visit a day, and Done ends it", async ({ page 
   await page.getByRole("button", { name: "Done" }).click();
   await expect(visits).toHaveCount(1);
 });
+
+// Ryan's phone run (2026-12-17): at phone width the heading wrapped to "visit / s".
+test("at phone width, the visits heading keeps its word whole", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("./");
+  await page.getByRole("button", { name: "Add item…" }).click();
+  await page.locator('form[data-form="add"] input[name="name"]').fill("Take Beatrice around the property");
+  await page.locator('form[data-form="add"] input[name="category"]').fill("farm");
+  await page.locator('form[data-form="add"] button[type="submit"]').click();
+  await page.getByRole("link", { name: "Take Beatrice around the property" }).click();
+  const h2 = page.locator("section.panel > header h2", { hasText: "visits" });
+  await expect(h2).toBeVisible();
+  const lines = await h2.evaluate((el) => {
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    return new Set([...r.getClientRects()].map((b) => Math.round(b.top))).size;
+  });
+  expect(lines).toBe(1);
+});

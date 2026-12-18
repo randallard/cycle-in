@@ -1,4 +1,5 @@
-// Story T1 (ADR-0028): a plain Done logs 5 minutes to the item's category; the ▾ beside Done chooses
+// Story T1 (ADR-0028, ADR-0045): a plain Done logs 5 minutes to the item's category, or the time
+// since an open Start; the ▾ beside Done chooses
 // the time: since Start, an amount, no time, or other.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
@@ -71,6 +72,27 @@ test("a plain Done after Log time… adds nothing more", async ({ page }) => {
   await row.getByRole("button", { name: "Done", exact: true }).click();
   await expect(page.getByText(/done · 20m already logged today/)).toBeVisible();
   await expect(today(page, "music")).toHaveText("20m");
+});
+
+// ADR-0045: a plain Done after Start ends it, logging the time since; and Done says so on itself,
+// since the status line can be off screen on a phone.
+test("a plain Done after Start logs the time since it, and the button shows a tick for a moment", async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 11, 17, 12, 39) });
+  await page.goto("./");
+  await add(page, "Take Beatrice around", "farm");
+  await page.getByRole("link", { name: "Take Beatrice around" }).click();
+  await expect(page.locator(".detail .micro")).toHaveText("Item");
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await page.clock.fastForward("35:00");
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Done ✓", exact: true })).toBeVisible();
+  await expect(page.getByText(/done · 35m since Start to farm/)).toBeVisible();
+  await expect(page.locator("ul.detlog").first()).toContainText("35m");
+  await page.clock.fastForward(2000);
+  await expect(page.getByRole("button", { name: "Done", exact: true })).toBeVisible();
+  // A second Done has no open Start: nothing more is logged.
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(page.getByText(/done · 35m already logged today/)).toBeVisible();
 });
 
 async function expectNoViolations(page: Page): Promise<void> {

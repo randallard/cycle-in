@@ -1,5 +1,5 @@
 # ADR-0028: A Done logs time: five minutes, or what the menu chooses, unless time is already logged that day
-- Status: Accepted
+- Status: Superseded by [ADR-0045](0045-a-plain-done-after-start-logs-the-time-since-it.md) in part: the plain-Done rule after a Start; the rest stands
 - Date: 2026-12-13
 - Deciders: Ryan (story T1, 2026-12-13: *"go with a default of 5 minutes with an optional log time
   when clicking done"*, and *"Do … 1"*, start T1 with its ADR); the three open points settled by

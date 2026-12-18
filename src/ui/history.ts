@@ -452,6 +452,11 @@ export function changeText(c: ItemChange): string {
   }
 }
 
+/** A row for an item opens its page from a tap anywhere on it (Ryan's phone run, 2026-12-17). The
+ * name stays a real link, for the keyboard and screen readers; the row only adds a bigger target. */
+const rowLink = (itemId: string | undefined): string =>
+  itemId !== undefined ? ` data-row-href="#item/${encodeURIComponent(itemId)}"` : "";
+
 function itemRowHtml(r: ItemTableRow, m: HistoryModel): string {
   const name = r.linked
     ? `<a class="itemlink" href="#item/${encodeURIComponent(r.itemId)}"><b>${esc(r.name)}</b></a>`
@@ -462,7 +467,7 @@ function itemRowHtml(r: ItemTableRow, m: HistoryModel): string {
       ? `${esc(fmtMin(c.minutes))}${wasHtml(c.wasMinutes !== undefined ? fmtMin(c.wasMinutes) : undefined)}`
       : "—";
   return `
-        <tr class="change">
+        <tr class="change"${rowLink(r.linked ? r.itemId : undefined)}>
           <td class="mono">${esc(fmtDay(r.day))}</td>
           <td class="what">${name} <span class="change">${esc(changeText(c))}</span></td>
           <td><span class="dot" style="background:${catColor(r.category, m.cats)}"></span>${esc(r.category)}</td>
@@ -497,7 +502,7 @@ function tableHtml(m: HistoryModel): string {
           ? `<span class="tags">${r.tags.map((t) => `<span class="chip tag">${esc(t)}</span>`).join("")}</span>`
           : "—";
       return `
-        <tr${r.removed ? ` class="removed"` : ""}>
+        <tr${r.removed ? ` class="removed"` : ""}${rowLink(r.item !== undefined ? r.itemId : undefined)}>
           <td class="mono">${esc(dateStr)}${wasHtml(r.was?.effectiveDay !== undefined ? fmtDay(r.was.effectiveDay) : undefined)}</td>
           <td class="what">${name}${r.step !== undefined ? `<span class="chip step">${esc(r.step)}</span> ` : ""}${checkinHtml(r.shows)}</td>
           <td><span class="dot" style="background:${catColor(r.category, m.cats)}"></span>${esc(r.category)}${wasHtml(r.was?.category)}</td>

@@ -74,3 +74,20 @@ test("an undone Done leaves no row in History", async ({ page }) => {
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page)).toContainText("added");
 });
+
+// Ryan's phone run (2026-12-17): a tap anywhere on an item's row opens the item, not only its name.
+test("a tap anywhere on an item's row in History opens the item", async ({ page }) => {
+  await page.goto("./");
+  await add(page, "Walk the puppy", "farm");
+  await page.locator("li.item", { hasText: "Walk the puppy" }).getByRole("button", { name: "Done", exact: true }).click();
+  await page.getByRole("link", { name: "History" }).click();
+  // The category cell of the done row: no link there.
+  await rows(page).filter({ hasText: "done" }).locator("td").nth(2).click();
+  await expect(page).toHaveURL(/#item\//);
+  await expect(page.locator(".detail .detname")).toContainText("Walk the puppy");
+  // A time entry's row too.
+  await page.goBack();
+  await page.getByRole("button", { name: "Time only" }).click();
+  await rows(page).first().locator("td").first().click();
+  await expect(page.locator(".detail .detname")).toContainText("Walk the puppy");
+});

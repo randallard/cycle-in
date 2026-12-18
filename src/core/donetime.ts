@@ -1,5 +1,5 @@
-/** Story T1 (ADR-0028): how much time a Done logs. A plain Done logs the configured minutes unless the
- * item already has minutes logged that day; the menu beside Done offers "since Start", a few amounts,
+/** Story T1 (ADR-0028, ADR-0045): how much time a Done logs. A plain Done after a Start logs the time
+ * since it; otherwise the configured minutes unless the item already has minutes logged that day; the menu beside Done offers "since Start", a few amounts,
  * no time, or other. Pure: the UI renders these and dispatches the events. */
 import type { CycleEvent } from "./events";
 import { liveEvents } from "./reduce";
@@ -27,14 +27,17 @@ export function minutesLogged(entries: readonly LogEntryState[], itemId: string,
     .reduce((sum, e) => sum + (e.minutes ?? 0), 0);
 }
 
-/** What a plain Done logs: `doneMinutes`, or undefined when the item already has minutes that day,
- * so Start → Log time… → Done doesn't count twice. */
+/** What a plain Done logs. With an open Start (`sinceStart`, from `sinceStartMinutes`), the time
+ * since it (ADR-0045): the Done ends what was started. Otherwise `doneMinutes`, or undefined when the
+ * item already has minutes that day, so Start → Log time… → Done doesn't count twice. */
 export function plainDoneMinutes(
   entries: readonly LogEntryState[],
   itemId: string,
   day: string,
-  doneMinutes: number
+  doneMinutes: number,
+  sinceStart?: number
 ): number | undefined {
+  if (sinceStart !== undefined) return sinceStart;
   if (doneMinutes <= 0) return undefined;
   return minutesLogged(entries, itemId, day) > 0 ? undefined : doneMinutes;
 }

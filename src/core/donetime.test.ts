@@ -41,6 +41,11 @@ describe("plainDoneMinutes", () => {
     const other: CycleEvent = { ...base(-20), kind: "time-logged", entryId: "o", category: "home", itemId: "other", effectiveDate: TODAY, minutes: 30 };
     expect(plainDoneMinutes(reduce([added, yesterday, other]).logEntries, "plants", TODAY, 5)).toBe(5);
   });
+  it("after a Start, logs the time since it, whatever else is logged that day (ADR-0045)", () => {
+    expect(plainDoneMinutes(reduce([added]).logEntries, "plants", TODAY, 5, 35)).toBe(35);
+    expect(plainDoneMinutes(reduce([added, logged(-300, 20)]).logEntries, "plants", TODAY, 5, 35)).toBe(35);
+    expect(plainDoneMinutes(reduce([added]).logEntries, "plants", TODAY, 0, 1)).toBe(1);
+  });
   it("PROPERTY: it's the default exactly when nothing is logged against the item that day", () => {
     fc.assert(
       fc.property(fc.array(fc.integer({ min: 0, max: 90 }), { maxLength: 4 }), fc.integer({ min: 1, max: 30 }), (logs, d) => {
