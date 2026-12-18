@@ -52,3 +52,22 @@ test("no field is small enough to make a phone zoom in", async ({ page }) => {
   small.push(...(await smallFields(page, "history")));
   expect(small).toEqual([]);
 });
+
+// Ryan's phone run (2026-12-17, UAT finding 21): History's "show" menu took the width of its
+// longest option, "category: Take Beatrice around the property", and ran off the screen's right.
+test("History's filters fit a phone's width, with a long category name", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: "Add item…" }).click();
+  const form = page.locator('form[data-form="add"]');
+  await form.locator('input[name="name"]').fill("Take Beatrice around the property");
+  await form.locator('input[name="category"]').fill("Take Beatrice around the property");
+  await form.locator('button[type="submit"]').click();
+  await page.goto("./#history");
+  const show = page.locator("#hist-focus");
+  await expect(show).toBeVisible();
+  const box = await show.boundingBox();
+  const panel = await page.locator(".filters").boundingBox();
+  if (box === null || panel === null) throw new Error("no box");
+  expect(box.x + box.width).toBeLessThanOrEqual(panel.x + panel.width);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
