@@ -111,13 +111,13 @@ That's the valuable part, and it's exactly what an in-place edit destroys.
 | [0033](0033-the-master-log-lists-item-events-from-the-live-event-log.md) | The master log lists item events from the live event log, so an undone Done leaves no row | Accepted |
 | [0034](0034-the-master-log-shows-each-item-change-as-its-own-row.md) | The master log shows each item change as its own row, with no collapsing | Accepted |
 | [0035](0035-the-public-site-is-its-own-repo-from-a-template-written-with-no-token.md) | The public site is its own repo from a template, written to with no token | Superseded by 0046 (in part) |
-| [0041](0041-the-quickstart-writes-only-events-another-screen-already-writes.md) | The QuickStart writes only events another screen already writes (supersedes 0024) | Accepted |
+| [0041](0041-the-quickstart-writes-only-events-another-screen-already-writes.md) | The QuickStart writes only events another screen already writes (supersedes 0024) | Superseded in part by [0048](0048-an-item-with-no-category-chosen-goes-in-general.md) |
 | [0042](0042-a-post-is-recorded-when-you-say-its-committed.md) | A post is recorded when you say it's committed | Superseded by 0046 (in part) |
 | [0043](0043-no-http-api-of-our-own-outside-services-are-consumed-only.md) | No HTTP API of our own; outside services are only consumed | Accepted |
 | [0045](0045-a-plain-done-after-start-logs-the-time-since-it.md) | A plain Done after Start logs the time since it | Accepted |
 | [0046](0046-publish-in-one-tap-with-an-optional-key-scoped-to-the-site-repo.md) | Publish in one tap with an optional key scoped to the site repo; without one, one share sheet | Accepted |
 | [0047](0047-a-done-can-be-removed-from-history-after-the-fact.md) | A Done can be removed from History after the fact, with a step to confirm | Accepted |
-| [0048](0048-an-item-with-no-category-chosen-goes-in-general.md) | An item with no category chosen goes in General, an ordinary category | Proposed |
+| [0048](0048-an-item-with-no-category-chosen-goes-in-general.md) | An item with no category chosen goes in General, an ordinary category | Accepted |
 | [1000](1000-template-standards-adrs-are-inherited.md) | Template standards ADRs are inherited, numbered 1000 and up | Accepted |
 | [1001](1001-project-conventions-is-the-canonical-standard.md) | project-conventions is the canonical provable-code standard | Accepted |
 | [1002](1002-provable-is-a-four-rung-ladder.md) | "Provable" means a four-rung ladder, and a project claims only the rungs CI enforces | Accepted |

@@ -6,6 +6,7 @@
  *
  * A video becomes a one-step show (step `part`) looped by C2's `loop-step-set`, whose player link is
  * branching-video's `?v=` link (its ADR-0042). Nothing needs publishing. */
+import { GENERAL } from "./categories";
 import type { Cadence, ItemSeed } from "./types";
 
 export type Often = Cadence["kind"];
@@ -27,13 +28,20 @@ export type BackgroundHow = "upload" | "example" | "search";
 
 export interface Answers {
   background?: BackgroundHow;
+  /** Story O14 (ADR-0048): a skill is a category. `practice` is what's done for it; without one,
+   * the skill is an item of its own name. */
   skill?: string;
+  practice?: string;
   skillOften: Often;
+  skillInParts: boolean;
+  skillParts: Part[];
   kind?: "task" | "video" | "none";
   task?: string;
   taskOften: Often;
   inParts: boolean;
   parts: Part[];
+  /** Story O14: the category the task or video is part of. Absent: skipped, so General. */
+  partOf?: string;
   video?: VideoAnswer;
   /** Story O9: the effort being started, and the categories already in use to put under it. */
   effort?: string;
@@ -48,9 +56,13 @@ export type Step =
   | "effort"
   | "effort-under"
   | "skill"
+  | "skill-do"
   | "skill-often"
+  | "skill-shape"
+  | "skill-parts"
   | "what"
   | "task"
+  | "part-of"
   | "task-often"
   | "task-shape"
   | "task-parts"
@@ -77,6 +89,10 @@ export type WalkAction =
   | { type: "bg-chosen"; how: BackgroundHow }
   | { type: "skill"; name: string }
   | { type: "no-skill" }
+  /** Story O14: what's done for the skill (Skip leaves the skill an item of its own name). */
+  | { type: "practice"; name: string }
+  /** Story O14: what the task or video is part of (Skip puts it in General). */
+  | { type: "part-of"; category: string }
   | { type: "often"; often: Often }
   | { type: "what"; kind: "task" | "video" | "none" }
   | { type: "task"; name: string }
@@ -100,7 +116,7 @@ export const MAX_CATEGORY = 60;
 
 export const startWalk: Walk = {
   step: "welcome",
-  answers: { skillOften: "daily", taskOften: "daily", inParts: false, parts: [], under: [] },
+  answers: { skillOften: "daily", skillInParts: false, skillParts: [], taskOften: "daily", inParts: false, parts: [], under: [] },
   back: [],
 };
 
@@ -133,6 +149,21 @@ const validRange = (start: number | undefined, end: number | undefined): boolean
   const ok = (n: number | undefined) => n === undefined || (Number.isFinite(n) && n >= 0);
   return ok(start) && ok(end) && !(end !== undefined && end <= (start ?? 0));
 };
+
+/** A task's or a practice's parts as answered, or undefined if they aren't valid. */
+function validParts(given: readonly Part[], inParts: boolean): Part[] | undefined {
+  if (given.length === 0 || (!inParts && given.length !== 1)) return undefined;
+  const parts: Part[] = [];
+  for (const p of given) {
+    const n = name(p.name, MAX_NAME);
+    if (n === undefined || !validTime(p.time)) return undefined;
+    parts.push(p.time === undefined ? { name: n } : { name: n, time: p.time });
+  }
+  return parts;
+}
+
+/** The video goes on the skill's own item: a skill, with nothing named to do for it. */
+const videoIsSkill = (a: Answers): boolean => a.skill !== undefined && a.practice === undefined;
 
 function go(w: Walk, step: Step, answers: Answers = w.answers): Walk {
   return { step, answers, back: [...w.back, w.step] };
@@ -183,15 +214,37 @@ export function walk(w: Walk, a: WalkAction): Walk {
       if (a.type === "no-skill") {
         const rest: Answers = { ...ans };
         delete rest.skill;
+        delete rest.practice;
         return go(w, "what", rest);
       }
       if (a.type === "skill") {
         const skill = name(a.name, MAX_CATEGORY);
-        return skill === undefined ? w : go(w, "skill-often", { ...ans, skill });
+        return skill === undefined ? w : go(w, "skill-do", { ...ans, skill });
       }
       return w;
+    case "skill-do": {
+      if (a.type === "skip") {
+        const rest: Answers = { ...ans };
+        delete rest.practice;
+        return go(w, "skill-often", rest);
+      }
+      if (a.type !== "practice") return w;
+      const practice = name(a.name, MAX_CATEGORY);
+      return practice === undefined ? w : go(w, "skill-often", { ...ans, practice, skillParts: practice === ans.practice ? ans.skillParts : [] });
+    }
     case "skill-often":
-      return a.type === "often" ? go(w, "what", { ...ans, skillOften: a.often }) : w;
+      if (a.type !== "often") return w;
+      // As for a task: a time of day is daily only, so any other cadence is one part, untimed.
+      if (ans.practice === undefined || a.often !== "daily") {
+        return go(w, "what", { ...ans, skillOften: a.often, skillInParts: false, skillParts: [{ name: ans.practice ?? ans.skill ?? "" }] });
+      }
+      return go(w, "skill-shape", { ...ans, skillOften: a.often });
+    case "skill-shape":
+      return a.type === "shape" ? go(w, "skill-parts", { ...ans, skillInParts: a.inParts }) : w;
+    case "skill-parts": {
+      const skillParts = a.type === "parts" ? validParts(a.parts, ans.skillInParts) : undefined;
+      return skillParts === undefined ? w : go(w, "what", { ...ans, skillParts });
+    }
     case "what":
       if (a.type !== "what") return w;
       return go(w, a.kind === "task" ? "task" : a.kind === "video" ? "video" : "review", { ...ans, kind: a.kind });
@@ -200,7 +253,19 @@ export function walk(w: Walk, a: WalkAction): Walk {
       if (a.type === "skip" && ans.effort !== undefined) return go(w, "review", { ...ans, kind: "none" });
       if (a.type !== "task") return w;
       const task = name(a.name, MAX_CATEGORY);
-      return task === undefined ? w : go(w, "task-often", { ...ans, task });
+      // Story O9: an effort's first task is part of the effort, so there's nothing to ask.
+      return task === undefined ? w : go(w, ans.effort !== undefined ? "task-often" : "part-of", { ...ans, task, parts: task === ans.task ? ans.parts : [] });
+    }
+    case "part-of": {
+      const on = ans.kind === "video" ? "review" : "task-often";
+      if (a.type === "skip") {
+        const rest: Answers = { ...ans };
+        delete rest.partOf;
+        return go(w, on, rest);
+      }
+      if (a.type !== "part-of") return w;
+      const partOf = name(a.category, MAX_CATEGORY);
+      return partOf === undefined ? w : go(w, on, { ...ans, partOf });
     }
     case "task-often":
       if (a.type !== "often") return w;
@@ -212,15 +277,8 @@ export function walk(w: Walk, a: WalkAction): Walk {
     case "task-shape":
       return a.type === "shape" ? go(w, "task-parts", { ...ans, inParts: a.inParts }) : w;
     case "task-parts": {
-      if (a.type !== "parts" || a.parts.length === 0) return w;
-      if (!ans.inParts && a.parts.length !== 1) return w;
-      const parts: Part[] = [];
-      for (const p of a.parts) {
-        const n = name(p.name, MAX_NAME);
-        if (n === undefined || !validTime(p.time)) return w;
-        parts.push(p.time === undefined ? { name: n } : { name: n, time: p.time });
-      }
-      return go(w, "review", { ...ans, parts });
+      const parts = a.type === "parts" ? validParts(a.parts, ans.inParts) : undefined;
+      return parts === undefined ? w : go(w, "review", { ...ans, parts });
     }
     case "video":
       return a.type === "video" && youtubeId(a.id) === a.id ? go(w, "video-part", { ...ans, video: { id: a.id } }) : w;
@@ -229,7 +287,8 @@ export function walk(w: Walk, a: WalkAction): Walk {
       const video: VideoAnswer = { id: ans.video.id };
       if (a.start !== undefined && a.start > 0) video.start = a.start;
       if (a.end !== undefined) video.end = a.end;
-      return go(w, "review", { ...ans, video });
+      // A skill with nothing named for it is the video's own item, as before O14; otherwise ask.
+      return go(w, videoIsSkill(ans) ? "review" : "part-of", { ...ans, video });
     }
     case "review":
       return a.type === "confirm" ? go(w, a.askBackup === true ? "backup" : "done") : w;
@@ -279,43 +338,46 @@ export function plan(a: Answers, playerBase: string, newId: () => string): Plann
   const arrange: Arrangement[] = [];
   if (a.effort !== undefined) {
     arrange.push({ kind: "category-labeled", category: a.effort, label: "effort" });
-    const under = [...a.under];
-    if (a.kind === "task" && a.task !== undefined && a.task !== a.effort && !under.includes(a.task)) under.push(a.task);
-    for (const c of under) arrange.push({ kind: "category-placed", category: c, parent: a.effort });
+    for (const c of a.under) arrange.push({ kind: "category-placed", category: c, parent: a.effort });
   }
-  const video = a.kind === "video" ? a.video : undefined;
-
-  if (a.skill !== undefined || video !== undefined) {
-    const title = a.skill ?? "Video practice";
-    const item: ItemSeed = {
-      id: newId(),
-      name: title,
-      category: a.skill ?? "Practice",
-      cadence: { kind: a.skillOften },
-    };
-    if (video !== undefined) {
-      item.bvSource = {
-        showId: `youtube-${video.id}`,
-        showTitle: title,
-        steps: [{ nodeId: PART_NODE, title: "Practice part", videoId: video.id, ...rangeOf(video) }],
-      };
-      loops.push({ itemId: item.id, nodeId: PART_NODE, playerUrl: partLink(playerBase, video, title) });
-    }
-    items.push(item);
-  }
-
-  if (a.kind === "task" && a.task !== undefined) {
-    for (const p of a.parts) {
+  // One item per part. In parts, what they're parts of is kept as the sub-category ("Practice", in
+  // Cello), so its name isn't lost.
+  const addParts = (parts: readonly Part[], often: Often, category: string, whole: string | undefined): void => {
+    for (const p of parts) {
       items.push({
         id: newId(),
         name: p.name,
-        category: a.task,
-        cadence: {
-          kind: a.taskOften,
-          ...(a.taskOften === "daily" && p.time !== undefined ? { atTime: p.time } : {}),
-        },
+        category,
+        ...(whole !== undefined && whole !== category ? { subCategory: whole } : {}),
+        cadence: { kind: often, ...(often === "daily" && p.time !== undefined ? { atTime: p.time } : {}) },
       });
     }
+  };
+  const addVideo = (v: VideoAnswer, title: string, category: string, often: Often): void => {
+    const id = newId();
+    items.push({
+      id,
+      name: title,
+      category,
+      cadence: { kind: often },
+      bvSource: {
+        showId: `youtube-${v.id}`,
+        showTitle: title,
+        steps: [{ nodeId: PART_NODE, title: "Practice part", videoId: v.id, ...rangeOf(v) }],
+      },
+    });
+    loops.push({ itemId: id, nodeId: PART_NODE, playerUrl: partLink(playerBase, v, title) });
+  };
+  const video = a.kind === "video" ? a.video : undefined;
+
+  if (a.skill !== undefined) {
+    if (a.practice !== undefined) addParts(a.skillParts, a.skillOften, a.skill, a.skillInParts ? a.practice : undefined);
+    else if (video !== undefined) addVideo(video, a.skill, a.skill, a.skillOften);
+    else items.push({ id: newId(), name: a.skill, category: a.skill, cadence: { kind: a.skillOften } });
+  }
+  if (video !== undefined && !videoIsSkill(a)) addVideo(video, "Video practice", a.partOf ?? GENERAL, "daily");
+  if (a.kind === "task" && a.task !== undefined) {
+    addParts(a.parts, a.taskOften, a.effort ?? a.partOf ?? GENERAL, a.inParts ? a.task : undefined);
   }
   return { items, arrange, loops };
 }

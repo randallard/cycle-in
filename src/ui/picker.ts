@@ -8,6 +8,7 @@
  * only `order` and `selected` live in this state. */
 
 import type { BvNode, BvShow } from "../core/bvimport";
+import { GENERAL } from "../core/categories";
 import { stepsFromNodes, suggestedSteps } from "../core/bvimport";
 import type { BvStep } from "../core/types";
 import { esc } from "./format";
@@ -125,7 +126,7 @@ export function pickerHtml(p: PickerState, cats: readonly string[]): string {
       </div>
       <form class="inline-form" data-form="picker">
         <label>name <input type="text" name="name" required maxlength="120" value="${esc(p.show.title)}" /></label>
-        <label>category <input type="text" name="category" list="picker-cats" required maxlength="60" /></label>
+        <label>category <input type="text" name="category" list="picker-cats" maxlength="60" placeholder="${GENERAL}" /></label>
         <datalist id="picker-cats">${datalist}</datalist>
         <label>sub-category <input type="text" name="subCategory" maxlength="60" /></label>
         <label>cadence <select name="kind">

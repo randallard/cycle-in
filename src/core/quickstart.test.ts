@@ -39,6 +39,8 @@ const action: fc.Arbitrary<WalkAction> = fc.oneof(
     { type: "bg-chosen", how: "search" }
   ),
   text.map((name): WalkAction => ({ type: "skill", name })),
+  text.map((name): WalkAction => ({ type: "practice", name })),
+  text.map((category): WalkAction => ({ type: "part-of", category })),
   text.map((name): WalkAction => ({ type: "effort", name })),
   fc.array(fc.oneof(text, fc.constantFrom("Yoga", "Limber")), { maxLength: 3 }).map((categories): WalkAction => ({ type: "under", categories })),
   text.map((name): WalkAction => ({ type: "task", name })),
@@ -61,6 +63,8 @@ const reachable = fc
 const completed: fc.Arbitrary<Walk> = fc
   .record({
     skill: fc.option(fc.constantFrom("Cello", "Piano", "Spanish"), { nil: undefined }),
+    practice: fc.option(fc.constantFrom("Practice", "Scales"), { nil: undefined }),
+    partOf: fc.option(fc.constantFrom("Health", "Cello"), { nil: undefined }),
     skillOften: often,
     kind: fc.constantFrom("task" as const, "video" as const, "none" as const),
     task: fc.constantFrom("Water glass", "Stretch"),
@@ -80,13 +84,16 @@ const completed: fc.Arbitrary<Walk> = fc
   })
   .map((r) => {
     const as: WalkAction[] = [{ type: "walk" }];
-    if (r.skill !== undefined) as.push({ type: "skill", name: r.skill }, { type: "often", often: r.skillOften });
-    else as.push({ type: "no-skill" });
+    const parts = (r.inParts ? r.parts : r.parts.slice(0, 1)).map((p) => (p.time ? p : { name: p.name }));
+    const partOf: WalkAction = r.partOf !== undefined ? { type: "part-of", category: r.partOf } : { type: "skip" };
+    if (r.skill !== undefined) {
+      as.push({ type: "skill", name: r.skill }, r.practice !== undefined ? { type: "practice", name: r.practice } : { type: "skip" }, { type: "often", often: r.skillOften });
+      if (r.practice !== undefined && r.skillOften === "daily") as.push({ type: "shape", inParts: r.inParts }, { type: "parts", parts });
+    } else as.push({ type: "no-skill" });
     as.push({ type: "what", kind: r.kind });
     if (r.kind === "task") {
-      as.push({ type: "task", name: r.task }, { type: "often", often: r.taskOften });
+      as.push({ type: "task", name: r.task }, partOf, { type: "often", often: r.taskOften });
       if (r.taskOften === "daily") {
-        const parts = (r.inParts ? r.parts : r.parts.slice(0, 1)).map((p) => (p.time ? p : { name: p.name }));
         as.push({ type: "shape", inParts: r.inParts }, { type: "parts", parts });
       }
     } else if (r.kind === "video") {
@@ -94,6 +101,7 @@ const completed: fc.Arbitrary<Walk> = fc
         { type: "video", id: ID },
         { type: "range", start: r.start, end: r.length === undefined ? undefined : (r.start ?? 0) + r.length }
       );
+      if (r.skill === undefined || r.practice !== undefined) as.push(partOf);
     }
     as.push({ type: "confirm" });
     return run(as);
@@ -138,7 +146,11 @@ describe("the walkthrough reducer (O1–O3)", () => {
       effort: { type: "effort", name: "Staying limber" },
       "effort-under": { type: "under", categories: [] },
       skill: { type: "skill", name: "Cello" },
+      "skill-do": { type: "practice", name: "Practice" },
       "skill-often": { type: "often", often: "daily" },
+      "skill-shape": { type: "shape", inParts: true },
+      "skill-parts": { type: "parts", parts: [{ name: "Scales" }] },
+      "part-of": { type: "part-of", category: "Health" },
       what: { type: "what", kind: "none" },
       task: { type: "task", name: "Water" },
       "task-often": { type: "often", often: "daily" },
@@ -162,7 +174,7 @@ describe("the walkthrough reducer (O1–O3)", () => {
   it("O7: the backup step comes only when asked for, can't be gone back from, and either answer finishes", () => {
     fc.assert(
       fc.property(fc.constantFrom("Cello", "Spanish"), fc.constantFrom<WalkAction>({ type: "what", kind: "none" }, { type: "back" }), fc.boolean(), (skill, detour, ask) => {
-        const w = run([{ type: "walk" }, { type: "skill", name: skill }, { type: "often", often: "daily" }, detour, ...(detour.type === "back" ? [{ type: "often", often: "daily" } as const, { type: "what", kind: "none" } as const] : [])]);
+        const w = run([{ type: "walk" }, { type: "skill", name: skill }, { type: "skip" }, { type: "often", often: "daily" }, detour, ...(detour.type === "back" ? [{ type: "often", often: "daily" } as const, { type: "what", kind: "none" } as const] : [])]);
         expect(w.step).toBe("review");
         const next = walk(w, { type: "confirm", askBackup: ask });
         expect(next.step).toBe(ask ? "backup" : "done");
@@ -189,6 +201,7 @@ describe("the walkthrough reducer (O1–O3)", () => {
       { type: "no-skill" },
       { type: "what", kind: "task" },
       { type: "task", name: "Water" },
+      { type: "skip" },
       { type: "often", often: "daily" },
       { type: "shape", inParts: true },
     ]);
@@ -251,12 +264,13 @@ function eventsOf(w: Walk): CycleEvent[] {
 }
 
 describe("what the answers add", () => {
-  it("Ryan's water habit: two daily parts at their times, in one category (his first real test)", () => {
+  it("Ryan's water habit: two daily parts at their times, in the category he chose (his first real test)", () => {
     const w = run([
       { type: "walk" },
       { type: "no-skill" },
       { type: "what", kind: "task" },
       { type: "task", name: "Water glass" },
+      { type: "part-of", category: "Health" },
       { type: "often", often: "daily" },
       { type: "shape", inParts: true },
       {
@@ -270,9 +284,9 @@ describe("what the answers add", () => {
     ]);
     expect(w.step).toBe("done");
     const items = Object.values(reduce(eventsOf(w)).items);
-    expect(items.map((i) => [i.name, i.category, i.cadence])).toEqual([
-      ["Set out a glass of water", "Water glass", { kind: "daily", atTime: { hour: 21, minute: 0 } }],
-      ["Drink the glass of water", "Water glass", { kind: "daily", atTime: { hour: 7, minute: 0 } }],
+    expect(items.map((i) => [i.name, i.category, i.subCategory, i.cadence])).toEqual([
+      ["Set out a glass of water", "Health", "Water glass", { kind: "daily", atTime: { hour: 21, minute: 0 } }],
+      ["Drink the glass of water", "Health", "Water glass", { kind: "daily", atTime: { hour: 7, minute: 0 } }],
     ]);
   });
 
@@ -280,6 +294,7 @@ describe("what the answers add", () => {
     const w = run([
       { type: "walk" },
       { type: "skill", name: "Cello" },
+      { type: "skip" },
       { type: "often", often: "daily" },
       { type: "what", kind: "video" },
       { type: "video", id: ID },
@@ -312,7 +327,8 @@ describe("what the answers add", () => {
       fc.property(reachable, (w) => {
         const p = plan(w.answers, PLAYER, () => "x");
         if (w.answers.kind !== "video") expect(p.loops).toHaveLength(0);
-        if (w.answers.kind !== "task") expect(p.items.length).toBeLessThanOrEqual(1);
+        const ofSkill = plan({ ...w.answers, kind: "none" }, PLAYER, () => "x").items.length;
+        if (w.answers.kind !== "task") expect(p.items.length).toBeLessThanOrEqual(ofSkill + 1);
       })
     );
   });
@@ -364,14 +380,14 @@ describe("starting an effort (O9)", () => {
     expect(p.arrange).toEqual([
       { kind: "category-labeled", category: "Staying limber", label: "effort" },
       { kind: "category-placed", category: "Yoga", parent: "Staying limber" },
-      { kind: "category-placed", category: "Morning stretch", parent: "Staying limber" },
     ]);
     const events: CycleEvent[] = [...p.arrange, ...p.items.map((item) => ({ kind: "item-added" as const, item }))].map(
       (body, i) => ({ ...body, id: `e${String(i)}`, at: `2026-12-14T10:00:0${String(i)}Z`, v: 1 as const })
     );
     const state = reduce(events);
     expect(state.categories.byName["Staying limber"]?.label).toBe("effort");
-    expect(state.categories.byName["Morning stretch"]?.parent).toBe("Staying limber");
+    // Story O14: the first task is in the effort itself, not in a category of its own name.
+    expect(Object.values(state.items).map((i) => [i.name, i.category])).toEqual([["Morning stretch", "Staying limber"]]);
     expect(state.categories.byName["Yoga"]?.parent).toBe("Staying limber");
   });
   it("can start with no task yet, and adds no items then", () => {
@@ -392,5 +408,54 @@ describe("starting an effort (O9)", () => {
         expect(plan(w.answers, PLAYER, () => "x").arrange).toEqual([]);
       })
     );
+  });
+});
+
+describe("what a task is part of (O14, ADR-0048)", () => {
+  const items = (w: Walk) => plan(w.answers, PLAYER, () => "x").items.map((i) => [i.name, i.category, i.subCategory]);
+
+  it("Cello, then Practice in two parts: both under Cello (Ryan's phone run, UAT finding 22)", () => {
+    const w = run([
+      { type: "walk" },
+      { type: "skill", name: "Cello" },
+      { type: "practice", name: "Practice" },
+      { type: "often", often: "daily" },
+      { type: "shape", inParts: true },
+      { type: "parts", parts: [{ name: "Morning practice", time: { hour: 10, minute: 0 } }, { name: "Evening practice" }] },
+      { type: "what", kind: "none" },
+    ]);
+    expect(w.step).toBe("review");
+    expect(items(w)).toEqual([
+      ["Morning practice", "Cello", "Practice"],
+      ["Evening practice", "Cello", "Practice"],
+    ]);
+  });
+
+  it("no category is ever named after a task: it's the skill, the effort, what was chosen, or General", () => {
+    fc.assert(
+      fc.property(reachable, (w) => {
+        const a = w.answers;
+        const allowed = [a.skill, a.effort, a.partOf, "General"].filter((c) => c !== undefined);
+        for (const [, category] of items(w)) expect(allowed).toContain(category);
+      })
+    );
+  });
+
+  it("skipping what it's part of after having answered puts it in General", () => {
+    const at = run([{ type: "walk" }, { type: "no-skill" }, { type: "what", kind: "task" }, { type: "task", name: "Walk the puppy" }, { type: "part-of", category: "farm" }]);
+    const w = run([{ type: "back" }, { type: "skip" }, { type: "often", often: "weekly" }], at);
+    expect(items(w)).toEqual([["Walk the puppy", "General", undefined]]);
+  });
+
+  it("a video beside a named practice is an item of its own, and asks what it's part of", () => {
+    const w = run([
+      { type: "walk" }, { type: "skill", name: "Cello" }, { type: "practice", name: "Scales" }, { type: "often", often: "weekly" },
+      { type: "what", kind: "video" }, { type: "video", id: ID }, { type: "range" },
+    ]);
+    expect(w.step).toBe("part-of");
+    expect(items(walk(w, { type: "part-of", category: "Cello" }))).toEqual([
+      ["Scales", "Cello", undefined],
+      ["Video practice", "Cello", undefined],
+    ]);
   });
 });
