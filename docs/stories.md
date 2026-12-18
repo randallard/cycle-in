@@ -945,6 +945,16 @@ check-ins); item events are in the event log but on no list except an item's own
   Remove takes back exactly what that Done wrote: the Done and its own minutes.
 - **Quick starts:** none walk History or Done, so none change.
 
+### T6. The focus page keeps today's done items: Built 2026-12-17
+*As Ryan, I want to get from a category's focus page to what I did there today, after it's done.*
+- Ryan's phone run, 2026-12-17 (UAT finding 6): once an item is done it leaves the focus page's
+  list ("Caught up here for now"), so there was no way from there to its log entries.
+- The focus page lists **Done today** under the category's items: each item in the category done
+  today, with the minutes logged against it today (or "no time"), the whole row a link to the
+  item's page. Only on the focus page; the board's panels stay as they are. `doneOnDay` in
+  `core/donetime.ts`.
+- **Quick starts:** none walk the focus page, so none change.
+
 ## Epic W: a public web people can follow
 Ryan, 2026-12-13: *"I want to be able to have a public page that I publish chosen selected items to
 that people can subscribe to different categories and maybe even tags"*, and *"I do want this

@@ -10,7 +10,7 @@ import { stepProgress } from "../core/steps";
 import type { CadenceRefusal } from "../core/cadence";
 import { MAX_LEAD_DAYS, cadenceFrom, dueDate, leadDays } from "../core/cadence";
 import type { DueStatus } from "../core/due";
-import { MAX_DONE_MINUTES, doneChoices, minutesLogged, plainDoneMinutes, sinceStartMinutes, undoDone } from "../core/donetime";
+import { MAX_DONE_MINUTES, doneChoices, doneOnDay, minutesLogged, plainDoneMinutes, sinceStartMinutes, undoDone } from "../core/donetime";
 import { doneEventIds, itemHistory } from "../core/itemlog";
 import type { Visit } from "../core/visits";
 import { deriveVisits, visitedToday } from "../core/visits";
@@ -612,6 +612,21 @@ export async function startApp(
       rows !== ""
         ? `<ul class="items">${rows}</ul>`
         : `<p class="empty" style="color:var(--ink-3); font-size:0.78rem; margin:0.6rem 0 0.4rem">Caught up here for now.</p>`;
+    // Story T6: on the focus page, today's done items stay, linked, so their time is a tap away.
+    const doneToday = focusCategory() === cat ? doneOnDay(state, cat, dayKey(now)) : [];
+    const doneList =
+      doneToday.length > 0
+        ? `
+        <div class="donetoday">
+          <h3 class="micro">Done today</h3>
+          <ul>${doneToday
+            .map(
+              (d) =>
+                `<li><a href="#item/${encodeURIComponent(d.itemId)}"><span class="name">${esc(d.name)}</span> <span class="mono">${d.minutes > 0 ? fmtMin(d.minutes) : "no time"} ›</span></a></li>`
+            )
+            .join("")}</ul>
+        </div>`
+        : "";
     const logForm =
       ui.logPanelCat === cat
         ? `
@@ -639,6 +654,7 @@ export async function startApp(
         </ul>
         ${includes}
         ${list}
+        ${doneList}
         ${logForm}
         ${arrange}
       </section>`;
