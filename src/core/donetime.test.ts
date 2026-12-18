@@ -1,7 +1,7 @@
 // Story T1 (ADR-0028): how much time a Done logs.
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
-import { DONE_AMOUNTS, doneChoices, minutesLogged, plainDoneMinutes, sinceStartMinutes, undoDone } from "./donetime";
+import { DONE_AMOUNTS, doneChoices, doneOnDay, minutesLogged, plainDoneMinutes, sinceStartMinutes, undoDone } from "./donetime";
 import type { CycleEvent } from "./events";
 import { reduce } from "./reduce";
 import { minutesByCategory } from "./rollup";
@@ -168,5 +168,21 @@ describe("undoDone (story T3, ADR-0030)", () => {
         expect(sinceStartMinutes(after, "plants", now, 180)).toBe(sinceStartMinutes(before, "plants", now, 180));
       })
     );
+  });
+});
+
+// Story T6: the focus page keeps today's done items.
+describe("doneOnDay", () => {
+  it("lists the category's items done that day, with their minutes, and nothing else", () => {
+    const other: CycleEvent = { ...base(-590), kind: "item-added", item: { id: "dog", name: "dog", category: "farm", cadence: { kind: "daily" } } };
+    const events = [added, other, done(0), logged(1, 5, "done"), logged(2, 10)];
+    expect(doneOnDay(reduce(events), "home", TODAY)).toEqual([{ itemId: "plants", name: "plants", minutes: 15 }]);
+    expect(doneOnDay(reduce(events), "farm", TODAY)).toEqual([]);
+    expect(doneOnDay(reduce(events), "home", "2026-12-14")).toEqual([]);
+  });
+  it("leaves out an undone Done and an archived item", () => {
+    const d = done(0);
+    expect(doneOnDay(reduce([added, d, { ...base(1), kind: "event-retracted", targetEventId: d.id }]), "home", TODAY)).toEqual([]);
+    expect(doneOnDay(reduce([added, done(0), { ...base(1), kind: "item-archived", itemId: "plants" }]), "home", TODAY)).toEqual([]);
   });
 });

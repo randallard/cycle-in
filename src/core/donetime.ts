@@ -4,7 +4,7 @@
 import type { CycleEvent } from "./events";
 import { liveEvents } from "./reduce";
 import { dayKey } from "./time";
-import type { LogEntryState } from "./types";
+import type { LogEntryState, State } from "./types";
 
 /** The fixed amounts the menu offers, in minutes. */
 export const DONE_AMOUNTS: readonly number[] = [5, 10, 15, 30, 45, 60];
@@ -79,4 +79,17 @@ export function doneChoices(sinceStart: number | undefined): DoneChoice[] {
  * wrote (its `item-done`, and T1's `via: "done"` log when there was one), and nothing else. */
 export function undoDone(writtenIds: readonly string[]): { kind: "event-retracted"; targetEventId: string }[] {
   return writtenIds.map((targetEventId) => ({ kind: "event-retracted", targetEventId }));
+}
+
+/** Story T6: the items in `category` done on `day`, with the minutes logged against each that day,
+ * by name. The focus page lists them once they've left its list (Ryan's phone run, UAT finding 6). */
+export function doneOnDay(
+  state: Pick<State, "items" | "logEntries">,
+  category: string,
+  day: string
+): { itemId: string; name: string; minutes: number }[] {
+  return Object.values(state.items)
+    .filter((it) => it.category === category && !it.archived && it.lastDoneDay === day)
+    .map((it) => ({ itemId: it.id, name: it.name, minutes: minutesLogged(state.logEntries, it.id, day) }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
