@@ -2,7 +2,8 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import type { CycleEvent } from "./events";
-import { foldedEntryIds, itemHistory } from "./itemlog";
+import { doneEventIds, foldedEntryIds, itemHistory } from "./itemlog";
+import { undoDone } from "./donetime";
 import { liveEvents, reduce } from "./reduce";
 import { historyModel } from "../ui/history";
 
@@ -55,11 +56,11 @@ describe("itemHistory", () => {
     const a = added();
     const d = done();
     const log = doneLog("l1", 5);
-    expect(rows([a, d, log]).at(-1)?.change).toEqual({ kind: "done", entryId: "l1", minutes: 5 });
+    expect(rows([a, d, log]).at(-1)?.change).toEqual({ kind: "done", entryId: "l1", logEventId: log.id, minutes: 5 });
     const fixed: CycleEvent = { ...base(), kind: "log-corrected", targetEntryId: "l1", patch: { minutes: 20 } };
-    expect(rows([a, d, log, fixed]).at(-1)?.change).toEqual({ kind: "done", entryId: "l1", minutes: 20, wasMinutes: 5 });
+    expect(rows([a, d, log, fixed]).at(-1)?.change).toEqual({ kind: "done", entryId: "l1", logEventId: log.id, minutes: 20, wasMinutes: 5 });
     const removed: CycleEvent = { ...base(), kind: "log-corrected", targetEntryId: "l1", patch: { removed: true } };
-    expect(rows([a, d, log, removed]).at(-1)?.change).toEqual({ kind: "done", entryId: "l1" });
+    expect(rows([a, d, log, removed]).at(-1)?.change).toEqual({ kind: "done", entryId: "l1", logEventId: log.id });
   });
 
   it("an undone Done leaves no row (ADR-0033)", () => {
@@ -115,6 +116,40 @@ describe("itemHistory", () => {
           historyModel(state, ["home"], "week", "all", NOW, 1, new Map(), true, k, list).buckets;
         expect(sums("items")).toEqual(sums("time"));
         expect(sums("all")).toEqual(sums("time"));
+      })
+    );
+  });
+});
+
+// Story T5 (ADR-0047): removing a Done from History, after the fact.
+describe("doneEventIds", () => {
+  it("is the Done and its own log, or the Done alone, and nothing for other changes", () => {
+    const a = added();
+    const d1 = done();
+    const l1 = doneLog("x1", 5);
+    const d2 = done();
+    const r = rows([a, d1, l1, d2]);
+    const [addedRow, first, second] = r;
+    if (addedRow === undefined || first === undefined || second === undefined) throw new Error("rows");
+    expect(doneEventIds(first)).toEqual([d1.id, l1.id]);
+    expect(doneEventIds(second)).toEqual([d2.id]);
+    expect(doneEventIds(addedRow)).toEqual([]);
+  });
+  it("PROPERTY: removing any one Done folds to the same as never pressing it", () => {
+    fc.assert(
+      fc.property(fc.array(fc.option(fc.integer({ min: 1, max: 90 }), { nil: undefined }), { minLength: 1, maxLength: 5 }), fc.nat(), (logs, pick) => {
+        const a = added();
+        const dones: CycleEvent[][] = logs.map((m, i) => [done(), ...(m !== undefined ? [doneLog(`x${String(i)}`, m)] : [])]);
+        const k = pick % dones.length;
+        const all = [a, ...dones.flat()];
+        const target = rows(all).filter((r) => r.change.kind === "done")[k];
+        if (target === undefined) throw new Error("no row");
+        const removed = [...all, ...undoDone(doneEventIds(target)).map((x) => ({ ...base(), ...x }))];
+        const without = [a, ...dones.filter((_, i) => i !== k).flat()];
+        const strip = (rs: ReturnType<typeof rows>) => rs.map((r) => ({ id: r.eventId, change: r.change }));
+        expect(strip(rows(removed))).toEqual(strip(rows(without)));
+        expect(reduce(removed).logEntries).toEqual(reduce(without).logEntries);
+        expect(liveEvents(removed).map((e) => e.id)).toEqual(liveEvents(without).map((e) => e.id));
       })
     );
   });

@@ -105,7 +105,7 @@ That's the valuable part, and it's exactly what an in-place edit destroys.
 | [0027](0027-a-dated-one-off-comes-to-the-top-its-own-number-of-days-ahead.md) | A dated one-off comes to the top its own number of days ahead (three by default), and is marked overdue after | Accepted |
 | [0028](0028-a-done-logs-time-five-minutes-unless-chosen-or-already-logged.md) | A Done logs time: five minutes, or what the menu chooses, unless time is already logged that day | Superseded by 0045 (in part) |
 | [0029](0029-a-corrected-entry-shows-its-old-value-in-the-items-log.md) | A corrected or removed entry shows its old value wherever entries are listed | Accepted |
-| [0030](0030-undo-a-done-retracts-what-it-wrote-from-the-status-line.md) | Undo a Done retracts exactly what the Done wrote, from the status line | Accepted |
+| [0030](0030-undo-a-done-retracts-what-it-wrote-from-the-status-line.md) | Undo a Done retracts exactly what the Done wrote, from the status line | Superseded in part by [0047](0047-a-done-can-be-removed-from-history-after-the-fact.md) |
 | [0031](0031-photos-live-in-their-own-indexeddb-database.md) | Photos live in their own IndexedDB database, outside the event log, the bundle and the repo | Accepted |
 | [0032](0032-frosted-panels-are-as-clear-as-the-photo-allows-at-aa.md) | Frosted panels stay see-through, and the photo behind them is dimmed or lifted just enough for text at WCAG AA | Accepted |
 | [0033](0033-the-master-log-lists-item-events-from-the-live-event-log.md) | The master log lists item events from the live event log, so an undone Done leaves no row | Accepted |
@@ -116,6 +116,7 @@ That's the valuable part, and it's exactly what an in-place edit destroys.
 | [0043](0043-no-http-api-of-our-own-outside-services-are-consumed-only.md) | No HTTP API of our own; outside services are only consumed | Accepted |
 | [0045](0045-a-plain-done-after-start-logs-the-time-since-it.md) | A plain Done after Start logs the time since it | Accepted |
 | [0046](0046-publish-in-one-tap-with-an-optional-key-scoped-to-the-site-repo.md) | Publish in one tap with an optional key scoped to the site repo; without one, one share sheet | Accepted |
+| [0047](0047-a-done-can-be-removed-from-history-after-the-fact.md) | A Done can be removed from History after the fact, with a step to confirm | Accepted |
 | [1000](1000-template-standards-adrs-are-inherited.md) | Template standards ADRs are inherited, numbered 1000 and up | Accepted |
 | [1001](1001-project-conventions-is-the-canonical-standard.md) | project-conventions is the canonical provable-code standard | Accepted |
 | [1002](1002-provable-is-a-four-rung-ladder.md) | "Provable" means a four-rung ladder, and a project claims only the rungs CI enforces | Accepted |
