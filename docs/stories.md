@@ -127,6 +127,25 @@ asked how this device should show them.*
 - The export and import flow is made smooth enough to use routinely between a phone and a computer
   (Ryan: *"I really want people to be able to go back and forth between devices"*).
 
+### M6. No white screen before the photo: Proposed 2026-12-18
+Ryan, 2026-12-18, after adding a few photos (UAT finding 32): *"when i come back and the background
+switches there's a bright white screen while it does"*.
+
+**Likely cause** (read from the code, not reproduced on a phone): the phone has dropped the page, so
+coming back reloads it, and each open picks another photo (M2). `index.html` has no colour of its own,
+and `main.ts` waits for every stored photo before it draws the board, so until the styles arrive the
+browser shows its own white. The dev-server preview makes it longer than production would.
+
+**Options, for Ryan to choose** (1 to 3 together are recommended):
+1. **Start dark.** The ground colour, light and dark, in `index.html` itself, with `color-scheme`.
+2. **The list first.** Draw the board once the events are read; the photo follows.
+3. **Fade the photo in** once it's decoded; on a change while open, the old one stays until then.
+   Respect reduced motion.
+4. **A tiny blurred copy first,** sharpening into the photo. More work; only if 1 to 3 feel abrupt.
+5. **Change photo less often,** such as once a day rather than on each open. Doesn't fix the flash.
+
+Try it from a production-style build, so the speed is the real one.
+
 ### M5. Keep photos (and maybe everything) in step through a private repo: Proposed 2026-12-13
 Ryan, 2026-12-13: *"I would rather put my photos there and have them available on all my devices
 after one setup and then automatically synced when I make changes"*.
@@ -738,7 +757,7 @@ people to.*
   page; from there it's W2 and W3 unchanged.
 - No new events and no new publishing code.
 
-### O14. The QuickStart asks what a task is part of: Built 2026-12-18, passed by Ryan on his phone ([ADR-0048](adr/0048-an-item-with-no-category-chosen-goes-in-general.md), Accepted)
+### O14. The QuickStart asks what a task is part of: Done 2026-12-18, #125 ([ADR-0048](adr/0048-an-item-with-no-category-chosen-goes-in-general.md), Accepted)
 *As someone new, I want to say what a task is part of, or skip that and sort it out later, so I
 don't end up with a category for every task.*
 - From UAT findings 5 and 22. Ryan, 2026-12-18: *"it would be better to ask about the category and
@@ -763,6 +782,9 @@ don't end up with a category for every task.*
 - The add form's category can be left blank (General).
 - An item with its category's name (Cello in Cello) says it once wherever both would show. Built with
   T7.
+- **The skill is asked too** (Ryan, 2026-12-18, UAT finding 28): "What's Ukulele part of?" (built
+  2026-12-18, `o14-under-what`) puts it under
+  Music; Skip leaves it on its own. Not asked when the skill is a category already in use.
 - A typed category matches one already in use whatever its capitals ("cello" is Cello).
 - **Quick starts:** the core QuickStart (O2, O3) and start an effort (O9), whose first task goes in
   the effort itself.
@@ -977,7 +999,7 @@ check-ins); item events are in the event log but on no list except an item's own
   Remove takes back exactly what that Done wrote: the Done and its own minutes.
 - **Quick starts:** none walk History or Done, so none change.
 
-### T6. The focus page keeps today's done items: Built 2026-12-17
+### T6. The focus page keeps today's done items: Done 2026-12-17, #119
 *As Ryan, I want to get from a category's focus page to what I did there today, after it's done.*
 - Ryan's phone run, 2026-12-17 (UAT finding 6): once an item is done it leaves the focus page's
   list ("Caught up here for now"), so there was no way from there to its log entries.
@@ -987,7 +1009,7 @@ check-ins); item events are in the event log but on no list except an item's own
   `core/donetime.ts`.
 - **Quick starts:** none walk the focus page, so none change.
 
-### T7. History says what happened, and when, and fits a phone: Built 2026-12-17
+### T7. History says what happened, and when, and fits a phone: Done 2026-12-18, #124
 *As Ryan, I want each History row to say what it records, so rows for one item don't look like
 repeats, and to read it on my phone.*
 - Ryan's phone run, 2026-12-17 (UAT finding 12): three "Take Beatrice…" rows looked like repeats;

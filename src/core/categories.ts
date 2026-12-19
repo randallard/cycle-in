@@ -185,6 +185,14 @@ export function ancestors(c: Categories, name: string): string[] {
   return out;
 }
 
+/** Top-level categories in order, each with everything under it in tree order (Today's balance:
+ * one share per top-level category, UAT finding 29). `depth` is 1 for a child, 2 for its child. */
+export function byTopLevel(c: Categories, names: readonly string[]): { top: string; under: { category: string; depth: number }[] }[] {
+  const below = (name: string, depth: number): { category: string; depth: number }[] =>
+    childrenOf(c, name).flatMap((k) => [{ category: k, depth }, ...below(k, depth + 1)]);
+  return names.filter((n) => c.byName[n]?.parent === undefined).map((top) => ({ top, under: below(top, 1) }));
+}
+
 /** The categories directly under `name`. */
 export function childrenOf(c: Categories, name: string): string[] {
   return Object.keys(c.byName)

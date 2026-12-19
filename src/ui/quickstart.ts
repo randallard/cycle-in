@@ -122,26 +122,38 @@ const partsHtml = (d: Doing, rows: number): string => `
           <p class="qs-actions">${d.inParts ? btn("add-part", "Add a part") : ""}<button class="do primary" type="submit">Next</button></p>
         </form>`;
 
-/** Story O14: the skill just named first, then the categories already in use. */
-function partOfHtml(a: Answers, categories: readonly string[]): string {
-  const offers = [...new Set([...(a.skill !== undefined ? [a.skill] : []), ...categories])].filter((c) => c !== GENERAL);
+/** Story O14: what the skill, or the task or video, is part of. A skill just named is offered first
+ * for a task (with what it's under), then the categories already in use. */
+function partOfHtml(a: Answers, categories: readonly string[], ofSkill: boolean): string {
+  const named = ofSkill ? [] : [a.skill, a.skillOf].filter((c) => c !== undefined);
+  const offers = [...new Set([...named, ...categories])].filter((c) => c !== GENERAL && !(ofSkill && c === a.skill));
+  const chosen = ofSkill ? a.skillOf : a.partOf;
   const picks = offers
     .map(
       (c) =>
-        `<button type="button" class="do${c === a.partOf ? " primary" : ""}" data-action="qs" data-qs="part-of" data-cat="${esc(c)}">${esc(c)}</button>`
+        `<button type="button" class="do${c === chosen ? " primary" : ""}" data-action="qs" data-qs="part-of" data-cat="${esc(c)}">${esc(c)}</button>`
     )
     .join("");
-  const typed = a.partOf !== undefined && !offers.includes(a.partOf) ? a.partOf : "";
+  const typed = chosen !== undefined && !offers.includes(chosen) ? chosen : "";
+  const what = ofSkill ? (a.skill ?? "it") : a.kind === "video" ? "the video" : (a.task ?? "it");
   return `
-        <h2>What's ${a.kind === "video" ? "the video" : esc(a.task ?? "it")} part of?</h2>
-        <p>Categories show where your time goes across what matters to you: health, family, musicality, art, education…</p>
+        <h2>What's ${esc(what)} part of?</h2>
+        <p>${
+          ofSkill
+            ? `Something bigger, if there is one: Ukulele might be part of Music. The time you spend on ${esc(what)} counts toward both.`
+            : "Categories show where your time goes across what matters to you: health, family, musicality, art, education…"
+        }</p>
         ${picks !== "" ? `<p class="qs-actions" role="group" aria-label="Categories you have">${picks}</p>` : ""}
         <form data-form="qs" class="qs-form">
           <label>${picks !== "" ? "Or a new one" : "Category"} <input type="text" name="category" maxlength="${String(MAX_CATEGORY)}" value="${esc(typed)}"
-            placeholder="e.g. Health" autocomplete="off" /></label>
+            placeholder="e.g. ${ofSkill ? "Music" : "Health"}" autocomplete="off" /></label>
           <p class="qs-actions"><button class="do primary" type="submit">Next</button>${btn("skip", "Skip for now")}</p>
         </form>
-        <p class="qs-hint">Skipped, it goes in ${GENERAL}. You can change its category later on its page.</p>`;
+        <p class="qs-hint">${
+          ofSkill
+            ? `Skipped, ${esc(what)} stands on its own. You can put it under something later: tap <b>focus</b> on it.`
+            : `Skipped, it goes in ${GENERAL}. You can change its category later on its page.`
+        }</p>`;
 }
 
 function body(w: Walk, o: QuickOpts): string {
@@ -222,6 +234,8 @@ function body(w: Walk, o: QuickOpts): string {
             placeholder="e.g. Cello" autocomplete="off" /></label>
           <p class="qs-actions"><button class="do primary" type="submit">Next</button>${btn("no-skill", "Not right now")}</p>
         </form>`;
+    case "skill-of":
+      return partOfHtml(a, o.categories ?? [], true);
     case "skill-do":
       return `
         <h2>What do you do to work on ${esc(a.skill ?? "it")}?</h2>
@@ -252,7 +266,7 @@ function body(w: Walk, o: QuickOpts): string {
           <p class="qs-actions"><button class="do primary" type="submit">Next</button>${a.effort !== undefined ? btn("skip", "Not yet") : ""}</p>
         </form>`;
     case "part-of":
-      return partOfHtml(a, o.categories ?? []);
+      return partOfHtml(a, o.categories ?? [], false);
     case "task-often":
       return `
         <h2>How often?</h2>

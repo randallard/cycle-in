@@ -84,6 +84,7 @@ test("a skill with a video: Start opens branching-video looping that part (O3b)"
   await choose(page, "Walk me through it");
   await card(page).getByLabel("Skill").fill("Cello");
   await choose(page, "Next");
+  await choose(page, "Skip for now");
   await choose(page, "Just Cello");
   await expect(heading(page)).toHaveText("How often do you want to come back to Cello?");
   await choose(page, "Every day");
@@ -201,6 +202,9 @@ test("what you do for a skill goes under it; anything else says what it's part o
   await choose(page, "Walk me through it");
   await card(page).getByLabel("Skill").fill("Cello");
   await choose(page, "Next");
+  await expect(heading(page)).toHaveText("What's Cello part of?");
+  await expectNoViolations(page);
+  await choose(page, "Skip for now");
   await expect(heading(page)).toHaveText("What do you do to work on Cello?");
   await expectNoViolations(page);
   await card(page).getByLabel("What you do").fill("Practice");
@@ -263,4 +267,66 @@ test("Add item… can leave the category blank, which means General", async ({ p
   await page.locator('form[data-form="add"] input[name="name"]').fill("Fix the sink");
   await page.locator('form[data-form="add"] button[type="submit"]').click();
   await expect(page.getByText('added "Fix the sink" to General')).toBeVisible();
+});
+
+// Ryan's phone run, 2026-12-18 (UAT findings 28 to 31): Ukulele couldn't be put under Music from the
+// QuickStart, the balance said Music got none of its time, and two "Morning" cards looked alike.
+test("Ukulele goes under Music, whose balance counts its time; each card says which item it is", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("cycle-in.quickstart-seen", "e2e");
+    localStorage.setItem("cycle-in.backup", JSON.stringify({ how: "email", plan: "weekly" }));
+  });
+  await page.clock.install({ time: new Date(2026, 11, 18, 14, 0) });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const at = new Date(2026, 11, 18, 8, 0).toISOString();
+  const morning = (id: string, category: string, subCategory: string) => ({
+    id: `add-${id}`, at, v: 1, kind: "item-added",
+    item: { id, name: "Morning", category, subCategory, cadence: { kind: "daily", atTime: { hour: 11, minute: 30 } } },
+  });
+  const events = [morning("a", "LGD training", "Walk around property"), morning("b", "Music", "Practice Cello")];
+  await page.goto("./");
+  await page.locator("#import-file").setInputFiles({
+    name: "b.json", mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ format: "cycle-in-events", bundleVersion: 1, exportedAt: at, events })),
+  });
+  await expect(page.locator(".strip .card small")).toHaveText([
+    /Walk around property · daily · 11:30.* — it went by|Practice Cello · daily · 11:30.* — it went by/,
+    /Walk around property · daily · 11:30.* — it went by|Practice Cello · daily · 11:30.* — it went by/,
+  ]);
+
+  await page.getByRole("button", { name: "QuickStart", exact: true }).click();
+  await choose(page, "Skip");
+  await choose(page, "Walk me through it");
+  await card(page).getByLabel("Skill").fill("Ukulele");
+  await choose(page, "Next");
+  await expect(heading(page)).toHaveText("What's Ukulele part of?");
+  await choose(page, "Music");
+  await card(page).getByLabel("What you do").fill("Practice");
+  await choose(page, "Next");
+  await choose(page, "Every week");
+  await choose(page, "Not yet");
+  await expect(card(page).locator("ul.qs-plan li")).toHaveText(["Ukulele goes under Music", "Practice in Ukulele, every week"]);
+  await choose(page, "Add these");
+  await choose(page, "Go to my list");
+  await page.locator("li.item", { hasText: "Practice" }).getByRole("button", { name: "Done", exact: true }).click();
+
+  const groups = page.locator(".balance .leggroup");
+  await expect(groups).toHaveCount(2);
+  const music = groups.filter({ hasText: "Music" }).locator(".leg");
+  await expect(music).toHaveCount(2);
+  await expect(music.nth(0)).toContainText("Music");
+  await expect(music.nth(0)).toContainText("5m today");
+  await expect(music.nth(1)).toContainText("Ukulele");
+  await expect(page.locator(".balance .tick")).toHaveCount(1);
+
+  // UAT finding 33: a panel links to its focus page, except on that page.
+  const panel = page.locator(".panel").filter({ has: page.getByRole("heading", { name: "Music", exact: true }) });
+  await panel.getByRole("link", { name: "focus →" }).click();
+  await expect(page.getByRole("link", { name: "← all categories" })).toBeVisible();
+  await expect(panel).toBeVisible();
+  await expect(page.getByRole("link", { name: "focus →" })).toHaveCount(0);
+  await page.getByRole("link", { name: "← all categories" }).click();
+  await expect(panel.getByRole("link", { name: "focus →" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await expectNoViolations(page);
 });

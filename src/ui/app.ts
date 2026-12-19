@@ -3,7 +3,7 @@ import { parseBvConfig } from "../core/bvimport";
 import type { CycleEvent } from "../core/events";
 import { reduce } from "../core/reduce";
 import { isPeriod, minutesByCategory, minutesByCategoryTree } from "../core/rollup";
-import { GENERAL, ancestors, categoryName, childrenOf, matchCategory, type CategoryLabel } from "../core/categories";
+import { GENERAL, ancestors, byTopLevel, categoryName, childrenOf, matchCategory, type CategoryLabel } from "../core/categories";
 import { entriesToMove, moveItem } from "../core/move";
 import type { SelectionEntry } from "../core/select";
 import { selectOptions } from "../core/select";
@@ -532,13 +532,18 @@ export async function startApp(
 
   function balanceBar(cats: readonly string[], now: Date): string {
     if (cats.length === 0) return "";
-    const day = minutesByCategory(state.logEntries, "day", now);
-    const week = minutesByCategory(state.logEntries, "week", now);
-    const month = minutesByCategory(state.logEntries, "month", now);
-    const total = cats.reduce((a, c) => a + (day[c] ?? 0), 0);
+    // UAT finding 29: one share per top-level category, with what's under it counted in and listed
+    // below it, so this agrees with the panels' totals (story B2).
+    const tree = (p: Period) => minutesByCategoryTree(state.logEntries, state.categories, p, now);
+    const day = tree("day");
+    const week = tree("week");
+    const month = tree("month");
+    const groups = byTopLevel(state.categories, cats);
+    const tops = groups.map((g) => g.top);
+    const total = tops.reduce((a, c) => a + (day[c] ?? 0), 0);
 
     let acc = 0;
-    const segs = cats
+    const segs = tops
       .filter((c) => (day[c] ?? 0) > 0)
       .map((c) => {
         const w = ((day[c] ?? 0) / total) * 100;
@@ -547,26 +552,21 @@ export async function startApp(
         return s;
       })
       .join("");
-    const ticks =
-      cats.length > 1
-        ? cats
-            .slice(1)
-            .map(
-              (_c, i) =>
-                `<span class="tick" style="left:${String(((i + 1) / cats.length) * 100)}%"></span>`
-            )
-            .join("")
-        : "";
-    const legend = cats
-      .map((c) => {
-        const short = total > 0 && (day[c] ?? 0) === 0;
-        return `
-          <div>
+    const ticks = tops
+      .slice(1)
+      .map((_c, i) => `<span class="tick" style="left:${String(((i + 1) / tops.length) * 100)}%"></span>`)
+      .join("");
+    const line = (c: string, depth: number): string => {
+      const short = depth === 0 && total > 0 && (day[c] ?? 0) === 0;
+      return `
+          <div class="leg"${depth > 0 ? ` style="margin-left:${String(depth * 1.1)}rem"` : ""}>
             <span class="dot" style="background:${catColor(c, cats)}"></span>
             <span class="cat">${esc(c)}</span>
             <span class="delta${short ? " short" : ""} mono">${fmtMin(day[c] ?? 0)} today · ${fmtMin(week[c] ?? 0)} wk · ${fmtMin(month[c] ?? 0)} mo</span>
           </div>`;
-      })
+    };
+    const legend = groups
+      .map((g) => `<div class="leggroup">${line(g.top, 0)}${g.under.map((u) => line(u.category, u.depth)).join("")}</div>`)
       .join("");
     const summary =
       total === 0
@@ -648,7 +648,7 @@ export async function startApp(
           <span class="dot" style="background:${catColor(cat, cats)}"></span>
           <h2>${esc(cat)}</h2>
           ${labelChip}${under}
-          <a href="#focus/${encodeURIComponent(cat)}">focus →</a>
+          ${focusCategory() === cat ? "" : `<a href="#focus/${encodeURIComponent(cat)}">focus →</a>`}
         </header>
         <ul class="stats mono" aria-label="${esc(cat)} minutes">
           <li><span class="v">${fmtMin(day)}</span><span class="k micro">today</span></li>
@@ -779,13 +779,17 @@ export async function startApp(
     const strip = stripEntries
       .map((e) => {
         const it = e.item;
-        const flavor = e.due.kind === "overdue" || e.due.kind === "soon"
-          ? esc(`${sameName(it.name, it.category) ? "" : `${it.category} — `}${dueLabel(e.due)}`)
-          : e.orange
-          ? `${cadenceLabel(it.cadence)} — it went by`
-          : e.reason === "held"
-            ? `${sameName(it.name, it.category) ? "" : `${esc(it.category)} — `}pinned until you release it`
-            : cadenceLabel(it.cadence);
+        // Which one it is: two items can both be called "Morning" (UAT finding 30).
+        const of = it.subCategory ?? (sameName(it.name, it.category) ? undefined : it.category);
+        const says =
+          e.due.kind === "overdue" || e.due.kind === "soon"
+            ? dueLabel(e.due)
+            : e.orange
+              ? `${cadenceLabel(it.cadence)} — it went by`
+              : e.reason === "held"
+                ? "pinned until you release it"
+                : cadenceLabel(it.cadence);
+        const flavor = esc(`${of !== undefined ? `${of} · ` : ""}${says}`);
         return `
           <div class="card${e.orange ? " overdue" : ""}">
             <span class="dot" style="background:${catColor(it.category, cats)}"></span>
@@ -2419,7 +2423,11 @@ export async function startApp(
           ui.quickError = "";
           void searchBackground(q);
         }
-      } else if (step === "skill") answer({ type: "skill", name: matchCategory(str("skill"), categoriesOf(state)) }, "Type the skill, or choose Not right now.");
+      } else if (step === "skill") {
+        const used = categoriesOf(state);
+        const skill = matchCategory(str("skill"), used);
+        answer({ type: "skill", name: skill, inUse: used.includes(skill) }, "Type the skill, or choose Not right now.");
+      }
       else if (step === "effort") answer({ type: "effort", name: str("effort") }, `Name the effort in a few words, at most ${String(MAX_CATEGORY)} characters.`);
       else if (step === "effort-under") {
         const categories = new FormData(form).getAll("under").filter((v): v is string => typeof v === "string");
@@ -2427,7 +2435,7 @@ export async function startApp(
       }
       else if (step === "task") answer({ type: "task", name: str("task") }, "Type the task in a few words.");
       else if (step === "skill-do") answer({ type: "practice", name: str("practice") }, "Type what you do for it in a few words, or leave it at just the skill.");
-      else if (step === "part-of") {
+      else if (step === "part-of" || step === "skill-of") {
         const known = [...categoriesOf(state), ...(ui.quick?.answers.skill !== undefined ? [ui.quick.answers.skill] : [])];
         answer({ type: "part-of", category: matchCategory(str("category"), known) }, "Type a category, choose one, or Skip for now.");
       } else if (step === "task-parts" || step === "skill-parts") {

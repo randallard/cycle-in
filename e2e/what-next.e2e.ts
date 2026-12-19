@@ -29,6 +29,7 @@ test("the QuickStart ends on What next?; the board keeps it until it's put away;
   await choose(page, "Walk me through it");
   await card(page).getByLabel("Skill").fill("Cello");
   await choose(page, "Next");
+  await choose(page, "Skip for now");
   await choose(page, "Just Cello");
   await choose(page, "Every day");
   await choose(page, "Not yet");
