@@ -47,13 +47,13 @@ describe("What next?", () => {
     expect(quickStartDone("site", reduce([added, set, cleared]), none)).toBe(false);
   });
 
-  it("shows on the board only with something in rotation, not put away, and something left to do", () => {
+  it("shows on the board, an empty one too, until it's put away or there's nothing left to do", () => {
     fc.assert(
       fc.property(settings, fc.boolean(), fc.boolean(), (s, hasItem, isArchived) => {
         const events = hasItem ? (isArchived ? [added, archived] : [added]) : [];
         const state = reduce(events);
         const left = whatNext(state, s).some((e) => !e.done);
-        expect(showWhatNext(state, s)).toBe(hasItem && !isArchived && !s.dismissed && left);
+        expect(showWhatNext(state, s)).toBe(!s.dismissed && left);
       })
     );
   });

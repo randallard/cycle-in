@@ -196,11 +196,11 @@ function body(w: Walk, o: QuickOpts): string {
       return w.back.length > 0
         ? `
         <h2>Want help getting started?</h2>
-        <p class="qs-actions">${btn("walk", "Walk me through it", true)}${btn("skip", "I'll find my way")}</p>`
+        <p class="qs-actions">${btn("walk", "Walk me through it", true)}${btn("quick-starts", "Show me the quick starts")}${btn("skip", "I'll find my way")}</p>`
         : `
         <h2>Welcome to cycle-in</h2>
         <p>Want help getting started?</p>
-        <p class="qs-actions">${btn("walk", "Walk me through it", true)}${btn("skip", "I'll find my way")}</p>`;
+        <p class="qs-actions">${btn("walk", "Walk me through it", true)}${btn("quick-starts", "Show me the quick starts")}${btn("skip", "I'll find my way")}</p>`;
     case "effort":
       return `
         <h2>Is there an effort you'd like to start?</h2>

@@ -53,6 +53,8 @@ export const postUrl = (s: Site, dir: string): string => `${pagesUrl(s)}posts/${
 export const settingsUrl = (s: Site): string => `${repoUrl(s)}/edit/main/site.yaml`;
 /** The site repo's Actions runs, where its build and deploy can be watched. */
 export const actionsUrl = (s: Site): string => `${repoUrl(s)}/actions`;
+/** The site's build workflow, where Run workflow starts a build without a commit. */
+export const buildUrl = (s: Site): string => `${repoUrl(s)}/actions/workflows/ci.yml`;
 /** GitHub's "Use this template" page for the site template. */
 export const templateUrl = (): string =>
   `https://github.com/new?template_owner=${SITE_TEMPLATE.owner}&template_name=${SITE_TEMPLATE.repo}`;

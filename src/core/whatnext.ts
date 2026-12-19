@@ -78,11 +78,10 @@ export function quickStartDone(id: QuickStartId, state: State, s: WhatNextSettin
   return false;
 }
 
-/** On the board: once there's something in rotation, until it's put away or everything on it is done. */
+/** On the board, an empty one too, until it's put away or everything on it is done. */
 export function showWhatNext(state: State, s: WhatNextSettings): boolean {
   const entries = whatNext(state, s);
-  const hasItems = Object.values(state.items).some((i) => !i.archived);
-  return hasItems && !s.dismissed && entries.length > 0 && entries.some((e) => !e.done);
+  return !s.dismissed && entries.some((e) => !e.done);
 }
 
 const IDS: readonly QuickStartId[] = QUICK_STARTS.map((q) => q.id);

@@ -818,6 +818,10 @@ export async function startApp(
         ? `<a href="#" data-action="unfocus">← all categories</a>`
         : "";
 
+    // On an empty board the first-run buttons come first (importing a backup is one), then the card.
+    const emptyBoard = !anyItems && state.logEntries.length === 0;
+    const boardCard = showWhatNext(state, whatNextSettings) ? whatNextCard("board") : "";
+
     root.innerHTML = `
       <div class="board">
         <div class="top">
@@ -841,15 +845,15 @@ export async function startApp(
         </div>
         ${statusHtml()}
         ${backupBlock(now)}
-        ${ui.whatNextOpen ? whatNextCard("opened") : showWhatNext(state, whatNextSettings) ? whatNextCard("board") : ""}
+        ${ui.whatNextOpen ? whatNextCard("opened") : emptyBoard ? "" : boardCard}
         ${addForm(cats)}
         ${
-          anyItems || state.logEntries.length > 0
+          !emptyBoard
             ? `
         ${focus === undefined ? balanceBar(cats, now) : ""}
         ${strip !== "" && focus === undefined ? `<div class="strip">${strip}</div>` : ""}
         <div class="panels">${panels}${focus === undefined ? planningPanel() : ""}</div>`
-            : firstRun()
+            : `${firstRun()}${ui.whatNextOpen ? "" : boardCard}`
         }
         <footer class="page">
           <span>${String(events.length)} events in the log</span>
@@ -2001,7 +2005,12 @@ export async function startApp(
       case "qs": {
         const verb = target.dataset["qs"] ?? "";
         const [head, arg] = verb.split(":");
-        if (verb === "finish") {
+        if (verb === "quick-starts") {
+          // Story O8: from the welcome straight to the list, even if the card was put away.
+          ui.whatNextOpen = true;
+          answer({ type: "skip" }, "");
+          root.querySelector<HTMLElement>(".what-next button")?.focus();
+        } else if (verb === "finish") {
           delete ui.quick;
           delete ui.quickAdded;
           delete ui.quickBackup;

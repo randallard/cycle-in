@@ -30,6 +30,33 @@ test("an empty cycle-in opens on the welcome, and I'll find my way is remembered
   await expect(heading(page)).toHaveText("Welcome to cycle-in");
 });
 
+// Story O8: the quick starts are there before there's a first item (Ryan, 2026-12-18).
+test("the quick starts, from the welcome and from an empty board", async ({ page }) => {
+  const list = page.locator(".what-next");
+  await page.goto("./");
+  await choose(page, "Skip");
+  await choose(page, "Show me the quick starts");
+  await expect(list).toHaveCount(1);
+  await expect(list.getByRole("button", { name: "Start: Start an effort" })).toBeFocused();
+  await expectNoViolations(page);
+  await list.getByRole("button", { name: "Start: Start your public site" }).click();
+  await expect(heading(page)).toHaveText("Start your public site");
+
+  // Come back later: the empty board keeps the list, under the first-run buttons, until it's put away.
+  await page.reload();
+  await expect(page.getByText("Nothing in rotation yet")).toBeVisible();
+  await expect(list).toHaveCount(1);
+  await expectNoViolations(page);
+  await list.getByRole("button", { name: "Put this away" }).click();
+  await expect(list).toHaveCount(0);
+
+  // Asking for it on the welcome shows it even then.
+  await page.getByRole("button", { name: "Walk me through it" }).click();
+  await choose(page, "Skip");
+  await choose(page, "Show me the quick starts");
+  await expect(list).toHaveCount(1);
+});
+
 test("Ryan's water habit: two daily parts at 9 pm and 7 am, in the category he chose (his first test)", async ({ page }) => {
   await page.goto("./");
   await choose(page, "Skip"); // story M3's background step comes first
