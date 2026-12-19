@@ -682,7 +682,11 @@ button.do.primary { border-color: #1f62b8; background: #1f62b8; color: #fff; }
 .unfinished { margin: 0.75rem 0; }
 .unfinished p { margin: 0.4rem 0; }
 /* Story W10: saved posts, and a post whose photos are on another device. */
-.saved-posts .detlog > li { align-items: center; }
+.saved-posts .detlog > li { align-items: center; flex-wrap: nowrap; padding: 0.6rem 0; cursor: pointer; }
+@media (hover: hover) { .saved-posts .detlog > li:hover { background: var(--panel-2); } }
+.savedlink { all: unset; cursor: pointer; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.savedlink:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .saved-posts .what { flex: 1 1 8rem; overflow-wrap: anywhere; }
 .pub-missing { width: 4.5rem; height: 4.5rem; box-sizing: border-box; display: grid; place-items: center; text-align: center; padding: 0.2rem; font-size: 0.7rem; color: var(--ink-2); border: 1px dashed var(--line); border-radius: 0.4rem; grid-row: span 2; }
 .pub-delete p { margin: 0.4rem 0; }
+.saved-posts .about { color: var(--ink-2); display: block; }

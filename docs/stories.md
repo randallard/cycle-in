@@ -1302,6 +1302,15 @@ what I was thinking.*
 - Opened and left untouched, there's nothing to keep.
 - **Quick starts:** O13 opens the same form, which says what you write is kept, so it doesn't change.
 
+### W14. All saved posts from the board: Built 2026-12-19, passed by Ryan
+*As Ryan, I want to see every saved post from the home screen, without remembering what it was about.*
+- Ryan, 2026-12-19: *"i would like a way to see all saved posts from the Home Screen"*.
+- **Saved posts (2)** at the top of the board, beside History, when there are any. It opens a page with
+  all of them, last saved first, each saying what it's about with a link to that page.
+- A tap anywhere on a post's row opens it (Ryan: no Open button), here and on item and category pages.
+- Opening one shows the form on that page: change, publish or delete it there.
+- **Quick starts:** O13 says where they're listed.
+
 **Order:** W1 → W2 + W3 → W4 → W5 → W6 (Buttondown); W10 and W11 after W3, in either order. W7 runs as its own project alongside, and W6
 switches to it when it's ready. W9 lands with W4; W8's banners after W4, its ad service once there's
 a custom domain and enough posts.

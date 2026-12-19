@@ -795,6 +795,10 @@ export async function startApp(
       renderHistory(now);
       return;
     }
+    if (location.hash === "#saved") {
+      renderSaved(now);
+      return;
+    }
     const detailId = itemRoute();
     if (detailId !== undefined) {
       recordOpened(detailId, now);
@@ -875,6 +879,7 @@ export async function startApp(
           <nav>
             ${focusNav}
             <a href="#history">History</a>
+            ${state.savedPosts.length > 0 ? `<a href="#saved">Saved posts (${String(state.savedPosts.length)})</a>` : ""}
             <button data-action="open-quickstart">QuickStart</button>
             <button data-action="whatnext-show">What next?</button>
             <button data-action="open-add">Add item…</button>
@@ -1790,6 +1795,31 @@ export async function startApp(
     root.querySelector<HTMLInputElement>(`.pub-photo:nth-of-type(${String(p.photos.length)}) input`)?.focus();
   }
 
+  /** Story W14: every saved post in one place, from the board. One opens in the form right here. */
+  function renderSaved(now: Date): void {
+    histModel = undefined;
+    const dateStr = now.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+    const aboutOf = (p: SavedPost): { name: string; href: string } | undefined => {
+      const item = p.itemId !== undefined ? state.items[p.itemId] : undefined;
+      if (item !== undefined) return { name: item.name, href: `#item/${encodeURIComponent(item.id)}` };
+      if (p.category === undefined) return undefined;
+      const name = currentName(state.categories, p.category);
+      return { name, href: `#focus/${encodeURIComponent(name)}` };
+    };
+    const none = `<section class="panel"><p class="empty">No saved posts. <b>Create a post…</b> is on each item's page and in History's gear, and <b>Save for later</b> keeps it here.</p></section>`;
+    root.innerHTML = `
+      <div class="board">
+        <div class="top">
+          <h1><a href="#">cycle-in</a></h1>
+          <span class="date">${esc(dateStr)} · saved posts</span>
+          <nav><a href="#">← board</a></nav>
+        </div>
+        ${statusHtml()}
+        ${publishPanel()}
+        ${state.savedPosts.length > 0 ? savedHtml(state.savedPosts, aboutOf) : none}
+      </div>`;
+  }
+
   function renderHistory(now: Date): void {
     const cats = categoriesOf(state);
     const model = histWith(historyModel(state, cats, ui.histPeriod, ui.histFocus, now, 1, deriveVisits(events), ui.histAll === true, ui.histKind, itemHistory(events, state)));
@@ -2027,6 +2057,12 @@ export async function startApp(
       const choose = el.closest("a, button, input, select, label") === null ? el.closest("tr[data-post-row]") : null;
       if (choose !== null) {
         choose.querySelector<HTMLElement>('[data-action="publish-open"]')?.click();
+        return;
+      }
+      // Story W10: a saved post opens from anywhere on its row, other than its own links.
+      const savedRow = el.closest<HTMLElement>("[data-saved-row]");
+      if (savedRow !== null && el.closest("a") === null) {
+        savedRow.querySelector<HTMLElement>('[data-action="saved-open"]')?.click();
         return;
       }
       // A category's part of Today's balance opens its focus page, as its name below the bar does.
