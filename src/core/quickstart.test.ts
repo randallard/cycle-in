@@ -38,7 +38,7 @@ const action: fc.Arbitrary<WalkAction> = fc.oneof(
     { type: "bg-chosen", how: "example" },
     { type: "bg-chosen", how: "search" }
   ),
-  text.map((name): WalkAction => ({ type: "skill", name })),
+  fc.tuple(text, fc.boolean()).map(([name, inUse]): WalkAction => ({ type: "skill", name, inUse })),
   text.map((name): WalkAction => ({ type: "practice", name })),
   text.map((category): WalkAction => ({ type: "part-of", category })),
   text.map((name): WalkAction => ({ type: "effort", name })),
@@ -64,6 +64,7 @@ const completed: fc.Arbitrary<Walk> = fc
   .record({
     skill: fc.option(fc.constantFrom("Cello", "Piano", "Spanish"), { nil: undefined }),
     practice: fc.option(fc.constantFrom("Practice", "Scales"), { nil: undefined }),
+    skillOf: fc.option(fc.constantFrom("Music", "Learning"), { nil: undefined }),
     partOf: fc.option(fc.constantFrom("Health", "Cello"), { nil: undefined }),
     skillOften: often,
     kind: fc.constantFrom("task" as const, "video" as const, "none" as const),
@@ -87,7 +88,7 @@ const completed: fc.Arbitrary<Walk> = fc
     const parts = (r.inParts ? r.parts : r.parts.slice(0, 1)).map((p) => (p.time ? p : { name: p.name }));
     const partOf: WalkAction = r.partOf !== undefined ? { type: "part-of", category: r.partOf } : { type: "skip" };
     if (r.skill !== undefined) {
-      as.push({ type: "skill", name: r.skill }, r.practice !== undefined ? { type: "practice", name: r.practice } : { type: "skip" }, { type: "often", often: r.skillOften });
+      as.push({ type: "skill", name: r.skill }, r.skillOf !== undefined ? { type: "part-of", category: r.skillOf } : { type: "skip" }, r.practice !== undefined ? { type: "practice", name: r.practice } : { type: "skip" }, { type: "often", often: r.skillOften });
       if (r.practice !== undefined && r.skillOften === "daily") as.push({ type: "shape", inParts: r.inParts }, { type: "parts", parts });
     } else as.push({ type: "no-skill" });
     as.push({ type: "what", kind: r.kind });
@@ -146,6 +147,7 @@ describe("the walkthrough reducer (O1–O3)", () => {
       effort: { type: "effort", name: "Staying limber" },
       "effort-under": { type: "under", categories: [] },
       skill: { type: "skill", name: "Cello" },
+      "skill-of": { type: "part-of", category: "Music" },
       "skill-do": { type: "practice", name: "Practice" },
       "skill-often": { type: "often", often: "daily" },
       "skill-shape": { type: "shape", inParts: true },
@@ -174,7 +176,7 @@ describe("the walkthrough reducer (O1–O3)", () => {
   it("O7: the backup step comes only when asked for, can't be gone back from, and either answer finishes", () => {
     fc.assert(
       fc.property(fc.constantFrom("Cello", "Spanish"), fc.constantFrom<WalkAction>({ type: "what", kind: "none" }, { type: "back" }), fc.boolean(), (skill, detour, ask) => {
-        const w = run([{ type: "walk" }, { type: "skill", name: skill }, { type: "skip" }, { type: "often", often: "daily" }, detour, ...(detour.type === "back" ? [{ type: "often", often: "daily" } as const, { type: "what", kind: "none" } as const] : [])]);
+        const w = run([{ type: "walk" }, { type: "skill", name: skill }, { type: "skip" }, { type: "skip" }, { type: "often", often: "daily" }, detour, ...(detour.type === "back" ? [{ type: "often", often: "daily" } as const, { type: "what", kind: "none" } as const] : [])]);
         expect(w.step).toBe("review");
         const next = walk(w, { type: "confirm", askBackup: ask });
         expect(next.step).toBe(ask ? "backup" : "done");
@@ -295,6 +297,7 @@ describe("what the answers add", () => {
       { type: "walk" },
       { type: "skill", name: "Cello" },
       { type: "skip" },
+      { type: "skip" },
       { type: "often", often: "daily" },
       { type: "what", kind: "video" },
       { type: "video", id: ID },
@@ -402,10 +405,13 @@ describe("starting an effort (O9)", () => {
     const named = effortRun([{ type: "effort", name: "Limber" }]);
     expect(walk(named, { type: "under", categories: ["x".repeat(61)] })).toBe(named);
   });
-  it("the core walkthrough's plan says nothing about efforts", () => {
+  it("the core walkthrough's plan arranges nothing but the skill's own place (UAT finding 28)", () => {
     fc.assert(
       fc.property(completed, (w) => {
-        expect(plan(w.answers, PLAYER, () => "x").arrange).toEqual([]);
+        const { skill, skillOf } = w.answers;
+        expect(plan(w.answers, PLAYER, () => "x").arrange).toEqual(
+          skill !== undefined && skillOf !== undefined ? [{ kind: "category-placed", category: skill, parent: skillOf }] : []
+        );
       })
     );
   });
@@ -418,6 +424,7 @@ describe("what a task is part of (O14, ADR-0048)", () => {
     const w = run([
       { type: "walk" },
       { type: "skill", name: "Cello" },
+      { type: "skip" },
       { type: "practice", name: "Practice" },
       { type: "often", often: "daily" },
       { type: "shape", inParts: true },
@@ -449,7 +456,7 @@ describe("what a task is part of (O14, ADR-0048)", () => {
 
   it("a video beside a named practice is an item of its own, and asks what it's part of", () => {
     const w = run([
-      { type: "walk" }, { type: "skill", name: "Cello" }, { type: "practice", name: "Scales" }, { type: "often", often: "weekly" },
+      { type: "walk" }, { type: "skill", name: "Cello" }, { type: "skip" }, { type: "practice", name: "Scales" }, { type: "often", often: "weekly" },
       { type: "what", kind: "video" }, { type: "video", id: ID }, { type: "range" },
     ]);
     expect(w.step).toBe("part-of");
@@ -457,5 +464,15 @@ describe("what a task is part of (O14, ADR-0048)", () => {
       ["Scales", "Cello", undefined],
       ["Video practice", "Cello", undefined],
     ]);
+  });
+
+  it("Ukulele is part of Music; a skill already in use isn't asked, and none is part of itself (UAT finding 28)", () => {
+    const named = run([{ type: "walk" }, { type: "skill", name: "Ukulele" }]);
+    expect(named.step).toBe("skill-of");
+    const under = walk(named, { type: "part-of", category: "Music" });
+    expect([under.step, under.answers.skillOf]).toEqual(["skill-do", "Music"]);
+    expect(walk(named, { type: "part-of", category: "Ukulele" }).answers.skillOf).toBeUndefined();
+    const again = walk(walk(walk(under, { type: "back" }), { type: "back" }), { type: "skill", name: "Cello", inUse: true });
+    expect([again.step, again.answers.skillOf]).toEqual(["skill-do", undefined]);
   });
 });

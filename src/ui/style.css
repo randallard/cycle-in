@@ -29,7 +29,7 @@
     --ink: #1b2129;
     --ink-2: #57616c;
     --ink-3: #656e79; /* ≥4.5:1 on ground/panel/panel-2 (WCAG AA, ADR-0019); was #8b949e at 2.69–3.08 */
-    --overdue: #b45309;
+    --overdue: #9a4508; /* ≥4.5:1 on panel and overdue-bg (WCAG AA, ADR-0019); was #b45309 at 4.32 */
     --overdue-bg: #f9ecdd;
     --track: #e2e6ea;
     --cat-1: #2a78d6;
@@ -85,7 +85,8 @@ button { font: inherit; }
 .bar .seg:first-child { border-radius: 7px 0 0 7px; }
 .bar .tick { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ground); opacity: 0.9; }
 .balance .legend { display: flex; flex-wrap: wrap; gap: 0.6rem 1.5rem; margin-top: 0.9rem; }
-.balance .legend > div { display: grid; grid-template-columns: auto auto; gap: 0.1rem 0.5rem; align-items: center; }
+.balance .legend .leggroup { display: flex; flex-direction: column; gap: 0.5rem; }
+.balance .legend .leg { display: grid; grid-template-columns: auto 1fr; gap: 0.1rem 0.5rem; align-items: center; }
 .dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; flex: none; }
 .balance .cat { font-weight: 600; font-size: 0.85rem; }
 .balance .delta { grid-column: 2; font-size: 0.75rem; color: var(--ink-2); }
@@ -136,7 +137,6 @@ button { font: inherit; }
   color: var(--ink-2); white-space: nowrap; flex: none;
 }
 .chip.bumped { border-style: dashed; color: var(--ink); }
-.chip.early { opacity: 0.8; }
 .chip.overdue { background: var(--overdue-bg); border-color: transparent; color: var(--overdue); font-weight: 700; }
 .chip.due { border-color: var(--overdue); color: var(--ink); font-weight: 600; }
 .chip.pinned { border-color: var(--ink-2); color: var(--ink); }
@@ -365,6 +365,8 @@ footer.page { margin-top: 1.5rem; color: var(--ink-3); font-size: 0.75rem; displ
 /* Story B2: a category's label, its parent, and what it includes. */
 .panel header .under { color: var(--ink-3); font-size: 0.72rem; }
 .panel .includes { color: var(--ink-3); font-size: 0.78rem; margin: 0.3rem 0; }
+/* UAT finding 31: a visited link was the browser's purple on a dark panel. */
+.panel .under a, .panel .includes a { color: inherit; text-underline-offset: 2px; }
 .panel .arrange { margin-top: 0.8rem; border-top: 1px solid var(--line); padding-top: 0.6rem; }
 
 /* ── a photo behind the app (story M1, ADR-0031, ADR-0032) ────────────── */

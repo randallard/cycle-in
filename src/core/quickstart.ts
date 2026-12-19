@@ -32,6 +32,8 @@ export interface Answers {
    * the skill is an item of its own name. */
   skill?: string;
   practice?: string;
+  /** What the skill is under ("Ukulele" under "Music"). Absent: skipped, or it was already in use. */
+  skillOf?: string;
   skillOften: Often;
   skillInParts: boolean;
   skillParts: Part[];
@@ -56,6 +58,7 @@ export type Step =
   | "effort"
   | "effort-under"
   | "skill"
+  | "skill-of"
   | "skill-do"
   | "skill-often"
   | "skill-shape"
@@ -87,11 +90,13 @@ export type WalkAction =
   | { type: "background"; how: "example" | "search" }
   /** Story M3: a background was added (by the shell); the walkthrough goes on. */
   | { type: "bg-chosen"; how: BackgroundHow }
-  | { type: "skill"; name: string }
+  /** `inUse`: the shell knows the category exists already, so what it's part of isn't asked. */
+  | { type: "skill"; name: string; inUse?: boolean }
   | { type: "no-skill" }
   /** Story O14: what's done for the skill (Skip leaves the skill an item of its own name). */
   | { type: "practice"; name: string }
-  /** Story O14: what the task or video is part of (Skip puts it in General). */
+  /** Story O14: what the skill, task or video is part of. Skip leaves a skill on its own, and puts
+   * the others in General. */
   | { type: "part-of"; category: string }
   | { type: "often"; often: Often }
   | { type: "what"; kind: "task" | "video" | "none" }
@@ -215,13 +220,26 @@ export function walk(w: Walk, a: WalkAction): Walk {
         const rest: Answers = { ...ans };
         delete rest.skill;
         delete rest.practice;
+        delete rest.skillOf;
         return go(w, "what", rest);
       }
       if (a.type === "skill") {
         const skill = name(a.name, MAX_CATEGORY);
-        return skill === undefined ? w : go(w, "skill-do", { ...ans, skill });
+        if (skill === undefined) return w;
+        if (a.inUse !== true) return go(w, "skill-of", { ...ans, skill });
+        const rest: Answers = { ...ans, skill };
+        delete rest.skillOf;
+        return go(w, "skill-do", rest);
       }
       return w;
+    case "skill-of": {
+      const skillOf = a.type === "part-of" ? name(a.category, MAX_CATEGORY) : undefined;
+      if (a.type !== "skip" && skillOf === undefined) return w;
+      const rest: Answers = { ...ans };
+      delete rest.skillOf;
+      // A skill can't be part of itself: that's the same as standing on its own.
+      return go(w, "skill-do", skillOf === undefined || skillOf === ans.skill ? rest : { ...rest, skillOf });
+    }
     case "skill-do": {
       if (a.type === "skip") {
         const rest: Answers = { ...ans };
@@ -339,6 +357,9 @@ export function plan(a: Answers, playerBase: string, newId: () => string): Plann
   if (a.effort !== undefined) {
     arrange.push({ kind: "category-labeled", category: a.effort, label: "effort" });
     for (const c of a.under) arrange.push({ kind: "category-placed", category: c, parent: a.effort });
+  }
+  if (a.skill !== undefined && a.skillOf !== undefined) {
+    arrange.push({ kind: "category-placed", category: a.skill, parent: a.skillOf });
   }
   // One item per part. In parts, what they're parts of is kept as the sub-category ("Practice", in
   // Cello), so its name isn't lost.
