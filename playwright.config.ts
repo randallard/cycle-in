@@ -26,6 +26,18 @@ export default defineConfig({
   projects: [
     { name: "light", use: { colorScheme: "light" } },
     { name: "dark", use: { colorScheme: "dark" } },
+    // Android Chrome's engine at a phone's size and density, with touch. On an iPhone every
+    // browser is WebKit, so this is where Android's layout gets checked. GPU compositing (on
+    // SwiftShader) as a real phone has: headless Chromium's software path drops backdrop-filter at
+    // any density above 1, which loses ADR-0032's frosting where no real phone would.
+    {
+      name: "pixel",
+      use: {
+        ...devices["Pixel 7"],
+        colorScheme: "light",
+        launchOptions: { args: ["--enable-gpu", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] },
+      },
+    },
   ],
   webServer: {
     command: `pnpm exec vite preview --port ${String(PORT)} --strictPort --host 127.0.0.1`,
