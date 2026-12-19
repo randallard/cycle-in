@@ -1,5 +1,6 @@
 import "./ui/style.css";
 import { createInMemoryPhotoStore, openIndexedDbPhotoStore } from "./shell/photos";
+import { openPostPhotoStore } from "./shell/postphotos";
 import { createInMemoryStore, openIndexedDbStore } from "./shell/storage";
 import { startApp } from "./ui/app";
 import { startBackdrop } from "./ui/backdrop";
@@ -13,7 +14,7 @@ async function main(): Promise<void> {
   const backdrop = startBackdrop(idb ? openIndexedDbPhotoStore() : Promise.resolve(createInMemoryPhotoStore()));
   const store = idb ? await openIndexedDbStore() : createInMemoryStore();
   const app = document.querySelector<HTMLDivElement>("#app");
-  if (app) await startApp(store, app, backdrop);
+  if (app) await startApp(store, app, backdrop, idb ? openPostPhotoStore().catch(() => undefined) : undefined);
 }
 
 void main();

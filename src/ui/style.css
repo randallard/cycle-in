@@ -83,10 +83,10 @@ button { font: inherit; }
 .bar { position: relative; height: 14px; border-radius: 7px; background: var(--track); margin-top: 0.9rem; overflow: hidden; }
 .bar .seg { position: absolute; top: 0; bottom: 0; }
 .bar .seg:first-child { border-radius: 7px 0 0 7px; }
-.bar .tick { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ground); opacity: 0.9; }
+.bar .tick { pointer-events: none; position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ground); opacity: 0.9; }
 .balance .legend { display: flex; flex-wrap: wrap; gap: 0.6rem 1.5rem; margin-top: 0.9rem; }
 .balance .legend .leggroup { display: flex; flex-direction: column; gap: 0.5rem; }
-.balance .legend .leg { display: grid; grid-template-columns: auto 1fr; gap: 0.1rem 0.5rem; align-items: center; }
+.balance .legend .leg { color: inherit; text-decoration: none; min-height: 1.75rem; display: grid; grid-template-columns: auto 1fr; gap: 0.1rem 0.5rem; align-items: center; }
 .dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; flex: none; }
 .balance .cat { font-weight: 600; font-size: 0.85rem; }
 .balance .delta { grid-column: 2; font-size: 0.75rem; color: var(--ink-2); }
@@ -229,7 +229,8 @@ button.more:hover, button.more:focus-visible { border-color: var(--line); color:
 /* ── time-option detail view ──────────────────────────────────────────── */
 .itemlink { color: inherit; text-decoration: none; }
 .itemlink:hover, .itemlink:focus-visible { text-decoration: underline; }
-tr[data-row-href] { cursor: pointer; }
+tr[data-row-href], tr[data-post-row], .bar [data-row-href] { cursor: pointer; }
+.balance .leg:hover .cat, .balance .leg:focus-visible .cat { text-decoration: underline; }
 tr[data-row-href]:hover .itemlink { text-decoration: underline; }
 .detail .head { display: flex; align-items: center; gap: 0.6rem; }
 .detname { display: flex; align-items: center; gap: 0.5rem; font-size: 1.15rem; margin: 0.5rem 0 0.2rem; }
@@ -520,6 +521,14 @@ button.do.gear { min-width: 2.75rem; min-height: 2.75rem; padding: 0; font-size:
 button.do.gear:hover, button.do.gear[aria-expanded="true"] { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); }
 .histmenu { position: absolute; right: 0; top: calc(100% + 0.25rem); z-index: 5; display: flex; flex-direction: column; gap: 0.25rem;
   padding: 0.4rem; background: var(--panel); border: 1px solid var(--line); border-radius: 0.5rem; white-space: nowrap; box-shadow: 0 4px 14px rgb(0 0 0 / 0.25); }
+/* Story W12: a post being written opens under its row. The other rows' buttons keep their space, so
+ * nothing above it moves and it's where the tap was (UAT finding 34). */
+[data-action="publish-open"]:disabled { visibility: hidden; }
+.tablewrap tr.postrow, .tablewrap tr.postrow > td { display: block; width: auto; padding: 0; border: 0; white-space: normal; }
+.tablewrap tr.postrow > td { padding: 0.25rem 0 0.75rem; }
+@media (min-width: 641px) { .tablewrap tr.postrow { display: table-row; } .tablewrap tr.postrow > td { display: table-cell; } }
+/* Drawn after the page is laid out; its height is held so the page under it doesn't jump. */
+#hist-chart { min-height: 274px; }
 .removing-note { margin: 0.5rem 0 0; font-size: 0.85rem; color: var(--ink-2); }
 td.what .change { color: var(--ink-2); margin-left: 0.25rem; }
 
@@ -668,3 +677,7 @@ button.do.primary { border-color: #1f62b8; background: #1f62b8; color: #fff; }
   .tablewrap td.what .dot.phone { display: inline-block; }
   .tablewrap td.sub::before { content: "sub-category: "; color: var(--ink-3); }
 }
+
+/* Story W13: a post that's unfinished, from any other page. */
+.unfinished { margin: 0.75rem 0; }
+.unfinished p { margin: 0.4rem 0; }

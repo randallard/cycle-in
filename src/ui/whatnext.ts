@@ -136,7 +136,7 @@ function postInner(_step: PostStep, opts: DeviceOpts): string {
   return `
     <h2>Publish your first post</h2>
     <p>A post is one of your items, or one check-in, on your site${site !== undefined ? ` at <a href="${esc(pagesUrl(site))}" target="_blank" rel="noopener noreferrer">${esc(pagesUrl(site))}</a>` : ""}. You'll see exactly what goes public before anything does, and nothing is published until you commit it on GitHub.</p>
-    <p class="qs-hint">Each item's page also has <b>Publish…</b>, and each check-in with a note or a link has <b>publish</b>, whenever you want another.</p>
+    <p class="qs-hint">Each item's page also has <b>Publish…</b>, and each check-in with a note or a link has <b>publish</b>, whenever you want another. On History, the gear's <b>Create a post…</b> starts one from anything you've logged.</p>
     <h3>What's it about?</h3>
     ${choices}`;
 }

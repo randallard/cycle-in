@@ -41,7 +41,7 @@ test("Back up now from the last step: the file, then You're set up says so, and 
   await expect(heading(page)).toHaveText("You're set up");
   await expect(card(page).locator(".qs-backed")).toContainText("Attach it to the email that just opened");
   await choose(page, "Go to my list");
-  await expect(page.getByRole("link", { name: "Cello" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Cello", exact: true })).toBeVisible();
   await expect(page.locator(".backup-choice")).toHaveCount(0);
   await expect(page.locator(".backup-due")).toHaveCount(0);
 });

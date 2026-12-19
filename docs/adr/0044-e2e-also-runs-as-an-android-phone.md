@@ -1,7 +1,8 @@
 # ADR-0044: The e2e suite also runs as an Android phone (Pixel 7), with GPU compositing
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-17
-- Deciders: Ryan
+- Deciders: Ryan; accepted by Ryan
+  2026-12-19
 
 ## Context
 [ADR-0019](0019-accessibility-checks-with-axe.md) runs every e2e check twice, light and dark, in

@@ -193,6 +193,13 @@ export function byTopLevel(c: Categories, names: readonly string[]): { top: stri
   return names.filter((n) => c.byName[n]?.parent === undefined).map((top) => ({ top, under: below(top, 1) }));
 }
 
+/** `name` and everything under it: what its balance adds up, and its focus page's history lists. */
+export function withUnder(c: Categories, name: string): Set<string> {
+  const all = new Set([name]);
+  for (const n of all) for (const k of childrenOf(c, n)) all.add(k);
+  return all;
+}
+
 /** The categories directly under `name`. */
 export function childrenOf(c: Categories, name: string): string[] {
   return Object.keys(c.byName)

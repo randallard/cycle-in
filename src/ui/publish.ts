@@ -16,6 +16,8 @@ export interface PublishFields {
 
 /** Story W3: a photo chosen for the post, already cleaned on this device. */
 export interface PublishPhoto {
+  /** Its id in this device's own store (ADR-0050). */
+  id: string;
   blob: Blob;
   /** An object URL for the thumbnail and the Save link. */
   url: string;
@@ -23,7 +25,19 @@ export interface PublishPhoto {
 }
 
 export interface PublishUi {
-  itemId: string;
+  /** This form's own id, so a re-render only keeps what was typed into this one. */
+  key: string;
+  /** The page it was opened on (its hash), where it shows. */
+  place: string;
+  /** Story W12: the History row it was started from, which it opens under. */
+  row?: string;
+  /** Story W13: shown at the top of its page: brought back after a reload, or by Continue. */
+  atTop?: boolean;
+  /** What the form held when it opened; absent once it has been brought back. */
+  start?: PublishFields;
+  /** What it's about: an item, or (ADR-0049) a category. */
+  itemId?: string;
+  category?: string;
   entryId?: string;
   stage: "edit" | "preview";
   fields: PublishFields;
@@ -56,7 +70,7 @@ function photosEdit(p: PublishUi): string {
       (ph, i) => `
         <div class="pub-photo">
           <img src="${esc(ph.url)}" alt="" />
-          <label>What photo ${String(i + 1)} shows <input type="text" name="alt-${String(i)}" maxlength="${String(MAX_ALT)}" value="${esc(ph.alt)}" required /></label>
+          <label>What photo ${String(i + 1)} shows <input type="text" name="alt-${String(i)}" data-photo="${esc(ph.url)}" maxlength="${String(MAX_ALT)}" value="${esc(ph.alt)}" required /></label>
           <button type="button" class="do small" data-action="publish-photo-remove" data-n="${String(i)}" aria-label="Remove photo ${String(i + 1)}">Remove</button>
         </div>`
     )
@@ -72,6 +86,35 @@ function photosEdit(p: PublishUi): string {
       <p class="sub">Each photo is redrawn on this device before anything leaves it, which takes out its location and every other hidden detail.</p>
       ${rows}${busy}${add}
     </fieldset>`;
+}
+
+/** Story W13: whether there's anything in it to lose. */
+export const touched = (p: PublishUi): boolean => {
+  const s = p.start;
+  const f = p.fields;
+  return (
+    s === undefined || p.stage === "preview" || p.photos.length > 0 || p.reading !== undefined ||
+    f.title !== s.title || f.tags !== s.tags || f.video !== s.video || f.notes !== s.notes
+  );
+};
+
+/** Story W13: on other pages, the post being written is a line away. */
+export function unfinishedHtml(what: string): string {
+  return `
+    <section class="panel unfinished" aria-label="Unfinished post">
+      <p>Your post about “${esc(what)}” isn't finished. It's kept on this device.</p>
+      <p class="pub-actions">${btn("publish-continue", "Continue", true)}${btn("publish-cancel", "Discard")}</p>
+    </section>`;
+}
+
+/** Story W13: one post at a time; starting another asks about the first. */
+export function oneAtATimeHtml(current: string, next: string): string {
+  return `
+    <section class="panel publish" aria-labelledby="pub-title">
+      <header><h2 id="pub-title">You have an unfinished post</h2></header>
+      <p>It's about “${esc(current)}”, and it's kept on this device. There's room for one at a time.</p>
+      <p class="pub-actions">${btn("publish-continue", "Continue that one", true)}${btn("publish-replace", `Discard it, and write about “${next}”`)}${btn("publish-ask-cancel", "Cancel")}</p>
+    </section>`;
 }
 
 const btn = (action: string, label: string, primary = false): string =>
@@ -92,8 +135,8 @@ export function publishHtml(p: PublishUi, site: Site | undefined, what: string):
     return `
       <section class="panel publish" aria-labelledby="pub-title">
         <header><h2 id="pub-title">Publish ${esc(what)}</h2></header>
-        <p class="sub">Nothing is public until you commit it on GitHub. Next you'll see exactly what will be.</p>
-        <form data-form="publish" class="pub-form">
+        <p class="sub">Nothing is public until you commit it on GitHub. Next you'll see exactly what will be. What you write is kept on this device until you publish or cancel.</p>
+        <form data-form="publish" data-key="${esc(p.key)}" class="pub-form">
           <label>Title <input type="text" name="title" maxlength="${String(MAX_TITLE)}" value="${esc(f.title)}" required /></label>
           <label>Tags <input type="text" name="tags" value="${esc(f.tags)}" placeholder="comma, separated (optional)" /></label>
           <label>Video <input type="url" name="video" value="${esc(f.video)}" placeholder="https://… (optional)" /></label>

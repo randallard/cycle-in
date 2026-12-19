@@ -3,7 +3,9 @@ import type { Site } from "./site";
 
 /** Story W2: a post on the public site, from its `post-published` event. */
 export interface PublishedPost {
-  itemId: string;
+  /** Absent for a post about a category (ADR-0049), which `category` then names. */
+  itemId?: string;
+  category?: string;
   dir: string;
   title: string;
   /** The item's slug on the site. */
