@@ -153,4 +153,10 @@ describe("published posts in the log", () => {
     expect(itemSlugFor(state.posts, "i1", "Cello (renamed)")).toBe("cello");
     expect(itemSlugFor(state.posts, "other", "Piano Scales")).toBe("piano-scales");
   });
+
+  it("keeps a post about a category (ADR-0049), and drops one about nothing", () => {
+    const about = (id: string, dir: string, what: object): CycleEvent => ({ id, at: `2026-12-14T11:00:0${id}Z`, v: 1, kind: "post-published", dir, title: "Music", item: "music", ...what });
+    const state = reduce([about("1", "2026-12-14-music", { category: "Music", entryId: "e1" }), about("2", "2026-12-14-nothing", {})]);
+    expect(state.posts).toEqual([{ category: "Music", dir: "2026-12-14-music", title: "Music", item: "music", entryId: "e1", at: "2026-12-14T11:00:01Z" }]);
+  });
 });

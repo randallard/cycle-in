@@ -1016,6 +1016,16 @@ check-ins); item events are in the event log but on no list except an item's own
   `core/donetime.ts`.
 - **Quick starts:** none walk the focus page, so none change.
 
+### T8. Each focus page has its own history: Built 2026-12-19, passed by Ryan
+*As Ryan, I want to see what happened in one category, where I'm already looking at it.*
+- Ryan, 2026-12-19: *"the history for anything that can be focused on to be added to a panel visible
+  on that item's focus page - make sure that history has the gear but is filtered to what is
+  focused"*.
+- A **History** panel under the category's own: its entries and everything under it (Music has
+  Ukulele's), from any date, the 15 most recent first with **Show all**. The same rows, gear and
+  Everything / Time only / Item changes as History.
+- **Quick starts:** none walk the focus page, so none change.
+
 ### T7. History says what happened, and when, and fits a phone: Done 2026-12-18, #124
 *As Ryan, I want each History row to say what it records, so rows for one item don't look like
 repeats, and to read it on my phone.*
@@ -1261,6 +1271,30 @@ to GitHub.*
 - **Quick starts:** O11 gains an optional last step, *Publish from cycle-in in one tap*, that walks
   making the key and adding it; O13 says which path this device will take, and offers adding a key
   when there's none.
+
+### W12. Create a post from anything in History: Built 2026-12-19, passed by Ryan ([ADR-0049](adr/0049-a-post-can-be-about-a-category.md), Accepted)
+*As Ryan, I want to write a post from whatever I just logged, or even from adding something, to say
+what I was thinking.*
+- Ryan, 2026-12-19: *"anytime I just log time I'd like to be able to create a post from that. On
+  History add to the gear 'create post from item'. Even an 'add' could be describing the thinking -
+  we'd need a place to add notes and video link and pics"*.
+- The Entries gear has **Create a post…**, which shows **Create post…** on each row until one is
+  chosen or **Finished**. Meanwhile a tap anywhere on the row chooses it (UAT finding 34). It opens W2's form right there, under the row: title, tags, video,
+  photos, notes. A check-in's note and link start it.
+- Time logged on a category with no item can be a post too, about the category.
+- What's typed is kept while the list is filtered, and after that by W13.
+- **Quick starts:** O13 mentions the gear.
+
+### W13. An unfinished post isn't lost: Built 2026-12-19, passed by Ryan ([ADR-0050](adr/0050-an-unfinished-post-is-kept-on-this-device-only.md), Accepted)
+*As Ryan, I want to switch to another app while writing a post, GitHub included, and find it as I left it.*
+- Ryan, 2026-12-19: *"when i change applications on my phone, i was previewing a post, but when i came
+  back it refreshed the page and my post preview was closed"* (UAT finding 37).
+- The post, its photos and its preview are kept on this device as they're typed. After a reload it's
+  at the top of the page, with the same folder and date if it was previewed.
+- On any other page, a line at the top says it's there: **Continue** or **Discard**. One at a time:
+  starting another asks about the first.
+- Opened and left untouched, there's nothing to keep.
+- **Quick starts:** O13 opens the same form, which says what you write is kept, so it doesn't change.
 
 **Order:** W1 → W2 + W3 → W4 → W5 → W6 (Buttondown); W10 and W11 after W3, in either order. W7 runs as its own project alongside, and W6
 switches to it when it's ready. W9 lands with W4; W8's banners after W4, its ad service once there's

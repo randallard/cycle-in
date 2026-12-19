@@ -136,7 +136,7 @@ test("a skill with a video: Start opens branching-video looping that part (O3b)"
   await choose(page, "Not now");
   await choose(page, "Go to my list");
 
-  await page.getByRole("link", { name: "Cello" }).click();
+  await page.getByRole("link", { name: "Cello", exact: true }).click();
   await expect(page.locator(".panel.steps")).toContainText("Start opens Practice part on a loop");
   await context.route("https://randallard.github.io/**", (route) => route.fulfill({ status: 200, body: "player" }));
   const [tab] = await Promise.all([
@@ -345,6 +345,13 @@ test("Ukulele goes under Music, whose balance counts its time; each card says wh
   await expect(music.nth(0)).toContainText("5m today");
   await expect(music.nth(1)).toContainText("Ukulele");
   await expect(page.locator(".balance .tick")).toHaveCount(1);
+  // UAT finding 35: a category in the balance opens its focus page, from its name or its part of the bar.
+  await music.nth(1).click();
+  await expect(page).toHaveURL(/#focus\/Ukulele$/);
+  await page.getByRole("link", { name: "← all categories" }).click();
+  await page.locator(".balance .seg").first().click();
+  await expect(page).toHaveURL(/#focus\/Music$/);
+  await page.getByRole("link", { name: "← all categories" }).click();
 
   // UAT finding 33: a panel links to its focus page, except on that page.
   const panel = page.locator(".panel").filter({ has: page.getByRole("heading", { name: "Music", exact: true }) });

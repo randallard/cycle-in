@@ -3,7 +3,7 @@ import { parseBvConfig } from "../core/bvimport";
 import type { CycleEvent } from "../core/events";
 import { reduce } from "../core/reduce";
 import { isPeriod, minutesByCategory, minutesByCategoryTree } from "../core/rollup";
-import { GENERAL, ancestors, byTopLevel, categoryName, childrenOf, matchCategory, type CategoryLabel } from "../core/categories";
+import { GENERAL, ancestors, byTopLevel, categoryName, childrenOf, currentName, matchCategory, withUnder, type CategoryLabel } from "../core/categories";
 import { entriesToMove, moveItem } from "../core/move";
 import type { SelectionEntry } from "../core/select";
 import { selectOptions } from "../core/select";
@@ -24,7 +24,9 @@ import type { Guide, QuickStartId, WhatNextSettings } from "../core/whatnext";
 import { DEVICE_STEPS, POST_STEPS, QUICK_STARTS, SITE_STEPS, parseWhatNext, postCandidates, showWhatNext, whatNext } from "../core/whatnext";
 import { parseSite, pagesUrl, postUrl } from "../core/site";
 import { guideHtml, whatNextHtml, type WhatNextPlace } from "./whatnext";
-import { postsHtml, publishHtml, type PublishUi } from "./publish";
+import { oneAtATimeHtml, postsHtml, publishHtml, touched, unfinishedHtml, type PublishUi } from "./publish";
+import { parseDraft, serializeDraft } from "../core/postdraft";
+import type { PostPhotoStore } from "../shell/postphotos";
 import { readPhoto } from "../shell/images";
 import { IMAGE_SIDE, MAX_IMAGES, checkDraft, fitsInLink, imageFile, itemSlugFor, localIso, newFileUrl, postDir, postMarkdown, uploadUrl } from "../core/post";
 import type { EventStore } from "../shell/storage";
@@ -46,7 +48,7 @@ import type { BgSearch } from "./quickstart";
 import { cadenceLabel, catColor, checkinHtml, esc, fmtClock, fmtDay, fmtMin, sameName, wasHtml } from "./format";
 import type { HistKind, HistoryModel } from "./history";
 import type { Backdrop } from "./backdrop";
-import { chartSvg, historyHtml, historyModel, tooltipHtml } from "./history";
+import { chartSvg, entriesHtml, historyHtml, historyModel, tooltipHtml } from "./history";
 import type { PickerState } from "./picker";
 import {
   initPicker,
@@ -82,6 +84,10 @@ interface UiState {
   /** Story T5 (ADR-0047): the Entries gear menu, and Remove a Done chosen from it. */
   histMenu?: boolean;
   histRemoving?: boolean;
+  /** Story W12: choosing what to post about, from the same gear. */
+  histPosting?: boolean;
+  /** Story W13: another post was asked for while one is unfinished. */
+  publishAsk?: { about: PostAbout; place: string; entryId?: string; row?: string };
   /** The item whose Done button shows a tick for a moment after a Done, by the button itself. */
   doneFlash?: string;
   /** The step whose "practise on a loop" form is open (story C2). */
@@ -137,6 +143,8 @@ interface UiState {
 const DONE_FLASH_MS = 1500;
 const BACKUP_KEY = "cycle-in.backup";
 /** Story O8: quick starts finished on this device, and whether the card was put away. */
+/** Story W13 (ADR-0050): the post being written, on this device. */
+const POST_DRAFT_KEY = "cycle-in.post-draft";
 const WHAT_NEXT_KEY = "cycle-in.what-next";
 const BACKUP_PENDING_KEY = "cycle-in.backup-pending";
 
@@ -145,6 +153,14 @@ function readKey(key: string): string | undefined {
     return localStorage.getItem(key) ?? undefined;
   } catch {
     return undefined;
+  }
+}
+
+function dropKey(key: string): void {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // As writeKey.
   }
 }
 
@@ -223,10 +239,15 @@ function partsOf(data: FormData, rows: number): { name: string; time?: { hour: n
   return out;
 }
 
+/** What a post is about: an item, or (ADR-0049) a category. */
+type PostAbout = { item: ItemState } | { category: string };
+
 export async function startApp(
   store: EventStore,
   root: HTMLElement,
-  backdrop?: Backdrop
+  backdrop?: Backdrop,
+  /** Story W13: where the photos of the post being written are kept. */
+  postPhotos?: Promise<PostPhotoStore | undefined>
 ): Promise<void> {
   const events: CycleEvent[] = [...(await store.all())];
   let state: State = reduce(events);
@@ -298,7 +319,7 @@ export async function startApp(
       u !== undefined && u.status === ui.status && !ui.statusError
         ? ` <button class="undo" data-action="undo" aria-label="${esc(u.label)}">Undo</button>`
         : "";
-    return `<p class="status${ui.statusError ? " error" : ""}" role="status">${esc(ui.status)}${undo}</p>`;
+    return `<p class="status${ui.statusError ? " error" : ""}" role="status">${esc(ui.status)}${undo}</p>${publishTop()}`;
   }
 
   function say(status: string, isError = false): void {
@@ -547,7 +568,7 @@ export async function startApp(
       .filter((c) => (day[c] ?? 0) > 0)
       .map((c) => {
         const w = ((day[c] ?? 0) / total) * 100;
-        const s = `<span class="seg" style="left:${String(acc)}%; width:${String(w)}%; background:${catColor(c, cats)}"></span>`;
+        const s = `<span class="seg" data-row-href="#focus/${encodeURIComponent(c)}" style="left:${String(acc)}%; width:${String(w)}%; background:${catColor(c, cats)}"></span>`;
         acc += w;
         return s;
       })
@@ -559,11 +580,11 @@ export async function startApp(
     const line = (c: string, depth: number): string => {
       const short = depth === 0 && total > 0 && (day[c] ?? 0) === 0;
       return `
-          <div class="leg"${depth > 0 ? ` style="margin-left:${String(depth * 1.1)}rem"` : ""}>
+          <a class="leg" href="#focus/${encodeURIComponent(c)}"${depth > 0 ? ` style="margin-left:${String(depth * 1.1)}rem"` : ""}>
             <span class="dot" style="background:${catColor(c, cats)}"></span>
             <span class="cat">${esc(c)}</span>
             <span class="delta${short ? " short" : ""} mono">${fmtMin(day[c] ?? 0)} today · ${fmtMin(week[c] ?? 0)} wk · ${fmtMin(month[c] ?? 0)} mo</span>
-          </div>`;
+          </a>`;
     };
     const legend = groups
       .map((g) => `<div class="leggroup">${line(g.top, 0)}${g.under.map((u) => line(u.category, u.depth)).join("")}</div>`)
@@ -663,6 +684,26 @@ export async function startApp(
       </section>`;
   }
 
+  /** Story T8: the focus page's own history: this category and everything under it. */
+  function focusHistory(cat: string, cats: readonly string[], now: Date): string {
+    const within = withUnder(state.categories, cat);
+    const posts = state.posts.filter((p) => p.itemId === undefined && p.category !== undefined && within.has(currentName(state.categories, p.category)));
+    const model = histWith(historyModel(state, cats, "year", "all", now, 1, deriveVisits(events), ui.histAll === true, ui.histKind, itemHistory(events, state), within));
+    model.of = cat;
+    return `${entriesHtml(model)}${postsHtml(posts, state.site)}`;
+  }
+
+  /** The gear's choices, on whichever list is showing. */
+  function histWith(model: HistoryModel): HistoryModel {
+    if (ui.removeDoneAsk !== undefined) model.confirmRemove = ui.removeDoneAsk;
+    if (ui.histMenu === true) model.menuOpen = true;
+    if (ui.histRemoving === true) model.removing = true;
+    if (ui.histPosting === true) model.posting = true;
+    const form = publishPanel();
+    if (form !== "") model.writing = { row: (ui.publishAsk ?? ui.publish)?.row ?? "", form };
+    return model;
+  }
+
   function planningPanel(): string {
     return `
       <section class="panel planning">
@@ -719,6 +760,8 @@ export async function startApp(
   // ── render ───────────────────────────────────────────────────────────────
 
   function render(): void {
+    keepPublishForm();
+    savePublish();
     const now = new Date();
     if (ui.picker !== undefined) {
       renderPicker(ui.picker);
@@ -852,7 +895,8 @@ export async function startApp(
             ? `
         ${focus === undefined ? balanceBar(cats, now) : ""}
         ${strip !== "" && focus === undefined ? `<div class="strip">${strip}</div>` : ""}
-        <div class="panels">${panels}${focus === undefined ? planningPanel() : ""}</div>`
+        <div class="panels">${panels}${focus === undefined ? planningPanel() : ""}</div>
+        ${focus !== undefined ? focusHistory(focus, cats, now) : ""}`
             : `${firstRun()}${ui.whatNextOpen ? "" : boardCard}`
         }
         <footer class="page">
@@ -1333,7 +1377,7 @@ export async function startApp(
           ${categoryForm(item, cats)}
           ${verbsFor(item)}
         </section>
-        ${publishPanel(item)}
+        ${publishPanel()}
         ${postsHtml(state.posts.filter((p) => p.itemId === item.id), state.site)}
         ${stepsPanel(item)}
         <section class="panel">
@@ -1374,28 +1418,105 @@ export async function startApp(
       </form>`;
   }
 
-  /** Story W2: the publish form or preview for this item, while it's open. */
-  function publishPanel(item: ItemState): string {
+  /** Story W2: the publish form or preview, on the page it was opened from (story W12: an item's
+   * page, History or a focus page). */
+  function publishPanel(): string {
     const p = ui.publish;
-    if (p?.itemId !== item.id) return "";
-    return publishHtml(p, state.site, p.entryId !== undefined ? "this check-in" : item.name);
+    const ask = ui.publishAsk;
+    if (p !== undefined && ask?.place === location.hash)
+      return oneAtATimeHtml(postAbout(p)?.name ?? "something else", "item" in ask.about ? ask.about.item.name : ask.about.category);
+    return p?.place === location.hash && p.atTop !== true ? publishForm(p) : "";
+  }
+
+  /** Story W13: the top of every page: the post brought back here, or a line to it from elsewhere. */
+  function publishTop(): string {
+    const p = ui.publish;
+    if (p === undefined) return "";
+    if (p.place !== location.hash) return unfinishedHtml(postAbout(p)?.name ?? "something");
+    return p.atTop === true && ui.publishAsk === undefined ? publishForm(p) : "";
+  }
+
+  function publishForm(p: PublishUi): string {
+    const about = postAbout(p);
+    const onItem = p.itemId !== undefined && itemRoute() === p.itemId;
+    return publishHtml(p, state.site, onItem && p.entryId !== undefined ? "this check-in" : about !== undefined ? `“${about.name}”` : "this");
+  }
+
+  /** What a post is about: its item, or (ADR-0049) the category its time was logged on. */
+  function postAbout(p: PublishUi): { name: string; category: string; slug: string } | undefined {
+    const item = p.itemId !== undefined ? state.items[p.itemId] : undefined;
+    if (item !== undefined) return { name: item.name, category: item.category, slug: itemSlugFor(state.posts, item.id, item.name) };
+    return p.category !== undefined ? { name: p.category, category: p.category, slug: slugify(p.category) } : undefined;
   }
 
   /** Story W2: what a new post starts with: the item's name, or for a check-in its note; the
    * check-in's link, or the item's own YouTube video. */
-  function publishStart(item: ItemState, entryId: string | undefined): PublishUi {
+  function publishStart(about: PostAbout, entryId: string | undefined, place = location.hash): PublishUi {
+    const item = "item" in about ? about.item : undefined;
+    const name = "item" in about ? about.item.name : about.category;
     const entry = entryId !== undefined ? state.logEntries.find((l) => l.id === entryId) : undefined;
-    const videoId = item.bvSource?.steps[0]?.videoId;
+    const videoId = item?.bvSource?.steps[0]?.videoId;
     const video = entry?.link ?? (videoId !== undefined ? `https://youtu.be/${videoId}` : "");
     const note = entry?.notes ?? "";
-    const title = entry !== undefined && note !== "" ? `${item.name}: ${note.length > 60 ? `${note.slice(0, 57)}…` : note}` : item.name;
+    const title = entry !== undefined && note !== "" ? `${name}: ${note.length > 60 ? `${note.slice(0, 57)}…` : note}` : name;
+    const fields = { title, tags: "", video, notes: note };
     return {
-      itemId: item.id,
+      key: newId(),
+      place,
+      ...("item" in about ? { itemId: about.item.id } : { category: about.category }),
       ...(entryId !== undefined ? { entryId } : {}),
       stage: "edit",
-      fields: { title, tags: "", video, notes: note },
+      fields,
+      start: fields,
       photos: [],
       error: "",
+    };
+  }
+
+  /** Story W2: what will be committed, or what's wrong with it. `as`: the folder and date of a preview
+   * brought back (story W13), which may already be on GitHub. */
+  function makePreview(p: PublishUi, as?: { dir: string; date: string }): NonNullable<PublishUi["preview"]> | string | undefined {
+    const site = state.site;
+    const about = postAbout(p);
+    if (site === undefined || about === undefined) return undefined;
+    const c = checkDraft({
+      title: p.fields.title,
+      item: about.slug,
+      itemName: about.name,
+      category: about.category,
+      tags: p.fields.tags.split(","),
+      video: p.fields.video,
+      notes: p.fields.notes,
+      images: p.photos.map((ph) => ({ file: "", alt: ph.alt })),
+    });
+    if (!c.ok) return c.error;
+    const now = new Date();
+    const date = as?.date ?? localIso(now);
+    const dir = as?.dir ?? postDir(now, c.draft.title, new Set(state.posts.map((x) => x.dir)));
+    const markdown = postMarkdown(c.draft, date);
+    const fits = fitsInLink(site, dir, markdown);
+    const photos = c.draft.images ?? [];
+    return {
+      dir,
+      date,
+      markdown,
+      url: newFileUrl(site, dir, markdown, fits),
+      fits,
+      title: c.draft.title,
+      category: c.draft.category,
+      tags: c.draft.tags,
+      ...(c.draft.video !== undefined ? { video: c.draft.video } : {}),
+      notes: c.draft.notes,
+      alts: photos.map((i) => i.alt),
+      ...(photos.length > 0
+        ? {
+            files: [
+              { name: "index.md", url: URL.createObjectURL(new Blob([markdown], { type: "text/markdown" })) },
+              ...p.photos.map((ph, i) => ({ name: imageFile(i + 1), url: ph.url })),
+            ],
+            upload: uploadUrl(site, dir),
+          }
+        : {}),
     };
   }
 
@@ -1404,29 +1525,98 @@ export async function startApp(
     for (const f of p?.preview?.files ?? []) if (f.name === "index.md") URL.revokeObjectURL(f.url);
   }
 
+  /** Story W2, W12, W13: open the publish form for something, or ask about the one that's unfinished. */
+  function openPublish(about: PostAbout, entryId: string | undefined, row: string | undefined): void {
+    const where = { place: location.hash, ...(row !== undefined ? { row } : {}) };
+    if (ui.publish !== undefined) ui.publishAsk = { about, ...where, ...(entryId !== undefined ? { entryId } : {}) };
+    else ui.publish = { ...publishStart(about, entryId), ...where };
+    if (row !== undefined) ui.histPosting = true; // the rows keep their size (UAT finding 34)
+    render();
+    root.querySelector<HTMLElement>(".publish input, .publish button.primary")?.focus({ preventScroll: row !== undefined });
+  }
+
+  /** Story W13: whether the post kept on this device is this page's own; another tab's is left alone. */
+  let postKept = false;
+  function forgetPublish(): void {
+    if (!postKept) return;
+    postKept = false;
+    dropKey(POST_DRAFT_KEY);
+    history.scrollRestoration = "auto";
+    void postPhotos?.then((s) => s?.keepOnly(new Set())).catch(() => undefined);
+  }
+
+  /** Story W13 (ADR-0050): keep the post being written on this device, as it stands. */
+  function savePublish(): void {
+    const p = ui.publish;
+    if (p === undefined || !touched(p)) {
+      forgetPublish();
+      return;
+    }
+    postKept = true;
+    const v = p.stage === "preview" ? p.preview : undefined;
+    writeKey(
+      POST_DRAFT_KEY,
+      serializeDraft({
+        ...(p.itemId !== undefined ? { itemId: p.itemId } : {}),
+        ...(p.category !== undefined ? { category: p.category } : {}),
+        ...(p.entryId !== undefined ? { entryId: p.entryId } : {}),
+        fields: p.fields,
+        photos: p.photos.map((ph) => ({ id: ph.id, alt: ph.alt })),
+        ...(v !== undefined ? { previewed: { dir: v.dir, date: v.date } } : {}),
+      })
+    );
+    // Brought back at the top of the page, so a reload shouldn't scroll past it.
+    history.scrollRestoration = "manual";
+  }
+
+  /** Story W13: after a reload, the post that was being written, with its photos and its preview. */
+  async function restorePublish(): Promise<void> {
+    const d = parseDraft(readKey(POST_DRAFT_KEY));
+    const photos = await postPhotos?.catch(() => undefined);
+    void photos?.keepOnly(new Set(d?.photos.map((x) => x.id))).catch(() => undefined);
+    if (d === undefined || (d.itemId !== undefined && state.items[d.itemId] === undefined)) return;
+    if (d.previewed !== undefined && state.posts.some((x) => x.dir === d.previewed?.dir)) return; // recorded since
+    postKept = true;
+    const { photos: kept, previewed, ...rest } = d;
+    const p: PublishUi = { ...rest, key: newId(), place: location.hash, atTop: true, stage: "edit", photos: [], error: "" };
+    for (const k of kept) {
+      const blob = await photos?.get(k.id).catch(() => undefined);
+      if (blob !== undefined) p.photos.push({ id: k.id, blob, url: URL.createObjectURL(blob), alt: k.alt });
+    }
+    if (p.photos.length < kept.length) p.error = "Some of this post's photos couldn't be brought back. Add them again.";
+    const preview = previewed !== undefined && p.error === "" ? makePreview(p, previewed) : undefined;
+    ui.publish = typeof preview === "object" ? { ...p, stage: "preview", preview } : p;
+  }
+
   /** Close the publish panel, freeing its photos' and files' object URLs. */
   function dropPublish(): void {
     const p = ui.publish;
     if (p === undefined) return;
     dropFiles(p);
     for (const ph of p.photos) URL.revokeObjectURL(ph.url);
+    // Chosen from a list: that's finished too.
+    delete ui.histPosting;
+    delete ui.publishAsk;
     delete ui.publish;
+    forgetPublish();
   }
 
   /** The publish form's fields and photo descriptions as typed, so a re-render keeps them. */
   function keepPublishForm(): void {
     const p = ui.publish;
     const form = root.querySelector<HTMLFormElement>('form[data-form="publish"]');
-    if (p === undefined || form === null) return;
+    if (p === undefined || form === null || form.dataset["key"] !== p.key) return;
     const data = new FormData(form);
     const val = (name: string): string => {
       const v = data.get(name);
       return typeof v === "string" ? v : "";
     };
     p.fields = { title: val("title"), tags: val("tags"), video: val("video"), notes: val("notes") };
-    p.photos.forEach((ph, i) => {
-      ph.alt = val(`alt-${String(i)}`);
-    });
+    // By photo, not by place: one may have just been removed.
+    for (const el of form.querySelectorAll<HTMLInputElement>("input[data-photo]")) {
+      const ph = p.photos.find((x) => x.url === el.dataset["photo"]);
+      if (ph !== undefined) ph.alt = el.value;
+    }
   }
 
   /** Story W3: clean the chosen photos on this device (ADR-0042's post, M1's redraw) and add them. */
@@ -1443,7 +1633,9 @@ export async function startApp(
       try {
         const ph = await readPhoto(f, IMAGE_SIDE);
         if (ui.publish !== p) return;
-        p.photos.push({ blob: ph.blob, url: URL.createObjectURL(ph.blob), alt: "" });
+        const id = newId();
+        void postPhotos?.then((s) => s?.put(id, ph.blob)).catch(() => undefined);
+        p.photos.push({ id, blob: ph.blob, url: URL.createObjectURL(ph.blob), alt: "" });
       } catch (e) {
         p.error = e instanceof Error ? e.message : "That file isn't a photo this browser can read.";
       }
@@ -1456,10 +1648,7 @@ export async function startApp(
 
   function renderHistory(now: Date): void {
     const cats = categoriesOf(state);
-    const model = historyModel(state, cats, ui.histPeriod, ui.histFocus, now, 1, deriveVisits(events), ui.histAll === true, ui.histKind, itemHistory(events, state));
-    if (ui.removeDoneAsk !== undefined) model.confirmRemove = ui.removeDoneAsk;
-    if (ui.histMenu === true) model.menuOpen = true;
-    if (ui.histRemoving === true) model.removing = true;
+    const model = histWith(historyModel(state, cats, ui.histPeriod, ui.histFocus, now, 1, deriveVisits(events), ui.histAll === true, ui.histKind, itemHistory(events, state)));
     histModel = model;
     const dateStr = now.toLocaleDateString(undefined, {
       weekday: "short",
@@ -1616,7 +1805,11 @@ export async function startApp(
     delete ui.logPanelCat;
     delete ui.doneMenu;
     delete ui.editEntry;
-    dropPublish();
+    delete ui.publishAsk;
+    delete ui.histPosting;
+    // Story W13: a post with something in it stays; only Cancel or Discard closes it.
+    keepPublishForm();
+    if (ui.publish !== undefined && !touched(ui.publish)) dropPublish();
     ui.addOpen = false;
   }
 
@@ -1685,7 +1878,14 @@ export async function startApp(
     if (!target) {
       // A History row for an item: a tap anywhere on it, other than its own links and buttons,
       // opens the item, as its name does.
-      const href = el.closest<HTMLElement>("tr[data-row-href]")?.dataset["rowHref"];
+      // Story W12: while choosing what to post about, a tap anywhere on the row is its Create post….
+      const choose = el.closest("a, button, input, select, label") === null ? el.closest("tr[data-post-row]") : null;
+      if (choose !== null) {
+        choose.querySelector<HTMLElement>('[data-action="publish-open"]')?.click();
+        return;
+      }
+      // A category's part of Today's balance opens its focus page, as its name below the bar does.
+      const href = el.closest<HTMLElement>("[data-row-href]")?.dataset["rowHref"];
       if (href !== undefined && el.closest("a, button, input, select, label") === null) location.hash = href;
       return;
     }
@@ -1755,12 +1955,27 @@ export async function startApp(
         break;
       case "hist-removing":
         delete ui.histMenu;
+        delete ui.histPosting;
         ui.histRemoving = ui.histRemoving !== true;
         // Time only shows no Dones: show the item changes, where they are.
         if (ui.histRemoving && ui.histKind === "time") ui.histKind = "items";
         if (!ui.histRemoving) delete ui.removeDoneAsk;
         render();
         root.querySelector<HTMLElement>(ui.histRemoving ? ".removing-note button" : "button.gear")?.focus();
+        break;
+      // Story W12: choose a row to write a post about.
+      case "hist-posting":
+        delete ui.histMenu;
+        delete ui.histRemoving;
+        delete ui.removeDoneAsk;
+        ui.histPosting = ui.histPosting !== true;
+        render();
+        root.querySelector<HTMLElement>(ui.histPosting ? ".removing-note button" : "button.gear")?.focus();
+        break;
+      case "hist-posting-off":
+        delete ui.histPosting;
+        render();
+        root.querySelector<HTMLElement>("button.gear")?.focus();
         break;
       case "hist-removing-off":
         delete ui.histRemoving;
@@ -2071,13 +2286,39 @@ export async function startApp(
         break;
       case "publish-open": {
         const item = itemId !== undefined ? state.items[itemId] : undefined;
-        if (item === undefined) break;
+        const category = target.dataset["cat"];
+        const about = item !== undefined ? { item } : category !== undefined ? { category } : undefined;
+        if (about === undefined) break;
         closeForms();
-        ui.publish = publishStart(item, target.dataset["entry"]);
-        render();
-        root.querySelector<HTMLElement>(".publish input, .publish button.primary")?.focus();
+        openPublish(about, target.dataset["entry"], target.dataset["row"]);
         break;
       }
+      case "publish-continue": {
+        const p = ui.publish;
+        if (p === undefined) break;
+        const ask = ui.publishAsk;
+        delete ui.publishAsk;
+        delete p.row;
+        delete p.atTop;
+        p.place = location.hash;
+        if (ask === undefined) p.atTop = true;
+        else if (ask.row !== undefined) p.row = ask.row;
+        render();
+        root.querySelector<HTMLElement>(".publish input, .publish button.primary")?.focus({ preventScroll: true });
+        break;
+      }
+      case "publish-replace": {
+        const ask = ui.publishAsk;
+        if (ask === undefined) break;
+        dropPublish();
+        openPublish(ask.about, ask.entryId, ask.row);
+        break;
+      }
+      case "publish-ask-cancel":
+        delete ui.publishAsk;
+        delete ui.histPosting;
+        render();
+        break;
       case "publish-cancel":
         dropPublish();
         say("Nothing published.");
@@ -2133,16 +2374,16 @@ export async function startApp(
         const v = p?.preview;
         const site = state.site;
         if (p === undefined || v === undefined || site === undefined) break;
-        const item = state.items[p.itemId];
+        const about = postAbout(p);
         dropPublish();
         ui.status = `Recorded. Your post will be at ${postUrl(site, v.dir)} in a minute or two.`;
         ui.statusError = false;
         void dispatch({
           kind: "post-published",
-          itemId: p.itemId,
+          ...(p.itemId !== undefined ? { itemId: p.itemId } : { category: p.category ?? v.category }),
           dir: v.dir,
           title: v.title,
-          item: itemSlugFor(state.posts, p.itemId, item?.name ?? v.title),
+          item: about?.slug ?? slugify(v.title),
           ...(p.entryId !== undefined ? { entryId: p.entryId } : {}),
         });
         break;
@@ -2167,10 +2408,8 @@ export async function startApp(
         if (item === undefined || ui.guide?.id !== "post") break;
         delete ui.guide;
         closeForms();
-        ui.publish = publishStart(item, undefined);
         location.hash = `#item/${encodeURIComponent(item.id)}`;
-        render();
-        root.querySelector<HTMLElement>(".publish input, .publish button.primary")?.focus();
+        openPublish({ item }, undefined, undefined);
         break;
       }
       case "whatnext-start": {
@@ -2299,6 +2538,18 @@ export async function startApp(
     }
   });
 
+  // Story W13 (ADR-0050): a phone may drop the page as soon as another app is in front.
+  root.addEventListener("input", (e) => {
+    if (!(e.target instanceof Element) || e.target.closest('form[data-form="publish"]') === null) return;
+    keepPublishForm();
+    savePublish();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "hidden") return;
+    keepPublishForm();
+    savePublish();
+  });
+
   root.addEventListener("submit", (e) => {
     // cast (any-registry): `submit` fires only on <form> elements.
     const form = e.target as HTMLFormElement;
@@ -2332,62 +2583,12 @@ export async function startApp(
     if (kind === "publish") {
       // Story W2: the preview, built exactly as it will be committed.
       const p = ui.publish;
-      const site = state.site;
-      const item = p !== undefined ? state.items[p.itemId] : undefined;
-      if (p === undefined || site === undefined || item === undefined) return;
+      if (p === undefined || p.reading !== undefined) return;
       keepPublishForm();
-      const fields = p.fields;
-      const c = checkDraft({
-        title: fields.title,
-        item: itemSlugFor(state.posts, item.id, item.name),
-        itemName: item.name,
-        category: item.category,
-        tags: fields.tags.split(","),
-        video: fields.video,
-        notes: fields.notes,
-        images: p.photos.map((ph) => ({ file: "", alt: ph.alt })),
-      });
-      if (p.reading !== undefined) return;
-      if (!c.ok) {
-        ui.publish = { ...p, fields, error: c.error };
-        render();
-        return;
-      }
-      const now = new Date();
-      const date = localIso(now);
-      const dir = postDir(now, c.draft.title, new Set(state.posts.map((x) => x.dir)));
-      const markdown = postMarkdown(c.draft, date);
-      const fits = fitsInLink(site, dir, markdown);
-      const photos = c.draft.images ?? [];
+      const preview = makePreview(p);
+      if (preview === undefined) return;
       dropFiles(p);
-      ui.publish = {
-        ...p,
-        fields,
-        stage: "preview",
-        error: "",
-        preview: {
-          dir,
-          date,
-          markdown,
-          url: newFileUrl(site, dir, markdown, fits),
-          fits,
-          title: c.draft.title,
-          category: c.draft.category,
-          tags: c.draft.tags,
-          ...(c.draft.video !== undefined ? { video: c.draft.video } : {}),
-          notes: c.draft.notes,
-          alts: photos.map((i) => i.alt),
-          ...(photos.length > 0
-            ? {
-                files: [
-                  { name: "index.md", url: URL.createObjectURL(new Blob([markdown], { type: "text/markdown" })) },
-                  ...p.photos.map((ph, i) => ({ name: imageFile(i + 1), url: ph.url })),
-                ],
-                upload: uploadUrl(site, dir),
-              }
-            : {}),
-        },
-      };
+      ui.publish = typeof preview === "string" ? { ...p, error: preview } : { ...p, stage: "preview", error: "", preview };
       render();
       return;
     }
@@ -2759,12 +2960,14 @@ export async function startApp(
 
   window.addEventListener("hashchange", () => {
     // Story O13 opens a publish form and moves to its item's page: keep that form.
-    if (ui.publish === undefined || itemRoute() !== ui.publish.itemId) closeForms();
+    if ((ui.publishAsk ?? ui.publish)?.place !== location.hash) closeForms();
     delete ui.histMenu;
     delete ui.histRemoving;
+    delete ui.histPosting;
     delete ui.removeDoneAsk;
     render();
   });
 
+  await restorePublish();
   render();
 }

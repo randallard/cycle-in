@@ -1,6 +1,7 @@
 // Story T7 (Ryan's phone run, UAT findings 24 and 25): a History row says its time once, and a move
 // says where the item went.
 import { describe, expect, it } from "vitest";
+import { withUnder } from "../core/categories";
 import type { CycleEvent } from "../core/events";
 import { itemHistory } from "../core/itemlog";
 import { reduce } from "../core/reduce";
@@ -78,5 +79,32 @@ describe("an item with its category's name", () => {
     const back: CycleEvent = { id: "c4", at: at(16, 10), v: 1, kind: "item-recategorized", itemId: "c", category: "Cello" };
     const row = rowsOf([cello, to, back], "items").find((r) => r.includes("from Music")) ?? "";
     expect(said(row, /cello/gi)).toBe(2);
+  });
+});
+
+// Story T8: a category's focus page lists its own history.
+describe("a focus page's history", () => {
+  const under: CycleEvent = { id: "c1", at: at(16, 7), v: 1, kind: "category-placed", category: "repairs", parent: "farm" };
+  const time = (id: string, category: string, day: string): CycleEvent => ({ id, at: at(17, 10), v: 1, kind: "time-logged", entryId: `l-${id}`, category, effectiveDate: day, minutes: 5 });
+  const events = [added, under, time("t1", "farm", "2026-12-17"), time("t2", "repairs", "2019-01-05"), time("t3", "music", "2026-12-17")];
+  const model = (cat: string) => {
+    const state = reduce(events);
+    return historyModel(state, ["farm", "music", "repairs"], "year", "all", NOW, 1, new Map(), true, "all", itemHistory(events, state), withUnder(state.categories, cat));
+  };
+
+  it("has the category and everything under it, however long ago, and nothing else", () => {
+    expect(model("farm").rows.map((r) => [r.kind, r.category, r.day])).toEqual([
+      ["time", "farm", "2026-12-17"],
+      ["item", "repairs", "2026-12-16"],
+      ["time", "repairs", "2019-01-05"],
+    ]);
+    expect(model("repairs").rows).toHaveLength(2);
+    expect(model("music").rows).toHaveLength(1);
+  });
+
+  it("lists a move out of the category too", () => {
+    const state = reduce([added, moved]);
+    const rows = historyModel(state, ["farm", "repairs"], "year", "all", NOW, 1, new Map(), true, "all", itemHistory([added, moved], state), new Set(["repairs"])).rows;
+    expect(rows.map((r) => (r.kind === "item" ? r.change.kind : r.kind))).toEqual(["moved", "added"]);
   });
 });

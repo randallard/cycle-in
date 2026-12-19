@@ -47,6 +47,7 @@ test.beforeEach(async ({ page }) => {
 test("with no site yet, Publish says so and offers to start one", async ({ page }) => {
   await page.getByRole("link", { name: "Cello" }).click();
   await page.getByRole("button", { name: "Publish…" }).click();
+  await expect(pub(page).getByRole("heading")).toHaveText("Publish “Cello”");
   await expect(pub(page)).toContainText("you haven't started one yet");
   await pub(page).getByRole("button", { name: "Start your public site" }).click();
   await expect(page.locator(".qs-card").getByRole("heading").first()).toHaveText("Start your public site");
@@ -240,4 +241,146 @@ test("publish your first post (O13): offered once there's a site, choose an item
   await page.locator(".top nav").getByRole("button", { name: "What next?" }).click();
   await expect(wn.locator("li.done b")).toContainText(["Start your public site", "Publish your first post"]);
   await expect(wn.getByRole("button", { name: "Again: Publish your first post" })).toBeVisible();
+});
+
+// Stories W12 and T8 (Ryan, 2026-12-19): a post from anything in History, and each focus page's history.
+test("create a post from a History row: the gear, the form there, typing kept, and it's recorded", async ({ page }) => {
+  await setSite(page);
+  await page.getByRole("link", { name: "History" }).click();
+  const entries = page.getByRole("region", { name: "Log entries" });
+  await entries.getByRole("button", { name: "Entries options" }).click();
+  await noViolations(page);
+  await entries.getByRole("button", { name: "Create a post…" }).click();
+  await expect(entries).toContainText("Choose Create post… on what you'd like to write about.");
+  await noViolations(page);
+  // UAT finding 34: the rest of the row chooses too, not the item's page.
+  await expect(entries.getByRole("button", { name: /^Create post about Cello, Added on/ })).toBeVisible();
+  await entries.locator("tbody td.what b").click();
+
+  // Still on History, with the form under its row.
+  await expect(page).toHaveURL(/#history$/);
+  await expect(pub(page).getByLabel("Title")).toBeFocused();
+  await expect(pub(page).getByLabel("Title")).toHaveValue("Cello");
+  await expect(entries.getByRole("button", { name: /^Create post about/ })).toHaveCount(0);
+  await pub(page).getByLabel("Notes").fill("Why I'm taking this up.");
+  await entries.getByRole("button", { name: "Item changes" }).click();
+  await expect(pub(page).getByLabel("Notes")).toHaveValue("Why I'm taking this up.");
+  await entries.getByRole("button", { name: "Time only" }).click(); // its row isn't listed here
+  await expect(pub(page).getByLabel("Notes")).toHaveValue("Why I'm taking this up.");
+  await entries.getByRole("button", { name: "Everything" }).click();
+  await noViolations(page);
+  await pub(page).getByRole("button", { name: "Preview" }).click();
+  await expect(pub(page).locator("pre")).toContainText('item: "cello"');
+  await pub(page).getByRole("button", { name: "I've committed it" }).click();
+  await expect(status(page)).toContainText("Recorded.");
+  await page.goto("./#");
+  await page.getByRole("link", { name: "Cello" }).click();
+  await expect(page.locator(".posts")).toContainText("Cello");
+});
+
+// Story W13 (UAT finding 37): a phone drops the page while another app is in front, and it reloads.
+test("an unfinished post survives a reload, photos and preview too, and is a line away on other pages", async ({ page }) => {
+  await setSite(page);
+  await page.getByRole("link", { name: "Cello" }).click();
+  await page.getByRole("button", { name: "Publish…" }).click();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Publish…" })).toBeVisible();
+  await expect(pub(page)).toHaveCount(0); // opened and left alone: nothing to keep
+
+  await page.getByRole("button", { name: "Publish…" }).click();
+  await pub(page).getByLabel("Add photos").setInputFiles({ name: "a.jpg", mimeType: "image/jpeg", buffer: photoWithLocation() });
+  await pub(page).getByLabel("What photo 1 shows").fill("The new bow");
+  await pub(page).getByLabel("Notes").fill("New bow, at last.");
+  await page.reload();
+  await expect(pub(page).getByLabel("Notes")).toHaveValue("New bow, at last.");
+  await expect(pub(page).getByLabel("What photo 1 shows")).toHaveValue("The new bow");
+  expect(await pub(page).locator(".pub-photo img").evaluate((i: HTMLImageElement) => i.decode().then(() => i.naturalWidth))).toBe(1600);
+  await noViolations(page);
+
+  // Previewed, off to GitHub, and back after the page was dropped: the very same post.
+  await pub(page).getByRole("button", { name: "Preview" }).click();
+  const file = await pub(page).locator(".pub-file pre").textContent();
+  await page.clock.fastForward("26:00:00");
+  await page.reload();
+  await expect(pub(page).getByRole("heading")).toHaveText("This is what will be public");
+  expect(await pub(page).locator(".pub-file pre").textContent()).toBe(file);
+  await expect(pub(page).getByRole("link", { name: "Save photo-1.jpg" })).toBeVisible();
+
+  // On another page it's a line, and starting a second post asks about the first.
+  await page.getByRole("link", { name: "← board" }).click();
+  const line = page.getByRole("region", { name: "Unfinished post" });
+  await expect(line).toContainText("Your post about “Cello” isn't finished.");
+  await noViolations(page);
+  await page.getByRole("link", { name: "History" }).click();
+  await page.getByRole("button", { name: "Entries options" }).click();
+  await page.getByRole("button", { name: "Create a post…" }).click();
+  await page.getByRole("button", { name: /^Create post about Cello, Added on/ }).click();
+  await expect(pub(page)).toContainText("You have an unfinished post");
+  await noViolations(page);
+  await pub(page).getByRole("button", { name: "Cancel" }).click();
+  await line.getByRole("button", { name: "Continue" }).click();
+  await pub(page).getByRole("button", { name: "Edit" }).click();
+  await expect(pub(page).getByLabel("Notes")).toHaveValue("New bow, at last.");
+  await pub(page).getByRole("button", { name: "Cancel" }).click();
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Log entries" })).toBeVisible();
+  await expect(pub(page)).toHaveCount(0);
+  await expect(line).toHaveCount(0);
+});
+
+// UAT finding 34: on Ryan's iPhone the form opened far above the tapped row, out of sight. It has to be
+// on the screen without the page being scrolled for it, which scripts can't count on there.
+for (const where of ["History", "a focus page"]) {
+  test(`a post opens under the row it's about, on the screen, with no scrolling: ${where}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 660 });
+    await page.evaluate(() => {
+      Element.prototype.scrollIntoView = () => undefined;
+      window.scrollTo = () => undefined;
+      window.scrollBy = () => undefined;
+    });
+    await page.getByRole("link", { name: "focus →" }).click();
+    for (let i = 1; i <= 12; i++) {
+      await page.getByRole("button", { name: "Log time…" }).click();
+      await page.locator('form[data-form="panel-log"]').getByLabel("minutes").fill(String(i));
+      await page.locator('form[data-form="panel-log"]').getByRole("button", { name: "Save log" }).click();
+      await expect(page.locator("tbody tr")).toHaveCount(i + 1);
+    }
+    if (where === "History") await page.getByRole("link", { name: "History" }).click();
+    await page.getByRole("button", { name: "Entries options" }).click();
+    await page.getByRole("button", { name: "Create a post…" }).click();
+    const last = page.getByRole("button", { name: /^Create post about Cello, Added on/ });
+    await last.evaluate((el) => {
+      document.documentElement.scrollTop += el.getBoundingClientRect().top - 300;
+    });
+    const before = (await last.boundingBox())?.y ?? 0;
+    await last.click();
+    const top = (await pub(page).boundingBox())?.y ?? -1;
+    expect(Math.abs(top - before)).toBeLessThan(120);
+    await expect(pub(page).getByRole("heading")).toBeInViewport();
+  });
+}
+
+test("a focus page has its own history, and time logged on the category can be a post", async ({ page }) => {
+  await setSite(page);
+  await page.getByRole("link", { name: "focus →" }).click();
+  await page.getByRole("button", { name: "Log time…" }).click();
+  const form = page.locator('form[data-form="panel-log"]');
+  await form.getByLabel("minutes").fill("25");
+  await form.getByLabel("note").fill("Listened to the Bach suites");
+  await form.getByRole("button", { name: "Save log" }).click();
+
+  const history = page.getByRole("region", { name: "Music history" });
+  await expect(history.locator("tbody tr")).toHaveCount(2); // the time, and Cello being added
+  await noViolations(page);
+  await history.getByRole("button", { name: "Entries options" }).click();
+  await history.getByRole("button", { name: "Create a post…" }).click();
+  await history.getByRole("button", { name: /^Create post about Music, Check-in on/ }).click();
+  await expect(pub(page).getByLabel("Title")).toHaveValue("Music: Listened to the Bach suites");
+  await expect(pub(page).getByLabel("Notes")).toHaveValue("Listened to the Bach suites");
+  await pub(page).getByRole("button", { name: "Preview" }).click();
+  await expect(pub(page).locator("pre")).toContainText('item_name: "Music"');
+  await pub(page).getByRole("button", { name: "I've committed it" }).click();
+  await expect(page.locator(".posts")).toContainText("Music: Listened to the Bach suites");
+  await page.reload();
+  await expect(page.locator(".posts")).toContainText("Music: Listened to the Bach suites");
 });

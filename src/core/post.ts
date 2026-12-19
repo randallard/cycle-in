@@ -165,6 +165,6 @@ export const fitsInLink = (site: Site, dir: string, markdown: string): boolean =
 
 /** The item's slug on the site: the one its first post used, so renaming the item doesn't split its
  * page; otherwise from its name. */
-export function itemSlugFor(posts: readonly { itemId: string; item: string }[], itemId: string, name: string): string {
+export function itemSlugFor(posts: readonly { itemId?: string; item: string }[], itemId: string, name: string): string {
   return posts.find((p) => p.itemId === itemId)?.item ?? slugify(name);
 }

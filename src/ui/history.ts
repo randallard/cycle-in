@@ -94,6 +94,13 @@ export interface HistoryModel {
   menuOpen?: boolean;
   /** Story T5 (ADR-0047): Remove… shows on each Done, chosen from the gear menu. */
   removing?: boolean;
+  /** Story W12: Create post… shows on each row, chosen from the gear menu. */
+  posting?: boolean;
+  /** Story W12: the post being written, under the row it's about (`rowKey`). It opens there, and the
+   * rows keep their size, so it's on the screen without scrolling (UAT finding 34). */
+  writing?: { row: string; form: string };
+  /** Story T8: set on a category's focus page, whose history this is. */
+  of?: string;
 }
 
 export function historyModel(
@@ -110,7 +117,9 @@ export function historyModel(
   /** Story T4: which rows the list shows. */
   kind: HistKind = "all",
   /** Story T4 (ADR-0033): `itemHistory(events, state)`, the item changes to list. */
-  itemRows: readonly ItemRow[] = []
+  itemRows: readonly ItemRow[] = [],
+  /** Story T8: a focus page's history: only these categories, and all of it, whatever the range. */
+  within?: ReadonlySet<string>
 ): HistoryModel {
   const tags = [
     ...new Set(state.logEntries.flatMap((e) => e.tags ?? [])),
@@ -119,7 +128,11 @@ export function historyModel(
   let names: string[];
   let colorOf: (name: string) => string;
   let groupBy: (e: LogEntryState) => string | undefined;
-  if (focus.startsWith("cat:")) {
+  if (within !== undefined) {
+    names = [...cats];
+    colorOf = (n) => catColor(n, cats);
+    groupBy = (e) => (within.has(e.category) ? e.category : undefined);
+  } else if (focus.startsWith("cat:")) {
     const cat = focus.slice(4);
     names = [
       ...new Set(
@@ -153,31 +166,29 @@ export function historyModel(
     weekStartsOn
   );
   const keys = new Set(buckets.map((b) => b.key));
-  const inRange = state.logEntries.filter(
-    (e) =>
-      keys.has(periodKey(period, fromDayKey(e.effectiveDay), weekStartsOn)) &&
-      groupBy(e) !== undefined
-  );
+  const listedDay = (day: string): boolean =>
+    within !== undefined || keys.has(periodKey(period, fromDayKey(day), weekStartsOn));
+  const inRange = state.logEntries.filter((e) => listedDay(e.effectiveDay) && groupBy(e) !== undefined);
 
   // Story T2 (ADR-0029): removed entries are listed too (struck through), but never summed.
   const removedIds = new Set(state.removedEntries.map((e) => e.id));
   const removedInRange = state.removedEntries.filter(
-    (e) => keys.has(periodKey(period, fromDayKey(e.effectiveDay), weekStartsOn)) && groupBy(e) !== undefined
+    (e) => listedDay(e.effectiveDay) && groupBy(e) !== undefined
   );
+  const inFocus = (category: string): boolean =>
+    within !== undefined ? within.has(category) : !focus.startsWith("cat:") || category === focus.slice(4);
   // Story T4 (ADR-0033): under Everything, a Done's own log is part of its Done row, not a row too.
   const folded = kind === "all" ? foldedEntryIds(itemRows) : new Set<string>();
   const timeListed =
     kind === "items" ? [] : [...inRange, ...removedInRange].filter((e) => !folded.has(e.id));
   const itemListed =
-    kind === "time" || focus.startsWith("tag:")
+    kind === "time" || (within === undefined && focus.startsWith("tag:"))
       ? []
       : itemRows.filter(
           (r) =>
-            keys.has(periodKey(period, fromDayKey(r.day), weekStartsOn)) &&
+            listedDay(r.day) &&
             // A move shows under both categories: the one it left and the one it went to.
-            (!focus.startsWith("cat:") ||
-              r.category === focus.slice(4) ||
-              (r.change.kind === "moved" && r.change.from === focus.slice(4)))
+            (inFocus(r.category) || (r.change.kind === "moved" && inFocus(r.change.from)))
         );
   const listed: { day: string; at: string; row: () => TableRow }[] = [
     ...timeListed.map((e) => ({ day: e.effectiveDay, at: e.at, row: () => timeRow(e) })),
@@ -520,11 +531,23 @@ const catCell = (category: string, m: HistoryModel, once: boolean, was = ""): st
 
 /** A row for an item opens its page from a tap anywhere on it (Ryan's phone run, 2026-12-17). The
  * name stays a real link, for the keyboard and screen readers; the row only adds a bigger target. */
-const rowLink = (itemId: string | undefined): string =>
-  itemId !== undefined ? ` data-row-href="#item/${encodeURIComponent(itemId)}"` : "";
+const rowLink = (m: HistoryModel, itemId: string | undefined, canPost: boolean): string =>
+  // Story W12: while choosing what to post about, a tap anywhere on the row chooses it instead.
+  m.posting === true ? (canPost && m.writing === undefined ? ` data-post-row` : "") : itemId !== undefined ? ` data-row-href="#item/${encodeURIComponent(itemId)}"` : "";
+
+/** Which row a post was started from, however the list is filtered since. */
+const rowKey = (r: TableRow): string => (r.kind === "item" ? r.eventId : r.entryId);
+
+/** Story W12: the button that starts a post from this row: about its item, or its category. */
+function postButton(m: HistoryModel, r: { itemId?: string; category: string; entryId?: string }, row: string, what: string): string {
+  if (m.posting !== true) return "";
+  const about = r.itemId !== undefined ? ` data-item="${esc(r.itemId)}"` : ` data-cat="${esc(r.category)}"`;
+  const entry = r.entryId !== undefined ? ` data-entry="${esc(r.entryId)}"` : "";
+  return ` <button class="do small" data-action="publish-open"${about}${entry} data-row="${esc(row)}"${m.writing !== undefined ? " disabled" : ""} aria-label="Create post about ${esc(what)}">Create post…</button>`;
+}
 
 function itemRowHtml(r: ItemTableRow, m: HistoryModel): string {
-  const name = r.linked
+  const name = r.linked && m.posting !== true
     ? `<a class="itemlink" href="#item/${encodeURIComponent(r.itemId)}"><b>${esc(r.name)}</b></a>`
     : `<b>${esc(r.name)}</b>`;
   const c = r.change;
@@ -545,11 +568,14 @@ function itemRowHtml(r: ItemTableRow, m: HistoryModel): string {
             <button class="do small" data-action="remove-done" data-event="${esc(r.eventId)}">Remove</button>
             <button class="do small" data-action="remove-done-keep">Keep</button></span>`
         : ` <button class="do small" data-action="remove-done-ask" data-event="${esc(r.eventId)}" aria-label="Remove ${esc(r.name)}'s Done on ${esc(when)}">Remove…</button>`;
+  const post = r.linked
+    ? postButton(m, { itemId: r.itemId, category: r.category, ...(c.kind === "done" && c.entryId !== undefined ? { entryId: c.entryId } : {}) }, rowKey(r), `${r.name}, ${changeLabel(c)} on ${when}`)
+    : "";
   return `
-        <tr class="change"${rowLink(r.linked ? r.itemId : undefined)}>
+        <tr class="change"${rowLink(m, r.linked ? r.itemId : undefined, r.linked)}>
           ${happenedHtml(changeLabel(c))}
           <td class="when mono">${whenHtml(r.day, r.at)}</td>
-          <td class="what">${once ? dotHtml(r.category, m, " phone") : ""}${name}${changeDetail(c) !== "" ? ` <span class="change">${esc(changeDetail(c))}</span>` : ""}${remove}</td>
+          <td class="what">${once ? dotHtml(r.category, m, " phone") : ""}${name}${changeDetail(c) !== "" ? ` <span class="change">${esc(changeDetail(c))}</span>` : ""}${remove}${post}</td>
           ${catCell(r.category, m, once)}
           ${optCell("sub", undefined)}
           ${optCell("tagcell", undefined)}
@@ -562,14 +588,17 @@ function gearHtml(m: HistoryModel): string {
   const open = m.menuOpen === true;
   const menu = open
     ? `<div class="histmenu" id="hist-menu" role="group" aria-label="Entries options">
+        <button class="do" data-action="hist-posting" aria-pressed="${String(m.posting === true)}">Create a post…</button>
         <button class="do" data-action="hist-removing" aria-pressed="${String(m.removing === true)}">Remove a Done…</button>
       </div>`
     : "";
   return `<span class="gearwrap"><button class="do gear" data-action="hist-menu" aria-expanded="${String(open)}"${open ? ` aria-controls="hist-menu"` : ""} aria-label="Entries options">⚙\uFE0E</button>${menu}</span>`;
 }
 
-/** While removing, a line says what to do and how to stop. */
+/** While removing, or choosing what to post about, a line says what to do and how to stop. */
 function removingHtml(m: HistoryModel): string {
+  if (m.posting === true)
+    return `<p class="removing-note"${m.writing !== undefined ? ` style="visibility:hidden"` : ""}>Choose Create post… on what you'd like to write about. <button class="do small" data-action="hist-posting-off">Finished</button></p>`;
   if (m.removing !== true) return "";
   return `<p class="removing-note">Choose Remove… on the Done to take back. <button class="do small" data-action="hist-removing-off">Finished</button></p>`;
 }
@@ -581,13 +610,15 @@ function kindHtml(kind: HistKind): string {
   return `<div class="segctl" role="group" aria-label="Which entries">${seg("all", "Everything")}${seg("time", "Time only")}${seg("items", "Item changes")}</div>`;
 }
 
-function tableHtml(m: HistoryModel): string {
-  const rows = m.rows
-    .map((r) => {
+/** The Entries panel: on History, and (story T8) on a category's focus page. */
+export function entriesHtml(m: HistoryModel): string {
+  const rowHtml = (r: TableRow): string => {
       if (r.kind === "item") return itemRowHtml(r, m);
       const dateStr = fmtDay(r.day);
       const name =
-        r.item !== undefined && r.itemId !== undefined
+        r.item !== undefined && m.posting === true
+          ? `<b>${esc(r.item)}</b> `
+          : r.item !== undefined && r.itemId !== undefined
           ? `<a class="itemlink" href="#item/${encodeURIComponent(r.itemId)}"><b>${esc(r.item)}</b></a> `
           : "";
       const min = r.minutes !== undefined ? fmtMin(r.minutes) : "—";
@@ -600,9 +631,9 @@ function tableHtml(m: HistoryModel): string {
           : undefined;
       // The time of a row with no link or note is under When, so it isn't repeated here.
       const once = r.item !== undefined && r.was?.category === undefined && sameName(r.item, r.category);
-      const what = `${once ? dotHtml(r.category, m, " phone") : ""}${name}${r.step !== undefined ? `<span class="chip step">${esc(r.step)}</span> ` : ""}${r.shows.kind === "time" ? "" : checkinHtml(r.shows)}`;
+      const what = `${once ? dotHtml(r.category, m, " phone") : ""}${name}${r.step !== undefined ? `<span class="chip step">${esc(r.step)}</span> ` : ""}${r.shows.kind === "time" ? "" : checkinHtml(r.shows)}${r.removed ? "" : postButton(m, r, rowKey(r), `${r.item ?? r.category}, ${r.happened} on ${dateStr}`)}`;
       return `
-        <tr${r.removed ? ` class="removed"` : ""}${rowLink(r.item !== undefined ? r.itemId : undefined)}>
+        <tr${r.removed ? ` class="removed"` : ""}${rowLink(m, r.item !== undefined ? r.itemId : undefined, !r.removed)}>
           ${happenedHtml(r.happened)}
           <td class="when mono">${whenHtml(r.day, r.at, r.shows)}${wasHtml(r.was?.effectiveDay !== undefined ? fmtDay(r.was.effectiveDay) : undefined)}</td>
           ${optCell("what", what !== "" ? what : undefined)}
@@ -611,11 +642,18 @@ function tableHtml(m: HistoryModel): string {
           ${optCell("tagcell", tags)}
           <td class="min mono${r.minutes === undefined && !r.removed ? " none" : ""}">${time}</td>
         </tr>`;
-    })
+  };
+  const w = m.writing;
+  const shown = w !== undefined && m.rows.some((r) => rowKey(r) === w.row);
+  const rows = m.rows
+    .map((r) => rowHtml(r) + (shown && rowKey(r) === w.row ? `<tr class="postrow"><td colspan="7">${w.form}</td></tr>` : ""))
     .join("");
+  // Its row has been filtered out: the form stays, above the list.
+  const above = w !== undefined && !shown ? w.form : "";
+  const range = m.of === undefined ? " in range" : "";
   return `
-    <section class="panelbox" aria-label="Log entries">
-      <header class="hasgear"><h2>Entries</h2>${gearHtml(m)}${kindHtml(m.kind)}<span class="sub">${m.rows.length < m.totalEntries ? `${String(m.rows.length)} most recent of ${String(m.totalEntries)} in range` : `all ${String(m.totalEntries)} in range`}</span></header>${removingHtml(m)}
+    <section class="panelbox" aria-label="${m.of !== undefined ? `${esc(m.of)} history` : "Log entries"}">
+      <header class="hasgear"><h2>${m.of !== undefined ? "History" : "Entries"}</h2>${gearHtml(m)}${kindHtml(m.kind)}<span class="sub">${m.rows.length < m.totalEntries ? `${String(m.rows.length)} most recent of ${String(m.totalEntries)}${range}` : `all ${String(m.totalEntries)}${range}`}</span></header>${removingHtml(m)}${above}
       <div class="tablewrap">
         <table>
           <thead><tr>
@@ -660,7 +698,7 @@ export function historyHtml(m: HistoryModel): string {
       ${byCategoryHtml(m)}
       ${byTagHtml(m)}
     </div>
-    ${tableHtml(m)}`;
+    ${entriesHtml(m)}`;
 }
 
 // ── the chart: stacked columns, SVG ────────────────────────────────────────
