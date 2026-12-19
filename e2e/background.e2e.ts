@@ -111,6 +111,12 @@ async function addItem(page: Page, name: string): Promise<void> {
   await expect(page.getByRole("link", { name })).toBeVisible();
 }
 
+/** The photo is in and its fade is over (story M6). */
+async function settled(page: Page): Promise<void> {
+  await expect(page.locator("#bg .slide")).toHaveCount(1);
+  await expect(page.locator("#bg .slide")).toHaveCSS("opacity", "1");
+}
+
 async function upload(page: Page, key: string): Promise<void> {
   await page.getByRole("button", { name: "Background…" }).click();
   const dialog = page.getByRole("dialog", { name: "Background" });
@@ -141,6 +147,7 @@ test("a photo behind the board, frosted: text stays backed, axe is clean, peek s
 
   const html = page.locator("html");
   await expect(html).toHaveAttribute("data-bg", "frost");
+  await settled(page);
   expect(await textNotCovered(page, PHOTO_INKS[test.info().project.name] ?? [])).toEqual([]);
   await expectNoViolations(page);
 
@@ -165,6 +172,7 @@ test("the window style, and the history view over a photo", async ({ page }) => 
   await dialog.getByRole("button", { name: "Close" }).click();
   const html = page.locator("html");
   await expect(html).toHaveAttribute("data-bg", "window");
+  await settled(page);
   expect(await textNotCovered(page, PHOTO_INKS[test.info().project.name] ?? [])).toEqual([]);
   await expectNoViolations(page);
 
@@ -224,6 +232,7 @@ test("over the hardest photo, a panel's real pixels hold AA for every text colou
   await expect(dialog.getByRole("heading", { name: "Where's the subject?" })).toBeVisible();
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-bg", "frost");
+  await settled(page);
   // The board's cards (K1, O8) can push it below the fold; read it where it's on screen.
   await page.locator("section.balance").scrollIntoViewIfNeeded();
   const box = await page.locator("section.balance").boundingBox();
@@ -242,7 +251,7 @@ test("a different photo on each open and each new day, the same one while moving
   await page.goto("./");
   await addItem(page, "Scales");
   const dialog = page.getByRole("dialog", { name: "Background" });
-  const shownSrc = (): Promise<string | null> => page.locator("#bg .img").getAttribute("src");
+  const shownSrc = (): Promise<string | null> => page.locator("#bg .slide:last-child .img").getAttribute("src");
   /** What the device recorded as shown last. */
   const stored = (): Promise<{ id: string; day: string }> =>
     page.evaluate(() => {
@@ -262,7 +271,7 @@ test("a different photo on each open and each new day, the same one while moving
   for (let i = 0; i < 4; i++) {
     const was = (await stored()).id;
     await page.reload();
-    await expect(page.locator("html")).toHaveAttribute("data-bg", "frost");
+    await settled(page);
     const now = (await stored()).id;
     expect(now).not.toBe("");
     expect(now).not.toBe(was);
@@ -366,3 +375,144 @@ async function addItemQuick(page: Page, name: string): Promise<void> {
   await form.locator('button[type="submit"]').click();
   await expect(page.getByRole("link", { name })).toBeVisible();
 }
+
+// Story M6 (UAT finding 32): a bright white screen on coming back, while the photo switched.
+test("opening shows the ground, then the list, and the photo fades in without moving anything", async ({ page }) => {
+  await page.goto("./");
+  await addItem(page, "Scales");
+  const dialog = page.getByRole("dialog", { name: "Background" });
+  for (const key of ["landscape-2", "garden-1"]) {
+    await upload(page, key);
+    await dialog.getByRole("button", { name: "Done" }).click();
+    await dialog.getByRole("button", { name: "Close" }).click();
+  }
+  await settled(page);
+
+  // Hold the photos back: the board is there without them, laid out as it will be with one.
+  await page.addInitScript(() => {
+    const real: unknown = Reflect.get(IDBObjectStore.prototype, "getAll");
+    if (typeof real !== "function") throw new Error("no getAll");
+    const held = function (this: IDBObjectStore, ...args: unknown[]): unknown {
+      const r: unknown = Reflect.apply(real, this, args);
+      if (!(r instanceof IDBRequest)) throw new Error("not a request");
+      if (this.name !== "photos") return r;
+      let done: ((e: Event) => void) | null = null;
+      Object.defineProperty(r, "onsuccess", { set: (f: (e: Event) => void) => { done = f; } });
+      r.addEventListener("success", (e) => {
+        document.addEventListener("let-photos-in", () => done?.(e), { once: true });
+      });
+      return r;
+    };
+    Object.defineProperty(IDBObjectStore.prototype, "getAll", { value: held });
+  });
+  await page.reload();
+  const item = page.locator("li.item", { hasText: "Scales" });
+  await expect(item).toBeVisible();
+  await expect(page.locator("#bg .slide")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Next photo" })).toBeVisible();
+  await expectNoViolations(page);
+  const was = await item.boundingBox();
+  await page.evaluate(() => document.dispatchEvent(new Event("let-photos-in")));
+  await settled(page);
+  expect(await item.boundingBox()).toEqual(was);
+
+  // With every file held up, the page is already the ground's colour, not white.
+  const bare = await page.context().newPage();
+  await bare.route(/\.(js|css|ts)(\?|$)/, (r) => r.abort());
+  await bare.goto("./");
+  await expect(bare.locator("html")).toHaveCSS("background-color", test.info().project.name === "dark" ? "rgb(20, 24, 29)" : "rgb(238, 240, 242)");
+
+  // Changing it keeps the old photo until the new one is in: never an empty layer.
+  await page.evaluate(() => {
+    const bg = document.querySelector("#bg");
+    if (bg === null) throw new Error("no layer");
+    new MutationObserver(() => {
+      if (bg.children.length === 0) document.title = "gap";
+    }).observe(bg, { childList: true });
+  });
+  const src = await page.locator("#bg .slide .img").getAttribute("src");
+  await page.getByRole("button", { name: "Next photo" }).click();
+  await expect(page.locator("#bg .slide:last-child .img")).not.toHaveAttribute("src", src ?? "");
+  await settled(page);
+  await expect(page).toHaveTitle("cycle-in");
+});
+
+// Ryan, 2026-12-18, after trying M6: the fade is a choice, and so is one photo a day.
+test("one photo a day, and no fade, when chosen; both are kept on this device", async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 11, 18, 12, 0) });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("./");
+  await addItem(page, "Scales");
+  const dialog = page.getByRole("dialog", { name: "Background" });
+  for (const key of ["landscape-2", "garden-1"]) {
+    await upload(page, key);
+    await dialog.getByRole("button", { name: "Done" }).click();
+    await dialog.getByRole("button", { name: "Close" }).click();
+  }
+  const shownId = (): Promise<string> =>
+    page.evaluate(() => /"id":"([^"]*)"/.exec(localStorage.getItem("cycle-in.backdrop-shown") ?? "")?.[1] ?? "");
+  await page.getByRole("button", { name: "Background…" }).click();
+  await expect(dialog.getByRole("radio", { name: "Each time I open cycle-in" })).toBeChecked();
+  await expect(dialog.getByRole("checkbox", { name: "Fade photos in" })).toBeChecked();
+  await dialog.getByRole("radio", { name: "Once a day" }).check();
+  await dialog.getByRole("checkbox", { name: "Fade photos in" }).uncheck();
+  await expectNoViolations(page);
+  await dialog.getByRole("button", { name: "Close" }).click();
+
+  const today = await shownId();
+  for (let i = 0; i < 3; i++) {
+    await page.reload();
+    await settled(page);
+    expect(await shownId()).toBe(today);
+  }
+  // No fade: every animation the photo layer runs has no length.
+  await page.evaluate(() => {
+    const lengths: unknown[] = [];
+    Reflect.set(window, "fades", lengths);
+    const proto: unknown = Reflect.get(Element.prototype, "animate");
+    if (typeof proto !== "function") throw new Error("no animate");
+    Object.defineProperty(Element.prototype, "animate", {
+      value: function (this: Element, ...args: unknown[]): unknown {
+        const how = args[1];
+        lengths.push(typeof how === "object" && how !== null ? Reflect.get(how, "duration") : how);
+        return Reflect.apply(proto, this, args);
+      },
+    });
+  });
+  // Next photo still changes it, and that one is then today's.
+  await page.getByRole("button", { name: "Next photo" }).click();
+  await settled(page);
+  await expect.poll(() => page.evaluate((): unknown => Reflect.get(window, "fades"))).toEqual([0]);
+  // Turned back on, the next one fades; asking the device for less motion stops that too.
+  const fadeChoice = dialog.getByRole("checkbox", { name: "Fade photos in" });
+  const setFade = async (on: boolean): Promise<void> => {
+    await page.getByRole("button", { name: "Background…" }).click();
+    await fadeChoice.setChecked(on);
+    await dialog.getByRole("button", { name: "Close" }).click();
+  };
+  const fades = (): Promise<unknown> => page.evaluate((): unknown => Reflect.get(window, "fades"));
+  await setFade(true);
+  await page.getByRole("button", { name: "Next photo" }).click();
+  await expect.poll(fades).toEqual([0, 500]);
+  await settled(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByRole("button", { name: "Next photo" }).click();
+  await expect.poll(fades).toEqual([0, 500, 0]);
+  await settled(page);
+  await setFade(false);
+  const next = await shownId();
+  expect(next).not.toBe(today);
+  await page.reload();
+  await settled(page);
+  expect(await shownId()).toBe(next);
+
+  await page.getByRole("button", { name: "Background…" }).click();
+  await expect(dialog.getByRole("radio", { name: "Once a day" })).toBeChecked();
+  await expect(dialog.getByRole("checkbox", { name: "Fade photos in" })).not.toBeChecked();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  // Tomorrow brings another.
+  await page.clock.setSystemTime(new Date(2026, 11, 19, 9, 0));
+  await page.reload();
+  await settled(page);
+  expect(await shownId()).not.toBe(next);
+});

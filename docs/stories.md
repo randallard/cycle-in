@@ -127,7 +127,7 @@ asked how this device should show them.*
 - The export and import flow is made smooth enough to use routinely between a phone and a computer
   (Ryan: *"I really want people to be able to go back and forth between devices"*).
 
-### M6. No white screen before the photo: Proposed 2026-12-18
+### M6. No white screen before the photo: Built 2026-12-18 (options 1 to 3, and 5 as a choice), passed by Ryan
 Ryan, 2026-12-18, after adding a few photos (UAT finding 32): *"when i come back and the background
 switches there's a bright white screen while it does"*.
 
@@ -136,7 +136,11 @@ coming back reloads it, and each open picks another photo (M2). `index.html` has
 and `main.ts` waits for every stored photo before it draws the board, so until the styles arrive the
 browser shows its own white. The dev-server preview makes it longer than production would.
 
-**Options, for Ryan to choose** (1 to 3 together are recommended):
+**Options.** Ryan chose 1 to 3 (*"Yeah lets try that"*), and after trying
+them: *"I like it"*, with the fade as a choice, the dark start *"either way"*, and *"an option to change
+bg only once a day"*. So Background… has **Changing photos on this device**: each time I open cycle-in
+(as before) or once a day, and **Fade photos in** (on unless turned off). "Next photo" works either way,
+and its photo is then that day's. 4 stays open:
 1. **Start dark.** The ground colour, light and dark, in `index.html` itself, with `color-scheme`.
 2. **The list first.** Draw the board once the events are read; the photo follows.
 3. **Fade the photo in** once it's decoded; on a change while open, the old one stays until then.
@@ -144,7 +148,8 @@ browser shows its own white. The dev-server preview makes it longer than product
 4. **A tiny blurred copy first,** sharpening into the photo. More work; only if 1 to 3 feel abrupt.
 5. **Change photo less often,** such as once a day rather than on each open. Doesn't fix the flash.
 
-Try it from a production-style build, so the speed is the real one.
+The board is also laid out for a photo from its first draw (the last open recorded there was one), so
+nothing moves when it arrives.
 
 ### M5. Keep photos (and maybe everything) in step through a private repo: Proposed 2026-12-13
 Ryan, 2026-12-13: *"I would rather put my photos there and have them available on all my devices

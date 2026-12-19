@@ -18,6 +18,9 @@ export default defineConfig({
     ...devices["Desktop Chrome"],
     baseURL: `http://127.0.0.1:${String(PORT)}/cycle-in/`,
     trace: "retain-on-failure",
+    // Story M6's fade redraws the whole screen behind blurred panels, which is slow with no graphics
+    // chip and timed out other tests. The fade's own test turns motion back on.
+    contextOptions: { reducedMotion: "reduce" },
   },
   // The app is dark-first and follows the OS theme, so every check runs in both.
   projects: [

@@ -4,6 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>cycle-in</title>
+    <!-- Story M6: the ground colour before any file has loaded, so opening never flashes white.
+         The same two colours as `--ground` in src/ui/style.css (src/ui/firstpaint.test.ts). -->
+    <meta name="color-scheme" content="dark light" />
+    <style>
+      html { background: #14181d; }
+      @media (prefers-color-scheme: light) { html { background: #eef0f2; } }
+    </style>
   </head>
   <body>
     <div id="app"></div>

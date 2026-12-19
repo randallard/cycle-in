@@ -259,6 +259,8 @@ export function nextPhoto(ids: readonly string[], last: string | undefined, r: n
 export interface Shown {
   readonly id: string;
   readonly day: string;
+  /** There was more than one photo, so "Next photo" is offered from the first draw (story M6). */
+  readonly many?: true;
 }
 
 /** The stored record, if it reads as one. */
@@ -269,10 +271,27 @@ export function parseShown(text: string | null): Shown | undefined {
     if (typeof v !== "object" || v === null) return undefined;
     const id: unknown = Reflect.get(v, "id");
     const day: unknown = Reflect.get(v, "day");
-    return typeof id === "string" && typeof day === "string" ? { id, day } : undefined;
+    if (typeof id !== "string" || typeof day !== "string") return undefined;
+    return Reflect.get(v, "many") === true ? { id, day, many: true } : { id, day };
   } catch {
     return undefined;
   }
+}
+
+/** When the photo changes by itself (M2): at each open, or once a day (Ryan, 2026-12-18). */
+export type ChangeWhen = "open" | "day";
+export const parseChange = (text: string | null | undefined): ChangeWhen => (text === "day" ? "day" : "open");
+
+/** The photo to show on opening. Once a day, today's stays; otherwise another than the last. */
+export function photoOnOpen(
+  ids: readonly string[],
+  last: Shown | undefined,
+  today: string,
+  when: ChangeWhen,
+  rnd: number
+): string | undefined {
+  if (when === "day" && last?.day === today && ids.includes(last.id)) return last.id;
+  return nextPhoto(ids, last?.id, rnd);
 }
 
 // ── the Background dialog's own state (managed position, ADR-1017) ───────────────────────────

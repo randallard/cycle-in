@@ -9,10 +9,9 @@ async function main(): Promise<void> {
   // IndexedDB doesn't exist. First run shows the empty state — no demo
   // seeding anymore now that items can be added in the UI.
   const idb = typeof indexedDB !== "undefined";
+  // Story M1: photos keep a database of their own (ADR-0031). Story M6: the board doesn't wait for them.
+  const backdrop = startBackdrop(idb ? openIndexedDbPhotoStore() : Promise.resolve(createInMemoryPhotoStore()));
   const store = idb ? await openIndexedDbStore() : createInMemoryStore();
-  // Story M1: photos keep a database of their own (ADR-0031).
-  const photos = idb ? await openIndexedDbPhotoStore() : createInMemoryPhotoStore();
-  const backdrop = await startBackdrop(photos);
   const app = document.querySelector<HTMLDivElement>("#app");
   if (app) await startApp(store, app, backdrop);
 }

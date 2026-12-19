@@ -12,6 +12,7 @@ async function device(browser: Browser, info: TestInfo): Promise<Page> {
   // The project's own base address and colour scheme, so each device runs like the rest.
   const { baseURL, colorScheme } = info.project.use;
   const ctx = await browser.newContext({
+    reducedMotion: "reduce",
     ...(baseURL !== undefined ? { baseURL } : {}),
     ...(colorScheme !== undefined ? { colorScheme } : {}),
   });
@@ -77,6 +78,9 @@ test("photos backed up on one device come across to another, which is asked abou
   // Again: nothing added twice, and nothing to ask now that the styles match.
   await dialog(b).getByRole("button", { name: "Close" }).click();
   await importFile(b, path);
+  await expect(dialog(b).getByRole("status")).toHaveText("No new photos. 2 were already here.");
+  // On a busy device the last closing's event can come after the dialog is open again: it's ignored.
+  await dialog(b).evaluate((d) => d.dispatchEvent(new Event("close")));
   await expect(dialog(b).getByRole("status")).toHaveText("No new photos. 2 were already here.");
   await expect(dialog(b).locator(".bgd-ask")).toHaveCount(0);
 
