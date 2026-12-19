@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import type { CycleEvent } from "./events";
 import { reduce } from "./reduce";
-import { actionsUrl, pagesUrl, parseSite, repoUrl, settingsUrl, siteFrom, templateUrl } from "./site";
+import { actionsUrl, buildUrl, pagesUrl, parseSite, repoUrl, settingsUrl, siteFrom, templateUrl } from "./site";
 
 const owner = fc.stringMatching(/^[A-Za-z0-9][A-Za-z0-9-]{0,10}$/);
 const repo = fc.stringMatching(/^[A-Za-z0-9_-][A-Za-z0-9._-]{0,15}$/).filter((r) => r !== "." && r !== "..");
@@ -40,6 +40,7 @@ describe("a site address", () => {
     expect(templateUrl()).toBe("https://github.com/new?template_owner=randallard&template_name=cycle-in-site");
     expect(settingsUrl(s)).toBe("https://github.com/Randallard/my-site/edit/main/site.yaml");
     expect(actionsUrl(s)).toBe("https://github.com/Randallard/my-site/actions");
+    expect(buildUrl(s)).toBe("https://github.com/Randallard/my-site/actions/workflows/ci.yml");
     expect(pagesUrl(s)).toBe("https://randallard.github.io/my-site/");
   });
 });

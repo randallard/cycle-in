@@ -1,6 +1,6 @@
 # Progress & Status
 
-_Last updated: 2026-12-18_
+_Last updated: 2026-12-19_
 
 ## Status / next
 
@@ -8,12 +8,16 @@ _Last updated: 2026-12-18_
 
 **Where things stand (2026-12-14).** On main: Epic M (photos, #89), Epic K's K1 and K2 (backups, #90), Epic W's W4 (the site, in cycle-in-site, #92), and Epic O's core QuickStart with its backup step (O7, #93) and What next? with start an effort and another device (O8–O10, #94). W1 and O11 (start your public site, #95). W2, publish a post (#96, ADR-0042 accepted). W3, photos in a post (#97). W5, share links, in cycle-in-site (its #5, auto-merge on; its ADR-0013 Proposed). Built but not committed: R1, the research notebook, in a stash (`R1 research notebook + 2026-12-14 docs (uncommitted)`), to be discussed with Ryan. Ryan accepted 0031, 0032 and 0041 on 2026-12-14 (0041 supersedes 0024); 0040 (R1, in the stash) stays Proposed for the R1 discussion. W6's first step, email by category as a Feedrabbit link (cycle-in-site #7, its ADR-0014 accepted); Ryan chose no sending service over Buttondown's $18 a month. O13, publish your first post, a new quick start (#101). Next: a first real post in Ryan's own copy of the site (O13 walks it), R1's discussion, then R2 and O12. The `e2e/backup.e2e.ts` flake is fixed (#105, 2026-12-16): the store's `append` now resolves when its transaction commits, so a reload can't lose the write ([journal](journal/2026-12-16-2-backup-e2e-race.md)). Open question to come back to (Ryan, 2026-12-14): the pasted site address and its path, e.g. a `<owner>.github.io` repo served at the root. Ryan's own posts go in his own copy of the template; `cycle-in-site` stays clean. ADR numbers: this session (work-71) has 0040–0044 (0042 used), 7561 released 0036–0039; journals for 2026-12-14 are numbered from 1.
 
-**Now (2026-12-18, evening). Start here.**
-- **In its PR, auto-merge on:** story M6, no white screen before the photo, with the fade as a choice and one photo a day (UAT finding 32), on `m6-no-white-screen`, passed by Ryan 2026-12-18.
-- **Merged and deployed today:** T7 (#124), O14 (#125), and findings 28 to 31 and 33 (#126).
-- **Parked, built but uncommitted, for Ryan's review:** cycle-in-site `site-defaults-from-repo` with `o11-edit-check-edit` (`../cycle-in-wt-o11`); and `e2e-pixel-profile` (the main checkout, ADR-0044 Proposed).
+**Now (2026-12-19). Start here.**
+- **In its PR, auto-merge on:** `o11-edit-check-edit`: the site quick start's edit, check and first build, and the quick starts list before there's a first item. Ryan made a real site with it on 2026-12-19 (`Test-site-2`, from cycle-in-site after its #11) and passed it.
+- **Merged and deployed 2026-12-18:** T7 (#124), O14 (#125), findings 28 to 31 and 33 (#126), and M6, no white screen before the photo (#128).
+- **Parked, built but uncommitted, for Ryan's review:** `e2e-pixel-profile` (the main checkout, ADR-0044 Proposed).
 - **Then:** queue item 6, W10 (its ADR first). The whole queue is in [the UAT notes](uat/2026-12-17-phone-run.md#the-queue-easiest-first).
 - **Dependencies:** #116 (fast-check v5) was failing CI when last looked at, auto-merge off; #41 (sbom-action) is open too, auto-merge off. Neither looked into.
+
+**2026-12-18 (7): the quick starts before there's a first item** ([journal](journal/2026-12-18-7-quick-starts-on-an-empty-board.md)), on `o11-edit-check-edit`, passed by Ryan. An empty board shows What next?, and the welcome has Show me the quick starts. **Next:** W10 (its ADR first).
+
+**2026-12-18 (6): O11, start the first build** ([journal](journal/2026-12-18-6-o11-start-the-first-build.md)), same branch, passed by Ryan. A new site whose owner keeps the repo defaults has no commit to start a build, so Your site is on its way links to Run workflow. cycle-in-site's side is merged (its #11).  Tried with a real new site, 2026-12-19 ([journal](journal/2026-12-19-1-a-real-new-site.md)).
 
 **2026-12-18 (5): M6 built, no white screen before the photo** ([journal](journal/2026-12-18-5-m6-no-white-screen.md)), on `m6-no-white-screen`, passed by Ryan, PR opened with auto-merge. **Next:** queue item 6, W10 (its ADR first).
 
@@ -32,6 +36,8 @@ _Last updated: 2026-12-18_
 **2026-12-17 (8): History's filter fits a phone** ([journal](journal/2026-12-17-8-history-filter-fits-a-phone.md)), PR #118 after Ryan passed it on his phone: the "show" menu shrinks to the row instead of taking its longest option's width (UAT finding 21). T5 (remove a Done from History, ADR-0047) merged as #117. **Next:** the queue in [the UAT notes](uat/2026-12-17-phone-run.md), one at a time: item 2, the focus page keeps today's done items. Parked reviews: cycle-in-site `site-defaults-from-repo` + `o11-edit-check-edit`, and `e2e-pixel-profile`.
 
 **2026-12-17 (7): T5, remove a Done from History** ([journal](journal/2026-12-17-7-t5-remove-a-done-from-history.md), [ADR-0047](adr/0047-a-done-can-be-removed-from-history-after-the-fact.md), Accepted), on `history-remove-done` (worktree `../cycle-in-wt-h13`), for Ryan's review on his phone. The Entries gear (⚙) offers Remove a Done…, which shows Remove… on each Done with a confirm in the row; it retracts exactly what that Done wrote. **Next:** the queue in [the UAT notes](uat/2026-12-17-phone-run.md), one at a time: the focus page keeps today's done items. Parked reviews: cycle-in-site `site-defaults-from-repo` + `o11-edit-check-edit`, and `e2e-pixel-profile`.
+
+**2026-12-17 (6): O11, edit, check, edit again** ([journal](journal/2026-12-17-6-o11-edit-check-edit.md)), on `o11-edit-check-edit` (worktree `../cycle-in-wt-o11`), passed by Ryan 2026-12-19. Name your site explains site.yaml, the repo defaults and how to edit a line; Your site is on its way adds Check it, change it with Edit site.yaml again. Goes with cycle-in-site's `site-defaults-from-repo`. **Next:** the review queue in the day's UAT notes (on `phone-run-fixes`).
 
 **2026-12-17 (5): ADR-0046 accepted; quick starts move with features** ([journal](journal/2026-12-17-5-adr-0046-accepted-and-quick-starts-rule.md)). ADR-0035 and ADR-0042 superseded by it in part; W11 Accepted. New rule in `CLAUDE.md` (Ryan): a change to anything a quick start walks updates that quick start in the same branch, and stories name the quick starts they touch. **Next:** W11 (with O11 and O13), W10 with its own ADR (with O13).
 

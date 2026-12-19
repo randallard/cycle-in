@@ -710,6 +710,8 @@ I like, and see which I've done.*
   kept sources).
 - It shows **both** at the end of the core QuickStart and **on the board**, where it stays until
   it's dismissed or everything on it is done. The QuickStart menu always has it too.
+- **Before there's a first item too** (Ryan, 2026-12-18): an empty board shows it under the first-run
+  buttons, and the QuickStart's welcome has **Show me the quick starts**, straight to the list.
 - A finished quick start is ticked. Where the log can tell (an effort exists, a site address is set,
   research is published), the tick is derived from it. Where it can't (the other device), it's this
   device's setting in `localStorage`, as K1's plan is. Dismissing the card is a setting too.

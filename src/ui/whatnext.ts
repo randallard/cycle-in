@@ -1,6 +1,6 @@
 // Story O8's What next? card, and story O10's quick start for moving to another device (pure HTML).
 import type { Site } from "../core/site";
-import { actionsUrl, pagesUrl, repoUrl, settingsUrl, templateUrl } from "../core/site";
+import { actionsUrl, buildUrl, pagesUrl, repoUrl, settingsUrl, templateUrl } from "../core/site";
 import type { ItemState } from "../core/types";
 import type { DeviceStep, PostStep, SiteStep, WhatNextEntry } from "../core/whatnext";
 import { esc } from "./format";
@@ -64,12 +64,15 @@ function siteInner(step: SiteStep, opts: DeviceOpts): string {
       return `
         <h2>Start your public site</h2>
         <p>A site of your own on GitHub Pages, for the things you choose to share from cycle-in: posts, pages for each item, and feeds people can follow.</p>
+        <p>Don't worry about getting the details right. The title, your name and the words about it are all easy to change later, so just get started.</p>
         <p class="qs-hint">Best on a computer. It needs a free GitHub account (<a href="https://github.com/signup" target="_blank" rel="noopener noreferrer">make one</a>). cycle-in never holds a password or a key for it.</p>
         <p class="qs-actions">${qbtn("next", "Next", true)}</p>`;
     case "template":
       return `
         <h2>Make your site's repo</h2>
         <p>GitHub opens a copy of the cycle-in-site template for you to name. A short name works best, like <b>my-cycle-in</b>; it becomes part of your site's address. Leave it public, then press <b>Create repository</b>.</p>
+        <p>If you fill in <b>Description</b>, it becomes the line about your site.</p>
+        <p class="qs-hint">Any name will do for now. Your site's title can be changed whenever you like. You can rename the repo too, but that changes your site's address, so it's easiest before you share it.</p>
         <p class="qs-actions">${ghLink(templateUrl(), "Open the template on GitHub")}${qbtn("next", "Done, next")}</p>`;
     case "pages":
       return `
@@ -91,16 +94,27 @@ function siteInner(step: SiteStep, opts: DeviceOpts): string {
     case "settings":
       return `
         <h2>Name your site</h2>
-        <p>Its title, your name and a line about it are in <b>site.yaml</b>. GitHub's editor opens on it; change what you like and press <b>Commit changes</b>.</p>
+        <p>Your site's title, your name and a line about it are in <b>site.yaml</b>. Any it leaves out come from your repo: its name is the title and its <b>About</b> text is the line about it. If those suit you, there's nothing to edit: press <b>Done, next</b>.</p>
+        <ol class="qs-steps">
+          <li>Open <b>site.yaml</b> on GitHub.</li>
+          <li>On the line to change (<b>title</b>, <b>author</b> or <b>description</b>), take the <b>#</b> off the front if there is one, then change the text after the colon.</li>
+          <li>Press <b>Commit changes</b>. Each commit rebuilds your site.</li>
+        </ol>
+        <p class="qs-hint">Next you'll see your site. If something's not right, come back here with <b>← Back</b> and edit again, as often as you like.</p>
         <p class="qs-actions">${s !== undefined ? ghLink(settingsUrl(s), "Edit site.yaml on GitHub") : ""}${qbtn("next", "Done, next")}</p>`;
     case "ready":
       return `
         <h2>Your site is on its way</h2>
-        <p>GitHub builds it after each change, in a few minutes. It will be at:</p>
+        <p>If you changed site.yaml, it's already building. If you didn't, start the first build: open <b>CI</b> on GitHub, press <b>Run workflow</b>, then the green <b>Run workflow</b>.</p>
+        ${s !== undefined ? `<p><a href="${esc(buildUrl(s))}" target="_blank" rel="noopener noreferrer">Start the first build on GitHub</a></p>` : ""}
+        <p>It takes a few minutes. Your site will be at:</p>
         <p>${s !== undefined ? `<a href="${esc(pagesUrl(s))}" target="_blank" rel="noopener noreferrer">${esc(pagesUrl(s))}</a>` : ""}</p>
         <p class="qs-hint">Until the first build finishes, that address shows GitHub's <b>404</b> page. That's expected. You can watch the build on GitHub: when the newest run there has a green tick, reload your site.</p>
         ${s !== undefined ? `<p><a href="${esc(actionsUrl(s))}" target="_blank" rel="noopener noreferrer">Watch it build on GitHub</a></p>` : ""}
-        <p class="qs-hint">After that, each item's page has <b>Publish…</b> to put a post on it.</p>
+        <h3>Check it, change it</h3>
+        <p>Once it's up, look it over. To change the title, your name or the line about it, edit site.yaml again; the site rebuilds after each commit, in a few minutes.</p>
+        ${s !== undefined ? `<p><a href="${esc(settingsUrl(s))}" target="_blank" rel="noopener noreferrer">Edit site.yaml again</a></p>` : ""}
+        <p class="qs-hint">After that, each item's page has <b>Publish…</b> to put a post on it. This quick start stays on <b>What next?</b> with <b>Again</b>, to come back to naming your site later.</p>
         <p class="qs-actions">${qbtn("finish", "Done", true)}</p>`;
   }
 }

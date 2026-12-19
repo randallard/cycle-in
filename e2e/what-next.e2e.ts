@@ -62,7 +62,7 @@ test("another device: back up here, the steps for there, then it's ticked and th
   });
   await page.clock.install({ time: new Date("2026-12-14T10:00:00") });
   await page.goto("./");
-  await expect(board(page)).toHaveCount(0); // nothing in rotation yet
+  await expect(board(page)).toHaveCount(1); // on an empty board too
   await addItem(page);
   // K1's question is on the board too; this is about the card.
   await board(page).getByRole("button", { name: "Start: Use it on another device" }).click();
@@ -199,12 +199,14 @@ test("start your public site: the template, Pages, the address into the log, sit
 
   await expect(heading(page)).toHaveText("Start your public site");
   await expect(card(page)).toContainText("needs a free GitHub account");
+  await expect(card(page)).toContainText("easy to change later");
   await noViolations(page);
   await choose(page, "Next");
   await expect(heading(page)).toHaveText("Make your site's repo");
   const template = card(page).getByRole("link", { name: "Open the template on GitHub" });
   await expect(template).toHaveAttribute("href", "https://github.com/new?template_owner=randallard&template_name=cycle-in-site");
   await expect(template).toHaveAttribute("target", "_blank");
+  await expect(card(page)).toContainText("Any name will do for now");
   await noViolations(page);
   await choose(page, "Done, next");
   await expect(heading(page)).toHaveText("Turn on Pages");
@@ -230,7 +232,24 @@ test("start your public site: the template, Pages, the address into the log, sit
     "href",
     "https://github.com/someone/my-cycle-in/actions"
   );
+  // With nothing edited there's no commit to start a build, so this starts it.
+  await expect(card(page).getByRole("link", { name: "Start the first build on GitHub" })).toHaveAttribute(
+    "href",
+    "https://github.com/someone/my-cycle-in/actions/workflows/ci.yml"
+  );
+  // Check it, change it: edit site.yaml again from here, or go back to the naming step and forth.
+  await expect(card(page).getByRole("link", { name: "Edit site.yaml again" })).toHaveAttribute(
+    "href",
+    "https://github.com/someone/my-cycle-in/edit/main/site.yaml"
+  );
   await noViolations(page);
+  await page.locator(".quickstart nav").getByRole("button", { name: "← Back" }).click();
+  await expect(heading(page)).toHaveText("Name your site");
+  await expect(card(page)).toContainText("take the # off the front");
+  await expect(card(page)).toContainText("edit again, as often as you like");
+  await noViolations(page);
+  await choose(page, "Done, next");
+  await expect(heading(page)).toHaveText("Your site is on its way");
   await choose(page, "Done");
   await expect(status(page)).toHaveText("Your public site: done. It's at https://someone.github.io/my-cycle-in/");
 
