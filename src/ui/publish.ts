@@ -1,10 +1,11 @@
 // Story W2 (ADR-0042): publishing an item or a check-in as a post on your public site. A form, then
 // a preview of exactly what goes public, then GitHub's editor holding the post; cycle-in records it
 // once you say it's committed. Pure HTML.
-import type { PublishedPost } from "../core/types";
+import type { PublishedPost, SavedPost } from "../core/types";
 import type { Site } from "../core/site";
 import { postUrl } from "../core/site";
 import { MAX_ALT, MAX_BODY, MAX_IMAGES, MAX_TITLE } from "../core/post";
+import { dayKey } from "../core/time";
 import { esc } from "./format";
 
 export interface PublishFields {
@@ -18,8 +19,9 @@ export interface PublishFields {
 export interface PublishPhoto {
   /** Its id in this device's own store (ADR-0050). */
   id: string;
-  blob: Blob;
-  /** An object URL for the thumbnail and the Save link. */
+  /** Absent when the post came from another device and its photos haven't yet (ADR-0051). */
+  blob?: Blob;
+  /** An object URL for the thumbnail and the Save link; empty with no picture. */
   url: string;
   alt: string;
 }
@@ -35,6 +37,13 @@ export interface PublishUi {
   atTop?: boolean;
   /** What the form held when it opened; absent once it has been brought back. */
   start?: PublishFields;
+  /** And its photos then, as `photosKey` has them. */
+  startPhotos?: string;
+  /** Story W10: the saved post this is a change to. */
+  postId?: string;
+  /** Story W10: asking "Delete this saved post?", or saving it now. */
+  askDelete?: boolean;
+  saving?: boolean;
   /** What it's about: an item, or (ADR-0049) a category. */
   itemId?: string;
   category?: string;
@@ -69,13 +78,16 @@ function photosEdit(p: PublishUi): string {
     .map(
       (ph, i) => `
         <div class="pub-photo">
-          <img src="${esc(ph.url)}" alt="" />
-          <label>What photo ${String(i + 1)} shows <input type="text" name="alt-${String(i)}" data-photo="${esc(ph.url)}" maxlength="${String(MAX_ALT)}" value="${esc(ph.alt)}" required /></label>
+          ${ph.blob === undefined ? `<span class="pub-missing">not on this device</span>` : `<img src="${esc(ph.url)}" alt="" />`}
+          <label>What photo ${String(i + 1)} shows <input type="text" name="alt-${String(i)}" data-photo="${esc(ph.id)}" maxlength="${String(MAX_ALT)}" value="${esc(ph.alt)}" required /></label>
           <button type="button" class="do small" data-action="publish-photo-remove" data-n="${String(i)}" aria-label="Remove photo ${String(i + 1)}">Remove</button>
         </div>`
     )
     .join("");
   const busy = p.reading !== undefined ? `<p class="sub" role="status">Cleaning ${String(p.reading)} ${p.reading === 1 ? "photo" : "photos"}…</p>` : "";
+  const missing = p.photos.some((ph) => ph.blob === undefined)
+    ? `<p class="sub">Photos marked “not on this device” are on the one you saved this post on. Back up photos there (under <b>Background…</b>) and import that file here, or remove them from the post.</p>`
+    : "";
   const add =
     p.photos.length < MAX_IMAGES
       ? `<label class="pub-add">Add photos <input type="file" accept="image/*" multiple data-pub-photos /></label>`
@@ -84,36 +96,39 @@ function photosEdit(p: PublishUi): string {
     <fieldset class="pub-photos">
       <legend>Photos</legend>
       <p class="sub">Each photo is redrawn on this device before anything leaves it, which takes out its location and every other hidden detail.</p>
-      ${rows}${busy}${add}
+      ${rows}${missing}${busy}${add}
     </fieldset>`;
 }
+
+/** The photos of a post as one value, to tell whether they've changed. */
+export const photosKey = (photos: readonly { id: string; alt: string }[]): string => JSON.stringify(photos.map((p) => [p.id, p.alt]));
 
 /** Story W13: whether there's anything in it to lose. */
 export const touched = (p: PublishUi): boolean => {
   const s = p.start;
   const f = p.fields;
   return (
-    s === undefined || p.stage === "preview" || p.photos.length > 0 || p.reading !== undefined ||
+    s === undefined || p.stage === "preview" || photosKey(p.photos) !== (p.startPhotos ?? "[]") || p.reading !== undefined ||
     f.title !== s.title || f.tags !== s.tags || f.video !== s.video || f.notes !== s.notes
   );
 };
 
 /** Story W13: on other pages, the post being written is a line away. */
-export function unfinishedHtml(what: string): string {
+export function unfinishedHtml(what: string, saved: boolean): string {
   return `
     <section class="panel unfinished" aria-label="Unfinished post">
-      <p>Your post about “${esc(what)}” isn't finished. It's kept on this device.</p>
-      <p class="pub-actions">${btn("publish-continue", "Continue", true)}${btn("publish-cancel", "Discard")}</p>
+      <p>${saved ? `Your changes to the saved post about “${esc(what)}” aren't finished. They're` : `Your post about “${esc(what)}” isn't finished. It's`} kept on this device.</p>
+      <p class="pub-actions">${btn("publish-continue", "Continue", true)}${btn("publish-keep", saved ? "Save changes" : "Save for later")}${btn("publish-cancel", saved ? "Discard changes" : "Discard")}</p>
     </section>`;
 }
 
 /** Story W13: one post at a time; starting another asks about the first. */
-export function oneAtATimeHtml(current: string, next: string): string {
+export function oneAtATimeHtml(current: string, next: string, saved: boolean): string {
   return `
     <section class="panel publish" aria-labelledby="pub-title">
       <header><h2 id="pub-title">You have an unfinished post</h2></header>
       <p>It's about “${esc(current)}”, and it's kept on this device. There's room for one at a time.</p>
-      <p class="pub-actions">${btn("publish-continue", "Continue that one", true)}${btn("publish-replace", `Discard it, and write about “${next}”`)}${btn("publish-ask-cancel", "Cancel")}</p>
+      <p class="pub-actions">${btn("publish-continue", "Continue that one", true)}${btn("publish-keep-replace", `Save it, and go on to “${next}”`)}${btn("publish-replace", `${saved ? "Discard its changes" : "Discard it"}, and go on to “${next}”`)}${btn("publish-ask-cancel", "Cancel")}</p>
     </section>`;
 }
 
@@ -122,27 +137,35 @@ const btn = (action: string, label: string, primary = false): string =>
 
 export function publishHtml(p: PublishUi, site: Site | undefined, what: string): string {
   const err = p.error !== "" ? `<p class="status error" role="alert">${esc(p.error)}</p>` : "";
-  if (site === undefined) {
-    return `
-      <section class="panel publish" aria-labelledby="pub-title">
-        <header><h2 id="pub-title">Publish ${esc(what)}</h2></header>
-        <p>Posts go on your public site, and you haven't started one yet. It takes about 15 minutes, best on a computer.</p>
-        <p class="pub-actions"><button type="button" class="do primary" data-action="whatnext-start" data-qsid="site">Start your public site</button>${btn("publish-cancel", "Cancel")}</p>
-      </section>`;
-  }
-  if (p.stage === "edit" || p.preview === undefined) {
+  if (site === undefined || p.stage === "edit" || p.preview === undefined) {
     const f = p.fields;
+    const saved = p.postId !== undefined;
+    const keep = btn("publish-keep", saved ? "Save changes" : site === undefined ? "Save" : "Save for later", site === undefined);
+    const hint =
+      site === undefined
+        ? "Save it to publish later, or just for you. To publish, you'll need a public site: about 15 minutes, best on a computer."
+        : `Nothing is public until you commit it on GitHub. Preview shows exactly what will be. ${saved ? "It's saved, not published, and can stay that way." : "Or save it to publish later, or just for you."}`;
+    const first =
+      site === undefined
+        ? `${keep}<button type="button" class="do" data-action="whatnext-start" data-qsid="site">Start your public site</button>`
+        : `<button class="do primary" type="submit">Preview</button>${keep}`;
+    const actions =
+      p.askDelete === true
+        ? `<div class="pub-delete" role="group" aria-labelledby="pub-del">
+            <p id="pub-del"><b>Delete this saved post?</b> It goes from your lists, and its photos from this device. Its words stay in cycle-in's log and in your backups, as everything you log does.</p>
+            <p class="pub-actions">${btn("publish-delete", "Delete it")}${btn("publish-delete-keep", "Keep it")}</p></div>`
+        : `<p class="pub-actions">${first}${saved ? btn("publish-delete-ask", "Delete…") : ""}${btn("publish-cancel", saved ? "Close" : "Cancel")}</p>`;
     return `
       <section class="panel publish" aria-labelledby="pub-title">
-        <header><h2 id="pub-title">Publish ${esc(what)}</h2></header>
-        <p class="sub">Nothing is public until you commit it on GitHub. Next you'll see exactly what will be. What you write is kept on this device until you publish or cancel.</p>
+        <header><h2 id="pub-title">Post about ${esc(what)}</h2></header>
+        <p class="sub">${hint}</p>
         <form data-form="publish" data-key="${esc(p.key)}" class="pub-form">
           <label>Title <input type="text" name="title" maxlength="${String(MAX_TITLE)}" value="${esc(f.title)}" required /></label>
           <label>Tags <input type="text" name="tags" value="${esc(f.tags)}" placeholder="comma, separated (optional)" /></label>
           <label>Video <input type="url" name="video" value="${esc(f.video)}" placeholder="https://… (optional)" /></label>
           ${photosEdit(p)}
           <label>Notes <textarea name="notes" rows="5" maxlength="${String(MAX_BODY)}" placeholder="What you did, what you noticed (Markdown works)">${esc(f.notes)}</textarea></label>
-          <p class="pub-actions"><button class="do primary" type="submit">Preview</button>${btn("publish-cancel", "Cancel")}</p>
+          ${actions}
         </form>
         ${err}
       </section>`;
@@ -162,7 +185,7 @@ export function publishHtml(p: PublishUi, site: Site | undefined, what: string):
           ? "GitHub opens with the post filled in. Press <b>Commit changes</b> there, then come back."
           : "This post is too long to carry in a link. Copy it, open GitHub's editor, paste it in, and press <b>Commit changes</b>."
       }</p>
-      <p class="pub-actions">${open}${btn("publish-done", "I've committed it")}${btn("publish-edit", "Edit")}${btn("publish-cancel", "Cancel")}</p>
+      <p class="pub-actions">${open}${btn("publish-done", "I've committed it")}${btn("publish-edit", "Edit")}${btn("publish-keep", p.postId !== undefined ? "Save changes" : "Save for later")}${btn("publish-cancel", p.postId !== undefined ? "Close" : "Cancel")}</p>
       <p class="sub">After you commit, it's on your site in a minute or two, at ${esc(postUrl(site, v.dir))}</p>
       ${err}
     </section>`;
@@ -205,9 +228,31 @@ function photoPreview(p: PublishUi, v: NonNullable<PublishUi["preview"]>, site: 
           <p>Add all ${n} files together, then press <b>Commit changes</b>. The site needs the post and its photos in the same commit.</p></li>
         <li>Come back here and press <b>I've committed it</b>.</li>
       </ol>
-      <p class="pub-actions">${btn("publish-done", "I've committed it")}${btn("publish-edit", "Edit")}${btn("publish-cancel", "Cancel")}</p>
+      <p class="pub-actions">${btn("publish-done", "I've committed it")}${btn("publish-edit", "Edit")}${btn("publish-keep", p.postId !== undefined ? "Save changes" : "Save for later")}${btn("publish-cancel", p.postId !== undefined ? "Close" : "Cancel")}</p>
       <p class="sub">After you commit, it's on your site in a minute or two, at ${esc(postUrl(site, v.dir))}</p>
       ${p.error !== "" ? `<p class="status error" role="alert">${esc(p.error)}</p>` : ""}
+    </section>`;
+}
+
+/** Story W10: the saved posts about an item or a category, newest first; opening one goes to the form. */
+export function savedHtml(posts: readonly SavedPost[]): string {
+  if (posts.length === 0) return "";
+  const rows = [...posts]
+    .reverse()
+    .map((p) => {
+      const title = p.title === "" ? "(no title yet)" : p.title;
+      const n = p.photos.length;
+      const day = dayKey(new Date(p.at));
+      return `<li><span class="when mono">${esc(day)}</span> <span class="what">${esc(title)}</span>${n > 0 ? ` <span class="amount">${String(n)} ${n === 1 ? "photo" : "photos"}</span>` : ""} <button class="do small" data-action="saved-open" data-post="${esc(p.id)}" aria-label="Open the saved post ${esc(title)}, ${esc(day)}">open</button></li>`;
+    })
+    .join("");
+  const photos = posts.some((p) => p.photos.length > 0)
+    ? `<p class="sub">The words are in your regular backup. The photos go in the photos backup. <button class="do small" data-action="open-background">Photos backup…</button></p>`
+    : "";
+  return `
+    <section class="panel saved-posts" aria-labelledby="saved-title">
+      <header><h2 id="saved-title">saved posts</h2><span class="sub">not published</span></header>
+      <ul class="detlog">${rows}</ul>${photos}
     </section>`;
 }
 

@@ -1240,23 +1240,29 @@ condition of using it.*
 - The app itself stays where it is; the splash is a separate page, so nobody's links to the app
   change.
 
-### W10. Save a post for later, or just for me: Proposed 2026-12-17
+### W10. Save a post for later, or just for me: Built 2026-12-19, passed by Ryan ([ADR-0051](adr/0051-a-saved-post-is-in-the-log-and-its-photos-in-the-photos-backup.md), Accepted)
 *As Ryan, I want to write a post when it happens and publish it later, or keep it in cycle-in
 without publishing it at all.*
 - Ryan, 2026-12-17 (UAT on his phone, writing a post about walking Beatrice): *"I don't want to
   publish now… i want to create the post and publish it later or be able to just save it for myself
   in cycle-in"*.
-- **Save** beside Publish, on the publish form and on its preview. A saved post keeps everything:
+- **Save for later** beside Preview, on the form and on the preview itself. A saved post keeps everything:
   title, notes, tags, and its photos (already cleaned, as W3 does).
-- **Saved posts show on the item's page**, under "on your site" as *saved, not published*. Opening
+- **Saved posts show on the item's page**, in a panel of their own marked *not published*. Opening
   one goes back to the form: change it, publish it, keep it, or delete it.
 - **"Just for me" is a saved post that's never published.** Nothing about it is public, and it
   leaves the device only in backups.
-- Open points, for its ADR: the post's text goes in the event log (so it syncs and is backed up
-  like a check-in); its photos go in the photos database, as M1's do, and are backed up with M4's
-  photo backups; editing a saved post is a new event, so History shows it.
-- **Quick starts:** O13 (publish your first post) offers **Save for later** beside Publish, and
-  says a saved post can stay just for you.
+- **Category posts (W12) are the same,** on the category's focus page.
+- **It works before there's a public site.** Save needs none; the form also offers to start one.
+- **The item page's button becomes "Create a post…"**, as History has it, since a post needn't be
+  published.
+- **Starting a post while another is unfinished (W13)** also offers to save the first one.
+- **Where it's kept:** the words in the log, so in every data backup; the photos in the photos backup.
+  Delete takes it off every list, and says its words stay in the log.
+- **A saved post needn't be complete:** no title, or a photo not yet described, can wait until it's
+  published.
+- **Quick starts:** O13 (publish your first post) says **Save for later** keeps a post, and that it can
+  stay just for you; its form has the button. O11's last screen names **Create a post…**.
 
 ### W11. Publish in one tap: Accepted 2026-12-17 ([ADR-0046](adr/0046-publish-in-one-tap-with-an-optional-key-scoped-to-the-site-repo.md), Accepted)
 *As Ryan, I want Publish to put the post and its photos on my site without saving files and going

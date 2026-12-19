@@ -29,17 +29,26 @@ export interface PhotoRecord {
   readonly jpeg?: string;
 }
 
+/** Story W10 (ADR-0051): a saved post's photo, by the id the post knows it by. Apart from the
+ * backgrounds, and not counted in their limit. */
+export interface PostPhotoRecord {
+  readonly id: string;
+  readonly jpeg: string;
+}
+
 export interface PhotosFile {
   /** The exporting device's style, only so import can ask (M4). */
   readonly style?: BackdropStyle;
   readonly photos: readonly PhotoRecord[];
+  /** Absent from files made before story W10, and ignored by copies older than it. */
+  readonly postPhotos: readonly PostPhotoRecord[];
   /** Records in the file that couldn't be used. */
   readonly skipped: number;
 }
 
 /** The file's text. Photos in the order given; the caller passes them oldest first. */
-export function serializePhotos(photos: readonly PhotoRecord[], style: BackdropStyle, exportedAt: string): string {
-  return JSON.stringify({ format: PHOTOS_FORMAT, photosVersion: PHOTOS_VERSION, exportedAt, style, photos });
+export function serializePhotos(photos: readonly PhotoRecord[], style: BackdropStyle, exportedAt: string, postPhotos: readonly PostPhotoRecord[] = []): string {
+  return JSON.stringify({ format: PHOTOS_FORMAT, photosVersion: PHOTOS_VERSION, exportedAt, style, photos, ...(postPhotos.length > 0 ? { postPhotos } : {}) });
 }
 
 /** Which kind of cycle-in file a parsed JSON value is, by its `format`. */
@@ -88,6 +97,11 @@ export function creditOf(v: unknown): Credit | undefined {
   };
 }
 
+const jpegOf = (o: object): string | undefined => {
+  const j = text(o, "jpeg");
+  return j !== undefined && j.length % 4 === 0 && BASE64.test(j) ? j : undefined;
+};
+
 /** One record, or undefined if it can't be used: no id or size, or neither a picture nor a link. */
 export function recordOf(v: unknown): PhotoRecord | undefined {
   if (typeof v !== "object" || v === null) return undefined;
@@ -95,8 +109,7 @@ export function recordOf(v: unknown): PhotoRecord | undefined {
   const width = positive(v, "width");
   const height = positive(v, "height");
   if (id === undefined || width === undefined || height === undefined) return undefined;
-  const j = text(v, "jpeg");
-  const jpeg = j !== undefined && j.length % 4 === 0 && BASE64.test(j) ? j : undefined;
+  const jpeg = jpegOf(v);
   const link = web(v, "link");
   if (jpeg === undefined && link === undefined) return undefined;
   const s: unknown = Reflect.get(v, "subject");
@@ -147,7 +160,16 @@ export function parsePhotos(raw: string): PhotosFile {
       photos.push(p);
     }
   }
-  return { ...(style !== undefined ? { style } : {}), photos, skipped };
+  const ofPosts: unknown = Reflect.get(json, "postPhotos");
+  const postPhotos: PostPhotoRecord[] = [];
+  for (const r of Array.isArray(ofPosts) ? ofPosts : []) {
+    const o: unknown = r;
+    const id = typeof o === "object" && o !== null ? text(o, "id") : undefined;
+    const jpeg = typeof o === "object" && o !== null ? jpegOf(o) : undefined;
+    if (id === undefined || jpeg === undefined || postPhotos.some((p) => p.id === id)) skipped++;
+    else postPhotos.push({ id, jpeg });
+  }
+  return { ...(style !== undefined ? { style } : {}), photos, postPhotos, skipped };
 }
 
 export interface Merge<T extends { readonly id: string }> {
@@ -178,15 +200,14 @@ export function mergePhotos<T extends { readonly id: string }>(here: readonly st
 
 /** What a set of photos looks like, for "changed since the last backup": which photos, and where
  * each one's subject is. Derived, never stored as a flag that could drift. */
-export function photosFingerprint(photos: readonly { readonly id: string; readonly subject: Subject }[]): string {
-  return [...photos]
-    .map((p) => `${p.id}@${p.subject.x.toFixed(3)},${p.subject.y.toFixed(3)}`)
+export function photosFingerprint(photos: readonly { readonly id: string; readonly subject: Subject }[], postPhotoIds: readonly string[] = []): string {
+  return [...photos.map((p) => `${p.id}@${p.subject.x.toFixed(3)},${p.subject.y.toFixed(3)}`), ...postPhotoIds.map((id) => `post:${id}`)]
     .sort()
     .join("|");
 }
 
 /** Whether the photos have changed since they were last backed up (`backedUp`, the fingerprint
- * then, if ever). No photos and no backup is nothing to back up. */
+ * then, if ever). Saved posts' photos count (ADR-0051). No photos and no backup is nothing to back up. */
 export function photosChanged(now: string, backedUp: string | undefined): boolean {
   return backedUp === undefined ? now !== "" : now !== backedUp;
 }

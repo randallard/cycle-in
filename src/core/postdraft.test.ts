@@ -5,6 +5,7 @@ import { parseDraft, serializeDraft, type SavedDraft } from "./postdraft";
 const draft: fc.Arbitrary<SavedDraft> = fc
   .record(
     {
+      postId: fc.string(),
       itemId: fc.string(),
       category: fc.string(),
       entryId: fc.string(),

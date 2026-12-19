@@ -9,6 +9,8 @@ export interface DraftFields {
 }
 
 export interface SavedDraft {
+  /** The saved post it's a change to (ADR-0051), if any. */
+  postId?: string;
   itemId?: string;
   category?: string;
   entryId?: string;
@@ -33,6 +35,7 @@ export function parseDraft(stored: string | undefined): SavedDraft | undefined {
   } catch {
     return undefined;
   }
+  const postId = text(get(v, "postId"));
   const itemId = text(get(v, "itemId"));
   const category = text(get(v, "category"));
   const entryId = text(get(v, "entryId"));
@@ -49,6 +52,7 @@ export function parseDraft(stored: string | undefined): SavedDraft | undefined {
   const dir = text(get(get(v, "previewed"), "dir"));
   const date = text(get(get(v, "previewed"), "date"));
   return {
+    ...(postId !== undefined ? { postId } : {}),
     ...(itemId !== undefined ? { itemId } : {}),
     ...(category !== undefined ? { category } : {}),
     ...(entryId !== undefined ? { entryId } : {}),

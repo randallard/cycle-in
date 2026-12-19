@@ -134,6 +134,8 @@ export function itemHistory(events: readonly CycleEvent[], state: State): ItemRo
       case "category-labeled":
       case "category-renamed":
       case "site-set": // W1: about the person's site, not an item
+      case "post-saved": // W10 (ADR-0051): listed on its item's or category's page, as saved posts
+      case "post-deleted":
       case "post-published": // W2: shown on the item's page as its posts, not as a change
         break;
       default:

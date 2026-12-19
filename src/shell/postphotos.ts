@@ -1,10 +1,11 @@
-/** Story W13 (ADR-0050): the photos of the post being written, already cleaned, so they're still
- * there if the phone drops the page. A database of their own, never in the log or a backup. */
+/** The photos of posts, already cleaned: the one being written (story W13, ADR-0050), so they're
+ * still there if the phone drops the page, and saved ones (story W10, ADR-0051). A database of their
+ * own, never in the log; saved posts' photos go in the photos backup. */
 export interface PostPhotoStore {
   put(id: string, blob: Blob): Promise<void>;
   get(id: string): Promise<Blob | undefined>;
-  /** Remove every photo but these. */
-  keepOnly(ids: ReadonlySet<string>): Promise<void>;
+  ids(): Promise<string[]>;
+  remove(ids: readonly string[]): Promise<void>;
 }
 
 const STORE = "photos";
@@ -34,10 +35,9 @@ export async function openPostPhotoStore(dbName = "cycle-in-post-photos"): Promi
       const v: unknown = await done(tx("readonly").get(id));
       return v instanceof Blob ? v : undefined;
     },
-    keepOnly: async (ids) => {
-      for (const k of await done(tx("readonly").getAllKeys())) {
-        if (typeof k !== "string" || !ids.has(k)) await done(tx("readwrite").delete(k));
-      }
+    ids: async () => (await done(tx("readonly").getAllKeys())).filter((k) => typeof k === "string"),
+    remove: async (ids) => {
+      for (const id of ids) await done(tx("readwrite").delete(id));
     },
   };
 }

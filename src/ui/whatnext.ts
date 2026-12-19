@@ -114,7 +114,7 @@ function siteInner(step: SiteStep, opts: DeviceOpts): string {
         <h3>Check it, change it</h3>
         <p>Once it's up, look it over. To change the title, your name or the line about it, edit site.yaml again; the site rebuilds after each commit, in a few minutes.</p>
         ${s !== undefined ? `<p><a href="${esc(settingsUrl(s))}" target="_blank" rel="noopener noreferrer">Edit site.yaml again</a></p>` : ""}
-        <p class="qs-hint">After that, each item's page has <b>Publish…</b> to put a post on it. This quick start stays on <b>What next?</b> with <b>Again</b>, to come back to naming your site later.</p>
+        <p class="qs-hint">After that, each item's page has <b>Create a post…</b> to put one on it. This quick start stays on <b>What next?</b> with <b>Again</b>, to come back to naming your site later.</p>
         <p class="qs-actions">${qbtn("finish", "Done", true)}</p>`;
   }
 }
@@ -136,7 +136,7 @@ function postInner(_step: PostStep, opts: DeviceOpts): string {
   return `
     <h2>Publish your first post</h2>
     <p>A post is one of your items, or one check-in, on your site${site !== undefined ? ` at <a href="${esc(pagesUrl(site))}" target="_blank" rel="noopener noreferrer">${esc(pagesUrl(site))}</a>` : ""}. You'll see exactly what goes public before anything does, and nothing is published until you commit it on GitHub.</p>
-    <p class="qs-hint">Each item's page also has <b>Publish…</b>, and each check-in with a note or a link has <b>publish</b>, whenever you want another. On History, the gear's <b>Create a post…</b> starts one from anything you've logged.</p>
+    <p class="qs-hint">Not ready to publish? <b>Save for later</b> keeps a post on its item's page, and it can stay just for you. Each item's page has <b>Create a post…</b>, and each check-in with a note or a link has <b>create post</b>, whenever you want another. On History, the gear's <b>Create a post…</b> starts one from anything you've logged.</p>
     <h3>What's it about?</h3>
     ${choices}`;
 }

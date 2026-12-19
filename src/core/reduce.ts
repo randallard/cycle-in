@@ -1,3 +1,4 @@
+import { foldSavedPosts } from "./savedpost";
 import type { CycleEvent } from "./events";
 import { compareEvents } from "./events";
 import type { LogEntryState, State } from "./types";
@@ -267,6 +268,9 @@ export function reduce(events: readonly CycleEvent[]): State {
         }
         break;
       }
+      case "post-saved":
+      case "post-deleted":
+        break; // folded together below (ADR-0051)
       case "site-set": {
         const repo: unknown = e.repo;
         if (repo === undefined || typeof repo === "string") siteRepos.push(repo);
@@ -290,6 +294,9 @@ export function reduce(events: readonly CycleEvent[]): State {
   state.removedEntries = all.filter((x) => removed.has(x.id));
   // Renames are aliases: everything reads an old category name as the current one (ADR-0025).
   state.categories = buildCategories(categoryEvents);
+  const { savedPosts, droppedPostPhotos } = foldSavedPosts(ordered);
+  state.savedPosts = savedPosts;
+  state.droppedPostPhotos = droppedPostPhotos;
   const site = siteFrom(siteRepos);
   if (site !== undefined) state.site = site;
   if (Object.keys(state.categories.alias).length > 0) {

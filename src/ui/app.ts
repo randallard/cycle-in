@@ -17,15 +17,16 @@ import type { Visit } from "../core/visits";
 import { deriveVisits, visitedToday } from "../core/visits";
 import type { Period } from "../core/rollup";
 import { dayKey, fromDayKey, isDayKey } from "../core/time";
-import type { BvStep, Cadence, ItemState, LogEntryState, State } from "../core/types";
+import type { BvStep, Cadence, ItemState, LogEntryState, SavedPost, State } from "../core/types";
 import { CADENCE_KINDS, isCadenceKind } from "../core/types";
 import { newId } from "../shell/ids";
 import type { Guide, QuickStartId, WhatNextSettings } from "../core/whatnext";
 import { DEVICE_STEPS, POST_STEPS, QUICK_STARTS, SITE_STEPS, parseWhatNext, postCandidates, showWhatNext, whatNext } from "../core/whatnext";
 import { parseSite, pagesUrl, postUrl } from "../core/site";
 import { guideHtml, whatNextHtml, type WhatNextPlace } from "./whatnext";
-import { oneAtATimeHtml, postsHtml, publishHtml, touched, unfinishedHtml, type PublishUi } from "./publish";
+import { oneAtATimeHtml, photosKey, postsHtml, publishHtml, savedHtml, touched, unfinishedHtml, type PublishPhoto, type PublishUi } from "./publish";
 import { parseDraft, serializeDraft } from "../core/postdraft";
+import { samePost } from "../core/savedpost";
 import type { PostPhotoStore } from "../shell/postphotos";
 import { readPhoto } from "../shell/images";
 import { IMAGE_SIDE, MAX_IMAGES, checkDraft, fitsInLink, imageFile, itemSlugFor, localIso, newFileUrl, postDir, postMarkdown, uploadUrl } from "../core/post";
@@ -87,7 +88,7 @@ interface UiState {
   /** Story W12: choosing what to post about, from the same gear. */
   histPosting?: boolean;
   /** Story W13: another post was asked for while one is unfinished. */
-  publishAsk?: { about: PostAbout; place: string; entryId?: string; row?: string };
+  publishAsk?: { about: PostAbout; place: string; entryId?: string; row?: string; saved?: string };
   /** The item whose Done button shows a tick for a moment after a Done, by the button itself. */
   doneFlash?: string;
   /** The step whose "practise on a loop" form is open (story C2). */
@@ -690,7 +691,8 @@ export async function startApp(
     const posts = state.posts.filter((p) => p.itemId === undefined && p.category !== undefined && within.has(currentName(state.categories, p.category)));
     const model = histWith(historyModel(state, cats, "year", "all", now, 1, deriveVisits(events), ui.histAll === true, ui.histKind, itemHistory(events, state), within));
     model.of = cat;
-    return `${entriesHtml(model)}${postsHtml(posts, state.site)}`;
+    const saved = state.savedPosts.filter((p) => p.itemId === undefined && p.category !== undefined && within.has(currentName(state.categories, p.category)));
+    return `${fromSaved() ? publishPanel() : ""}${savedHtml(saved)}${entriesHtml(model)}${postsHtml(posts, state.site)}`;
   }
 
   /** The gear's choices, on whichever list is showing. */
@@ -699,7 +701,7 @@ export async function startApp(
     if (ui.histMenu === true) model.menuOpen = true;
     if (ui.histRemoving === true) model.removing = true;
     if (ui.histPosting === true) model.posting = true;
-    const form = publishPanel();
+    const form = fromSaved() ? "" : publishPanel();
     if (form !== "") model.writing = { row: (ui.publishAsk ?? ui.publish)?.row ?? "", form };
     return model;
   }
@@ -1233,7 +1235,7 @@ export async function startApp(
           : ` <button class="do small" data-action="edit-entry" data-entry="${esc(l.id)}" aria-label="Edit ${esc(entryWhat(l))}">edit</button>${
               // Story W2: a check-in with something to say can be its own post.
               l.link !== undefined || l.notes !== undefined
-                ? ` <button class="do small" data-action="publish-open" data-item="${esc(item.id)}" data-entry="${esc(l.id)}" aria-label="Publish ${esc(entryWhat(l))}">publish</button>`
+                ? ` <button class="do small" data-action="publish-open" data-item="${esc(item.id)}" data-entry="${esc(l.id)}" aria-label="Create post about ${esc(entryWhat(l))}">create post</button>`
                 : ""
             }${state.posts.some((p) => p.entryId === l.id) ? ` <span class="chip">published</span>` : ""}`
       }</li>`;
@@ -1370,7 +1372,7 @@ export async function startApp(
             <button class="do" data-action="open-log" data-item="${esc(item.id)}">Log time…</button>
             <button class="do" data-action="open-cadence" data-item="${esc(item.id)}">Change cadence…</button>
             <button class="do" data-action="open-category" data-item="${esc(item.id)}">Change category…</button>
-            <button class="do" data-action="publish-open" data-item="${esc(item.id)}">Publish…</button>
+            <button class="do" data-action="publish-open" data-item="${esc(item.id)}">Create a post…</button>
             ${archiveVerb}
           </div>
           ${doneMenuFor(item)}
@@ -1378,6 +1380,7 @@ export async function startApp(
           ${verbsFor(item)}
         </section>
         ${publishPanel()}
+        ${savedHtml(state.savedPosts.filter((p) => p.itemId === item.id))}
         ${postsHtml(state.posts.filter((p) => p.itemId === item.id), state.site)}
         ${stepsPanel(item)}
         <section class="panel">
@@ -1424,15 +1427,22 @@ export async function startApp(
     const p = ui.publish;
     const ask = ui.publishAsk;
     if (p !== undefined && ask?.place === location.hash)
-      return oneAtATimeHtml(postAbout(p)?.name ?? "something else", "item" in ask.about ? ask.about.item.name : ask.about.category);
+      return oneAtATimeHtml(postAbout(p)?.name ?? "something else", "item" in ask.about ? ask.about.item.name : ask.about.category, p.postId !== undefined);
     return p?.place === location.hash && p.atTop !== true ? publishForm(p) : "";
+  }
+
+  /** Story W10: whether the form or its question was opened from a focus page's saved posts, which it
+   * then shows above, not in the list of entries. */
+  function fromSaved(): boolean {
+    const ask = ui.publishAsk;
+    return ask !== undefined ? ask.saved !== undefined : ui.publish?.postId !== undefined && ui.publish.row === undefined;
   }
 
   /** Story W13: the top of every page: the post brought back here, or a line to it from elsewhere. */
   function publishTop(): string {
     const p = ui.publish;
     if (p === undefined) return "";
-    if (p.place !== location.hash) return unfinishedHtml(postAbout(p)?.name ?? "something");
+    if (p.place !== location.hash) return unfinishedHtml(postAbout(p)?.name ?? "something", p.postId !== undefined);
     return p.atTop === true && ui.publishAsk === undefined ? publishForm(p) : "";
   }
 
@@ -1479,6 +1489,7 @@ export async function startApp(
     const site = state.site;
     const about = postAbout(p);
     if (site === undefined || about === undefined) return undefined;
+    if (p.photos.some((ph) => ph.blob === undefined)) return "Some of this post's photos aren't on this device. Import them, or remove them from the post.";
     const c = checkDraft({
       title: p.fields.title,
       item: about.slug,
@@ -1542,7 +1553,136 @@ export async function startApp(
     postKept = false;
     dropKey(POST_DRAFT_KEY);
     history.scrollRestoration = "auto";
-    void postPhotos?.then((s) => s?.keepOnly(new Set())).catch(() => undefined);
+  }
+
+  /** Stories W10 and W13: which posts' photos this device holds. */
+  const photosHere = new Set<string>();
+  async function putPostPhoto(id: string, blob: Blob): Promise<void> {
+    const s = await postPhotos;
+    if (s === undefined) throw new Error("This browser can't keep photos.");
+    await s.put(id, blob);
+    photosHere.add(id);
+  }
+  function removePostPhotos(ids: readonly string[]): void {
+    for (const id of ids) photosHere.delete(id);
+    if (ids.length > 0) void postPhotos?.then((s) => s?.remove(ids)).catch(() => undefined);
+  }
+  /** Those of a post being let go of, unless a saved post has them. */
+  function unsavedPhotos(ids: readonly string[]): string[] {
+    const saved = new Set(state.savedPosts.flatMap((x) => x.photos.map((ph) => ph.id)));
+    return ids.filter((id) => !saved.has(id));
+  }
+  /** Story W10: let go of photos whose posts were published or deleted here or on another device, but
+   * not those of a post being written, in this tab or another. Photos of posts this device doesn't
+   * know yet stay: the photos file may be imported before the log. */
+  function tidyPostPhotos(): void {
+    const inUse = new Set([...(ui.publish?.photos ?? []), ...(parseDraft(readKey(POST_DRAFT_KEY))?.photos ?? [])].map((x) => x.id));
+    removePostPhotos(state.droppedPostPhotos.filter((id) => photosHere.has(id) && !inUse.has(id)));
+  }
+
+  /** A post's photos from this device; one that isn't here comes back without its picture. */
+  async function readPostPhotos(list: readonly { id: string; alt: string }[]): Promise<PublishPhoto[]> {
+    const s = await postPhotos?.catch(() => undefined);
+    const out: PublishPhoto[] = [];
+    for (const k of list) {
+      const blob = await s?.get(k.id).catch(() => undefined);
+      out.push(blob !== undefined ? { id: k.id, blob, url: URL.createObjectURL(blob), alt: k.alt } : { id: k.id, url: "", alt: k.alt });
+    }
+    return out;
+  }
+
+  const writing = (): boolean => ui.publish !== undefined;
+
+  /** Story W10: open a saved post in the form, or ask about the one that's unfinished. */
+  async function openSaved(s: SavedPost): Promise<void> {
+    const item = s.itemId !== undefined ? state.items[s.itemId] : undefined;
+    const category = s.category !== undefined ? currentName(state.categories, s.category) : undefined;
+    const about = item !== undefined ? { item } : category !== undefined ? { category } : undefined;
+    if (about === undefined) return;
+    const place = location.hash;
+    if (ui.publish !== undefined) {
+      if (ui.publish.postId === s.id) {
+        // It's the unfinished one: show it here.
+        delete ui.publish.row;
+        delete ui.publish.atTop;
+        ui.publish.place = place;
+      } else ui.publishAsk = { about, place, saved: s.id };
+    } else {
+      const photos = await readPostPhotos(s.photos);
+      if (writing() || location.hash !== place) {
+        for (const ph of photos) if (ph.url !== "") URL.revokeObjectURL(ph.url);
+        return;
+      }
+      const fields = { title: s.title, tags: s.tags.join(", "), video: s.video ?? "", notes: s.notes };
+      ui.publish = {
+        key: newId(),
+        place,
+        postId: s.id,
+        ...(item !== undefined ? { itemId: item.id } : { category: category ?? "" }),
+        ...(s.entryId !== undefined ? { entryId: s.entryId } : {}),
+        stage: "edit",
+        fields,
+        start: fields,
+        startPhotos: photosKey(photos),
+        photos,
+        error: "",
+      };
+    }
+    render();
+    root.querySelector<HTMLElement>(".publish input, .publish button.primary")?.focus();
+  }
+
+  /** Go on to what was asked for while another post was unfinished. */
+  function openAsked(ask: NonNullable<UiState["publishAsk"]>): void {
+    if (ask.saved === undefined) {
+      openPublish(ask.about, ask.entryId, ask.row);
+      return;
+    }
+    const s = state.savedPosts.find((x) => x.id === ask.saved);
+    if (s !== undefined) void openSaved(s);
+    else render();
+  }
+
+  /** Story W10 (ADR-0051): keep the post in the log, its photos on this device. Whether it's saved. */
+  async function keepPost(): Promise<boolean> {
+    const p = ui.publish;
+    if (p === undefined || p.saving === true) return false;
+    keepPublishForm();
+    const fail = (why: string): false => {
+      p.error = why;
+      if (p.place === location.hash && ui.publishAsk === undefined) render();
+      else say(why, true);
+      return false;
+    };
+    if (p.reading !== undefined) return fail("The photos are still being cleaned. Save again in a moment.");
+    const was = p.postId !== undefined ? state.savedPosts.find((x) => x.id === p.postId) : undefined;
+    const video = p.fields.video.trim();
+    const post = {
+      ...(p.itemId !== undefined ? { itemId: p.itemId } : { category: p.category ?? GENERAL }),
+      ...(p.entryId !== undefined ? { entryId: p.entryId } : {}),
+      title: p.fields.title.trim(),
+      tags: p.fields.tags.split(",").map((x) => x.trim()).filter((x) => x !== ""),
+      ...(video !== "" ? { video } : {}),
+      notes: p.fields.notes.replace(/\r\n/g, "\n"),
+      photos: p.photos.map((ph) => ({ id: ph.id, alt: ph.alt.trim() })),
+    };
+    if (was === undefined || !samePost(was, post)) {
+      p.saving = true;
+      try {
+        // Kept as they were added, but a saved post can't count on that having worked.
+        for (const ph of p.photos) if (ph.blob !== undefined) await putPostPhoto(ph.id, ph.blob);
+        await dispatch({ kind: "post-saved", postId: was?.id ?? newId(), ...post });
+      } catch {
+        return fail("This device couldn't keep the post, so it isn't saved. It may be short of space.");
+      } finally {
+        delete p.saving;
+      }
+    }
+    dropPublish();
+    tidyPostPhotos();
+    const about = postAbout(p);
+    say(`Saved, not published. It's under saved posts on ${about?.name ?? "its item"}'s ${p.itemId !== undefined ? "page" : "focus page"}.`);
+    return true;
   }
 
   /** Story W13 (ADR-0050): keep the post being written on this device, as it stands. */
@@ -1557,6 +1697,7 @@ export async function startApp(
     writeKey(
       POST_DRAFT_KEY,
       serializeDraft({
+        ...(p.postId !== undefined ? { postId: p.postId } : {}),
         ...(p.itemId !== undefined ? { itemId: p.itemId } : {}),
         ...(p.category !== undefined ? { category: p.category } : {}),
         ...(p.entryId !== undefined ? { entryId: p.entryId } : {}),
@@ -1573,16 +1714,18 @@ export async function startApp(
   async function restorePublish(): Promise<void> {
     const d = parseDraft(readKey(POST_DRAFT_KEY));
     const photos = await postPhotos?.catch(() => undefined);
-    void photos?.keepOnly(new Set(d?.photos.map((x) => x.id))).catch(() => undefined);
+    for (const id of (await photos?.ids().catch(() => [])) ?? []) photosHere.add(id);
+    tidyPostPhotos();
     if (d === undefined || (d.itemId !== undefined && state.items[d.itemId] === undefined)) return;
     if (d.previewed !== undefined && state.posts.some((x) => x.dir === d.previewed?.dir)) return; // recorded since
     postKept = true;
-    const { photos: kept, previewed, ...rest } = d;
+    const { photos: kept, previewed, postId, ...rest } = d;
+    // Published or deleted on another device since, what's being written here is a post of its own.
+    const still = postId !== undefined && state.savedPosts.some((x) => x.id === postId);
     const p: PublishUi = { ...rest, key: newId(), place: location.hash, atTop: true, stage: "edit", photos: [], error: "" };
-    for (const k of kept) {
-      const blob = await photos?.get(k.id).catch(() => undefined);
-      if (blob !== undefined) p.photos.push({ id: k.id, blob, url: URL.createObjectURL(blob), alt: k.alt });
-    }
+    if (still) p.postId = postId;
+    // A saved post's missing photo may be on another device, so it keeps its place.
+    p.photos = (await readPostPhotos(kept)).filter((ph) => still || ph.blob !== undefined);
     if (p.photos.length < kept.length) p.error = "Some of this post's photos couldn't be brought back. Add them again.";
     const preview = previewed !== undefined && p.error === "" ? makePreview(p, previewed) : undefined;
     ui.publish = typeof preview === "object" ? { ...p, stage: "preview", preview } : p;
@@ -1593,7 +1736,8 @@ export async function startApp(
     const p = ui.publish;
     if (p === undefined) return;
     dropFiles(p);
-    for (const ph of p.photos) URL.revokeObjectURL(ph.url);
+    for (const ph of p.photos) if (ph.url !== "") URL.revokeObjectURL(ph.url);
+    removePostPhotos(unsavedPhotos(p.photos.map((ph) => ph.id)));
     // Chosen from a list: that's finished too.
     delete ui.histPosting;
     delete ui.publishAsk;
@@ -1614,7 +1758,7 @@ export async function startApp(
     p.fields = { title: val("title"), tags: val("tags"), video: val("video"), notes: val("notes") };
     // By photo, not by place: one may have just been removed.
     for (const el of form.querySelectorAll<HTMLInputElement>("input[data-photo]")) {
-      const ph = p.photos.find((x) => x.url === el.dataset["photo"]);
+      const ph = p.photos.find((x) => x.id === el.dataset["photo"]);
       if (ph !== undefined) ph.alt = el.value;
     }
   }
@@ -1634,7 +1778,7 @@ export async function startApp(
         const ph = await readPhoto(f, IMAGE_SIDE);
         if (ui.publish !== p) return;
         const id = newId();
-        void postPhotos?.then((s) => s?.put(id, ph.blob)).catch(() => undefined);
+        void putPostPhoto(id, ph.blob).catch(() => undefined);
         p.photos.push({ id, blob: ph.blob, url: URL.createObjectURL(ph.blob), alt: "" });
       } catch (e) {
         p.error = e instanceof Error ? e.message : "That file isn't a photo this browser can read.";
@@ -1861,6 +2005,7 @@ export async function startApp(
         added++;
       }
       state = reduce(events);
+      tidyPostPhotos();
       say(`imported ${String(added)} new of ${String(incoming.length)} in the backup`);
     } catch (err) {
       say(
@@ -2311,7 +2456,41 @@ export async function startApp(
         const ask = ui.publishAsk;
         if (ask === undefined) break;
         dropPublish();
-        openPublish(ask.about, ask.entryId, ask.row);
+        openAsked(ask);
+        break;
+      }
+      case "publish-keep":
+        void keepPost();
+        break;
+      case "publish-keep-replace": {
+        const ask = ui.publishAsk;
+        if (ask === undefined) break;
+        void keepPost().then((ok) => {
+          if (ok) openAsked(ask);
+        });
+        break;
+      }
+      case "saved-open": {
+        const s = state.savedPosts.find((x) => x.id === target.dataset["post"]);
+        if (s === undefined) break;
+        closeForms();
+        void openSaved(s);
+        break;
+      }
+      case "publish-delete-ask":
+      case "publish-delete-keep":
+        if (ui.publish === undefined) break;
+        ui.publish.askDelete = action === "publish-delete-ask";
+        render();
+        root.querySelector<HTMLElement>(`.publish [data-action="${action === "publish-delete-ask" ? "publish-delete-keep" : "publish-delete-ask"}"]`)?.focus({ preventScroll: true });
+        break;
+      case "publish-delete": {
+        const postId = ui.publish?.postId;
+        if (postId === undefined) break;
+        dropPublish();
+        ui.status = "Deleted. Its words stay in the log and in your backups.";
+        ui.statusError = false;
+        void dispatch({ kind: "post-deleted", postId }).then(tidyPostPhotos);
         break;
       }
       case "publish-ask-cancel":
@@ -2320,8 +2499,11 @@ export async function startApp(
         render();
         break;
       case "publish-cancel":
-        dropPublish();
-        say("Nothing published.");
+        {
+          const saved = ui.publish?.postId !== undefined;
+          dropPublish();
+          say(saved ? "Closed. The saved post is as you last saved it." : "Nothing published.");
+        }
         break;
       case "publish-photo-remove": {
         const p = ui.publish;
@@ -2329,7 +2511,10 @@ export async function startApp(
         if (p === undefined || !Number.isInteger(n)) break;
         keepPublishForm();
         const [gone] = p.photos.splice(n, 1);
-        if (gone !== undefined) URL.revokeObjectURL(gone.url);
+        if (gone !== undefined) {
+          if (gone.url !== "") URL.revokeObjectURL(gone.url);
+          removePostPhotos(unsavedPhotos([gone.id]));
+        }
         render();
         break;
       }
@@ -2337,7 +2522,7 @@ export async function startApp(
         const v = ui.publish?.preview;
         const p = ui.publish;
         if (v?.files === undefined || p === undefined) break;
-        const blobs = [new File([v.markdown], "index.md", { type: "text/markdown" }), ...p.photos.map((ph, i) => new File([ph.blob], imageFile(i + 1), { type: "image/jpeg" }))];
+        const blobs = [new File([v.markdown], "index.md", { type: "text/markdown" }), ...p.photos.flatMap((ph, i) => (ph.blob !== undefined ? [new File([ph.blob], imageFile(i + 1), { type: "image/jpeg" })] : []))];
         // On a phone, the share sheet saves them all at once; elsewhere, one download each.
         if (typeof navigator.canShare === "function" && navigator.canShare({ files: blobs })) {
           void navigator.share({ files: blobs }).catch(() => undefined);
@@ -2385,7 +2570,8 @@ export async function startApp(
           title: v.title,
           item: about?.slug ?? slugify(v.title),
           ...(p.entryId !== undefined ? { entryId: p.entryId } : {}),
-        });
+          ...(p.postId !== undefined ? { postId: p.postId } : {}),
+        }).then(tidyPostPhotos);
         break;
       }
       case "whatnext-show":
@@ -2968,6 +3154,21 @@ export async function startApp(
     render();
   });
 
+  // Story W10 (ADR-0051): saved posts' photos go in the photos backup, which the backdrop writes.
+  backdrop?.usePostPhotos({
+    ids: () => [...new Set(state.savedPosts.flatMap((p) => p.photos.map((ph) => ph.id)))].filter((id) => photosHere.has(id)),
+    get: async (id) => (await postPhotos)?.get(id),
+    wants: (id) => !photosHere.has(id) && !state.droppedPostPhotos.includes(id),
+    add: async (id, blob) => {
+      await putPostPhoto(id, blob);
+      const ph = ui.publish?.photos.find((x) => x.id === id);
+      if (ph !== undefined && ph.blob === undefined) {
+        ph.blob = blob;
+        ph.url = URL.createObjectURL(blob);
+      }
+    },
+    added: render,
+  });
   await restorePublish();
   render();
 }
