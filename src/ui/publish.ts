@@ -234,8 +234,10 @@ function photoPreview(p: PublishUi, v: NonNullable<PublishUi["preview"]>, site: 
     </section>`;
 }
 
-/** Story W10: the saved posts about an item or a category, newest first; opening one goes to the form. */
-export function savedHtml(posts: readonly SavedPost[]): string {
+/** Story W10: the saved posts about an item or a category, newest first. A tap anywhere on a row
+ * opens it in the form; its title is the button, for the keyboard and screen readers.
+ * `aboutOf` (story W14): on the page with all of them, what each is about, and its page. */
+export function savedHtml(posts: readonly SavedPost[], aboutOf?: (p: SavedPost) => { name: string; href: string } | undefined): string {
   if (posts.length === 0) return "";
   const rows = [...posts]
     .reverse()
@@ -243,7 +245,9 @@ export function savedHtml(posts: readonly SavedPost[]): string {
       const title = p.title === "" ? "(no title yet)" : p.title;
       const n = p.photos.length;
       const day = dayKey(new Date(p.at));
-      return `<li><span class="when mono">${esc(day)}</span> <span class="what">${esc(title)}</span>${n > 0 ? ` <span class="amount">${String(n)} ${n === 1 ? "photo" : "photos"}</span>` : ""} <button class="do small" data-action="saved-open" data-post="${esc(p.id)}" aria-label="Open the saved post ${esc(title)}, ${esc(day)}">open</button></li>`;
+      const about = aboutOf?.(p);
+      const on = about !== undefined ? ` <span class="about">about <a href="${esc(about.href)}">${esc(about.name)}</a></span>` : "";
+      return `<li data-saved-row><span class="when mono">${esc(day)}</span> <span class="what"><button class="savedlink" data-action="saved-open" data-post="${esc(p.id)}" aria-label="Open the saved post ${esc(title)}, ${esc(day)}">${esc(title)}</button>${on}</span>${n > 0 ? ` <span class="amount">${String(n)} ${n === 1 ? "photo" : "photos"}</span>` : ""}</li>`;
     })
     .join("");
   const photos = posts.some((p) => p.photos.length > 0)

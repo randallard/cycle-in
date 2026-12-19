@@ -12,10 +12,12 @@ _Last updated: 2026-12-19_
 - **Merged and deployed 2026-12-19:** posts from anything in History, a history on each focus page, and an unfinished post kept on the device (#131; W12, T8, W13).
 - **Merged and deployed 2026-12-19:** the site quick start and the quick starts list before a first item (#129), tried with a real new site, `Test-site-2`; and an Android phone in the e2e suite, with the backup help page's code block (#130, ADR-0044, Accepted).
 - **Merged and deployed 2026-12-18:** T7 (#124), O14 (#125), findings 28 to 31 and 33 (#126), and M6, no white screen before the photo (#128).
-- **In its PR, auto-merge on, passed by Ryan:** `saved-posts` (`../cycle-in-wt-filter`): W10, save a post for later, or just for me ([ADR-0051](adr/0051-a-saved-post-is-in-the-log-and-its-photos-in-the-photos-backup.md), Accepted). The whole queue is in [the UAT notes](uat/2026-12-17-phone-run.md#the-queue-easiest-first).
+- **Merged and deployed 2026-12-19:** W10, save a post for later, or just for me (#132, [ADR-0051](adr/0051-a-saved-post-is-in-the-log-and-its-photos-in-the-photos-backup.md)).
+- **In its PR, auto-merge on, passed by Ryan:** `all-saved-posts`: W14, every saved post from a link on the board, and a tap on a row opens it.
+- **Next: W11,** publish in one tap (story W11, [ADR-0046](adr/0046-publish-in-one-tap-with-an-optional-key-scoped-to-the-site-repo.md), both Accepted). The whole queue is in [the UAT notes](uat/2026-12-17-phone-run.md#the-queue-easiest-first).
 - **Dependencies:** #116 (fast-check v5) was failing CI when last looked at, auto-merge off; #41 (sbom-action) is open too, auto-merge off. Neither looked into.
 
-**2026-12-19 (4): W10, save a post for later, or just for me** ([journal](journal/2026-12-19-4-w10-saved-posts.md), [ADR-0051](adr/0051-a-saved-post-is-in-the-log-and-its-photos-in-the-photos-backup.md)), on `saved-posts`, passed by Ryan. **Next:** all saved posts from the board (Ryan asked), then W11 (publish in one tap).
+**2026-12-19 (4): W10, save a post for later, or just for me** ([journal](journal/2026-12-19-4-w10-saved-posts.md), [ADR-0051](adr/0051-a-saved-post-is-in-the-log-and-its-photos-in-the-photos-backup.md)), on `saved-posts`, passed by Ryan (#132). W14, all of them from the board, is on `all-saved-posts`. **Next:** W11 (publish in one tap).
 
 **2026-12-19 (3): posts from History, and a history on each focus page** ([journal](journal/2026-12-19-3-posts-from-history-and-focus-history.md), [ADR-0049](adr/0049-a-post-can-be-about-a-category.md), Accepted), on `posts-from-history`, passed by Ryan. An unfinished post is kept on the device too ([ADR-0050](adr/0050-an-unfinished-post-is-kept-on-this-device-only.md)). **Next:** W10 (its ADR first).
 

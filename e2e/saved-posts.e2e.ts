@@ -276,3 +276,54 @@ test("a post about a category is on its focus page, and opens in sight without s
   await expect(pub(page).getByLabel("Notes")).toHaveValue("A good month.");
   await expect(pub(page).getByRole("heading")).toBeInViewport();
 });
+
+// Story W14 (Ryan, 2026-12-19): "a way to see all saved posts from the Home Screen".
+test("every saved post is a tap from the board, says what it's about, and opens there", async ({ browser }, info) => {
+  const page = await device(browser, info);
+  await addItem(page, "Cello");
+  await addItem(page, "Viola");
+  const link = page.locator(".top nav").getByRole("link", { name: /^Saved posts/ });
+  await expect(link).toHaveCount(0);
+  for (const [item, title] of [["Cello", "New bow"], ["Viola", "Old strings"]] as const) {
+    await page.getByRole("link", { name: item, exact: true }).click();
+    await page.getByRole("button", { name: "Create a post…" }).click();
+    await pub(page).getByLabel("Title").fill(title);
+    await pub(page).getByRole("button", { name: "Save", exact: true }).click();
+    await expect(saved(page)).toContainText(title);
+    await page.getByRole("link", { name: "← board" }).click();
+  }
+  await expect(link).toHaveText("Saved posts (2)");
+  await noViolations(page);
+  await link.click();
+  await expect(saved(page).locator("li .what")).toHaveText(["Old strings about Viola", "New bow about Cello"]);
+  await noViolations(page);
+  // A tap anywhere on the row opens it, not only on its title; the keyboard has the title.
+  await expect(saved(page).getByRole("button", { name: "open", exact: true })).toHaveCount(0);
+  await saved(page).locator("li", { hasText: "New bow" }).locator(".when").click();
+  await expect(pub(page).getByLabel("Title")).toHaveValue("New bow");
+  await expect(pub(page).getByRole("heading")).toBeInViewport();
+  await noViolations(page);
+
+  // Dropped by the phone part way: it comes back here.
+  await pub(page).getByLabel("Title").fill("New bow, at last");
+  await page.reload();
+  await expect(pub(page).getByLabel("Title")).toHaveValue("New bow, at last");
+  await pub(page).getByRole("button", { name: "Save changes" }).click();
+  await expect(saved(page).locator("li .what")).toHaveText(["New bow, at last about Cello", "Old strings about Viola"]);
+  await saved(page).getByRole("button", { name: /^Open the saved post Old strings/ }).press("Enter");
+  await expect(pub(page).getByLabel("Title")).toHaveValue("Old strings");
+  await pub(page).getByRole("button", { name: "Close" }).click();
+  await saved(page).getByRole("link", { name: "Viola" }).click();
+  await expect(page).toHaveURL(/#item\//);
+  await page.goBack();
+  for (let left = 2; left > 0; left--) {
+    await expect(saved(page).locator("li")).toHaveCount(left);
+    await saved(page).getByRole("button", { name: /^Open the saved post/ }).first().click();
+    await pub(page).getByRole("button", { name: "Delete…" }).click();
+    await pub(page).getByRole("button", { name: "Delete it" }).click();
+  }
+  await expect(page.locator(".board")).toContainText("No saved posts.");
+  await noViolations(page);
+  await page.getByRole("link", { name: "← board" }).click();
+  await expect(link).toHaveCount(0);
+});
