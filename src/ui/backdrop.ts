@@ -10,12 +10,14 @@ import {
   frostFor,
   shiftCss,
   ANY_TONE,
+  parseChange,
   parseStyle,
+  photoOnOpen,
   nextPhoto,
   parseShown,
   subjectAt,
 } from "../core/backdrop";
-import type { BackdropStyle, DialogAction, DialogState, Subject } from "../core/backdrop";
+import type { BackdropStyle, ChangeWhen, DialogAction, DialogState, Subject } from "../core/backdrop";
 import type { PhotoRecord } from "../core/photobundle";
 import {
   EMAIL_SAFE_BYTES,
@@ -71,6 +73,15 @@ const STYLE_HINT: Record<BackdropStyle, string> = {
 };
 const NUDGE = 0.05;
 const SHOWN_KEY = "cycle-in.backdrop-shown";
+/** This device's choices: when the photo changes by itself, and "off" when it shouldn't fade in. */
+const CHANGE_KEY = "cycle-in.backdrop-change";
+const FADE_KEY = "cycle-in.backdrop-fade";
+const CHANGE_LABEL: Record<ChangeWhen, string> = {
+  open: "Each time I open cycle-in",
+  day: "Once a day",
+};
+/** Story M6: how long a photo takes to fade in. */
+const FADE_MS = 500;
 /** How often an open app checks whether the day has changed (story M2). */
 const DAY_CHECK_MS = 60_000;
 
@@ -103,12 +114,21 @@ function readStyle(): BackdropStyle {
   }
 }
 
-export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
+/** Story M6: returns at once, so the board never waits for the photos; they load behind it. */
+export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
   const html = document.documentElement;
-  let photos: StoredPhoto[] = [...(await store.all())];
+  const store: PhotoStore = {
+    all: async () => (await opening).all(),
+    put: async (p) => (await opening).put(p),
+    remove: async (id) => (await opening).remove(id),
+  };
+  let photos: StoredPhoto[] = [];
+  let loaded = false;
   let style = readStyle();
   /** Whether this device has ever chosen a style (M4's question offers all three if not). */
   let styleChosen = read(STYLE_KEY) !== undefined;
+  let change = parseChange(read(CHANGE_KEY));
+  let fade = read(FADE_KEY) !== "off";
   let backedUp = read(BACKED_UP_KEY);
   let ds: DialogState = DIALOG_START;
   const urls = new Map<string, string>();
@@ -121,9 +141,14 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
   function show(id: string | undefined, now = new Date()): void {
     shown = id;
     shownDay = dayKey(now);
+  }
+  /** Record what's showing, for the next open. Never before the photos are read: until then, what
+   * the last open recorded is all there is to go on. */
+  function remember(): void {
+    if (!loaded) return;
     try {
-      if (id === undefined) localStorage.removeItem(SHOWN_KEY);
-      else localStorage.setItem(SHOWN_KEY, JSON.stringify({ id, day: shownDay }));
+      if (shown === undefined) localStorage.removeItem(SHOWN_KEY);
+      else localStorage.setItem(SHOWN_KEY, JSON.stringify({ id: shown, day: shownDay, ...(photos.length > 1 ? { many: true } : {}) }));
     } catch {
       /* private mode: it holds until the page closes */
     }
@@ -133,15 +158,7 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
     show(nextPhoto(photos.map((p) => p.id), shown, Math.random()));
   }
   const current = (): StoredPhoto | undefined => photos.find((p) => p.id === shown);
-  {
-    let last: string | undefined;
-    try {
-      last = parseShown(localStorage.getItem(SHOWN_KEY))?.id;
-    } catch {
-      last = undefined;
-    }
-    show(nextPhoto(photos.map((p) => p.id), last, Math.random()));
-  }
+  const last = parseShown(read(SHOWN_KEY) ?? null);
 
   const srcOf = (p: StoredPhoto): string => {
     if (p.blob === undefined) return p.link ?? "";
@@ -157,56 +174,102 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
   const layer = document.createElement("div");
   layer.id = "bg";
   layer.setAttribute("aria-hidden", "true");
-  layer.innerHTML = `<img class="fill" alt="" /><img class="img" alt="" />`;
   document.body.prepend(layer);
   // Story M3: an example's or a search result's credit, shown on peek. Outside the hidden layer,
   // so its links can be read and followed.
   const credit = document.createElement("p");
   credit.className = "bg-credit";
   document.body.append(credit);
-  const fill = layer.querySelector<HTMLImageElement>(".fill");
-  const img = layer.querySelector<HTMLImageElement>(".img");
+  // Story M6: each photo is a slide of its own, added once it's decoded and faded in over the one
+  // before it, so a change never shows a gap. `wanted` is the one on its way, or showing.
+  let slide: { el: HTMLElement; img: HTMLImageElement; src: string } | undefined;
+  let wanted: string | undefined;
 
   /** Where the photo sits for the box it's drawn in: the screen, or the window style's frame. */
   function place(): void {
     const p = current();
-    if (p === undefined || img === null) return;
+    if (p === undefined || slide === undefined || slide.src !== srcOf(p)) return;
     const box = layer.getBoundingClientRect();
     const view = { width: Math.max(1, box.width), height: Math.max(1, box.height) };
     const fit = fitFor(p, view);
-    html.dataset.fit = fit;
+    slide.el.dataset.fit = fit;
     const pos = coverPosition(p.subject, p, view);
-    img.style.objectPosition = fit === "cover" ? `${pos.x.toFixed(2)}% ${pos.y.toFixed(2)}%` : "";
+    slide.img.style.objectPosition = fit === "cover" ? `${pos.x.toFixed(2)}% ${pos.y.toFixed(2)}%` : "";
   }
 
-  function apply(): void {
-    const p = current();
-    if (p === undefined || style === "none" || img === null || fill === null) {
-      delete html.dataset.bg;
-      delete html.dataset.bgMany;
-      delete html.dataset.fit;
-      img?.removeAttribute("src");
-      fill?.removeAttribute("src");
-      html.classList.remove("peek");
-      return;
-    }
-    const src = srcOf(p);
-    if (img.getAttribute("src") !== src) {
-      img.src = src;
-      fill.src = src;
-    }
-    html.dataset.bg = style;
+  /** What goes with the photo showing: its credit, its frost and its place. */
+  function dress(p: StoredPhoto): void {
     const c = p.credit;
     credit.innerHTML = c === undefined ? "" : creditHtml(c);
     credit.hidden = c === undefined;
-    if (photos.length > 1) html.dataset.bgMany = "";
-    else delete html.dataset.bgMany;
     // ADR-0032: the photo dimmed (dark theme) or lifted (light) behind see-through panels, just
     // enough for every text colour to hold AA over all of it.
     const f = frostFor(p.tone ?? ANY_TONE);
     html.style.setProperty("--frost-shift-dark", shiftCss(f.dark));
     html.style.setProperty("--frost-shift-light", shiftCss(f.light));
     place();
+  }
+
+  async function bringIn(src: string): Promise<void> {
+    const el = document.createElement("div");
+    el.className = "slide";
+    const fill = document.createElement("img");
+    fill.className = "fill";
+    const img = document.createElement("img");
+    img.className = "img";
+    for (const i of [fill, img]) {
+      i.alt = "";
+      i.src = src;
+    }
+    el.append(fill, img);
+    try {
+      await img.decode();
+    } catch {
+      /* a link that no longer works: the ground shows, as it would with no photo */
+    }
+    const p = current();
+    if (wanted !== src || p === undefined) return; // another was asked for meanwhile
+    const before = [...layer.children];
+    layer.append(el);
+    slide = { el, img, src };
+    dress(p);
+    const still = !fade || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    await el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: still ? 0 : FADE_MS, easing: "ease-out" }).finished;
+    for (const b of before) b.remove();
+  }
+
+  function apply(): void {
+    remember();
+    const p = current();
+    if (p === undefined || style === "none") {
+      delete html.dataset.bg;
+      delete html.dataset.bgMany;
+      wanted = undefined;
+      slide = undefined;
+      layer.replaceChildren();
+      html.classList.remove("peek");
+      return;
+    }
+    html.dataset.bg = style;
+    if (photos.length > 1) html.dataset.bgMany = "";
+    else delete html.dataset.bgMany;
+    const src = srcOf(p);
+    if (slide?.src === src) {
+      wanted = src;
+      dress(p);
+    } else if (wanted !== src) {
+      wanted = src;
+      void bringIn(src);
+    }
+  }
+
+  // Story M6: a photo is on its way, so the board is laid out for one from its first draw, and
+  // nothing moves when it arrives. Until then the panels are over the plain ground.
+  if (last !== undefined && style !== "none") {
+    html.dataset.bg = style;
+    if (last.many === true) html.dataset.bgMany = "";
+    html.style.setProperty("--frost-shift-dark", "brightness(1)");
+    html.style.setProperty("--frost-shift-light", "brightness(1)");
   }
 
   window.addEventListener("resize", place);
@@ -398,6 +461,7 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
     step({ type: "add-started" });
     let file;
     try {
+      await ready;
       file = parsePhotos(raw);
     } catch (e) {
       step({ type: "add-failed", text: e instanceof Error ? e.message : "That file couldn't be read." });
@@ -471,6 +535,10 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
         <label><input type="radio" name="bg-style" value="${s}"${s === style ? " checked" : ""} />
           <b>${STYLE_LABEL[s]}</b> <small>${STYLE_HINT[s]}</small></label>`
     ).join("");
+    const changes = (["open", "day"] as const).map(
+      (c) => `
+        <label><input type="radio" name="bg-change" value="${c}"${c === change ? " checked" : ""} /> <b>${CHANGE_LABEL[c]}</b></label>`
+    ).join("");
     const msg = ds.message;
     dialog.innerHTML = `
       <div class="bgd-head">
@@ -482,6 +550,11 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
       <fieldset class="bgd-style">
         <legend>Style on this device</legend>
         ${radios}
+      </fieldset>
+      <fieldset class="bgd-style">
+        <legend>Changing photos on this device</legend>
+        ${changes}
+        <label><input type="checkbox" name="bg-fade"${fade ? " checked" : ""} /> <b>Fade photos in</b></label>
       </fieldset>
       <section aria-labelledby="bgd-add-title">
         <h3 id="bgd-add-title">Add a photo</h3>
@@ -514,6 +587,8 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
     const say = (a: DialogAction): void => {
       if (!quiet) step(a);
     };
+    // Before they're read there's nothing to count or add to. If they can't be, `put` below says so.
+    await ready.catch(() => undefined);
     if (photos.length >= MAX_PHOTOS) {
       const text = `You have ${String(MAX_PHOTOS)} photos. Remove one to add another.`;
       say({ type: "add-failed", text });
@@ -661,6 +736,16 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
       setStyle(parseStyle(t.value));
       return;
     }
+    if (t.name === "bg-change") {
+      change = parseChange(t.value);
+      write(CHANGE_KEY, change);
+      return;
+    }
+    if (t.name === "bg-fade") {
+      fade = t.checked;
+      write(FADE_KEY, fade ? "on" : "off");
+      return;
+    }
     if (t.dataset.bg === "import") {
       const file = t.files?.[0];
       t.value = "";
@@ -695,22 +780,39 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
   });
 
   dialog.addEventListener("close", () => {
-    step({ type: "closed" });
+    // It can come late, once the dialog is open again; then it would wipe what's being said.
+    if (!dialog.open) step({ type: "closed" });
   });
 
-  apply();
+  function openDialog(): void {
+    if (!dialog.open) ds = dialogReduce(ds, { type: "closed" });
+    render();
+    if (!dialog.open) dialog.showModal();
+  }
+
+  const ready: Promise<void> = store.all().then((all) => {
+    photos = [...all];
+    loaded = true;
+    show(photoOnOpen(photos.map((p) => p.id), last, dayKey(new Date()), change, Math.random()));
+    apply();
+    if (dialog.open) render();
+  });
+  ready.catch(() => {
+    // The photos can't be read: the board carries on without one.
+    apply();
+  });
 
   return {
     open: () => {
-      render();
-      if (!dialog.open) dialog.showModal();
+      openDialog();
     },
     peek,
     next: () => {
+      if (!loaded) return;
       another();
       apply();
     },
-    has: () => photos.length > 0,
+    has: () => (loaded ? photos.length > 0 : last !== undefined),
     addFile: (file) => add(() => fromFile(file), true),
     addExample: (ex, base) =>
       add(async () => {
@@ -725,8 +827,7 @@ export async function startBackdrop(store: PhotoStore): Promise<Backdrop> {
       }, true),
     addHit: (hit) => add(() => fromLink(hit.url, CENTRE, hit.credit), true),
     importPhotos: (text) => {
-      render();
-      if (!dialog.open) dialog.showModal();
+      openDialog();
       void importPhotos(text);
     },
   };

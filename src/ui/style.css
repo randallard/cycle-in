@@ -382,8 +382,9 @@ footer.page { margin-top: 1.5rem; color: var(--ink-3); font-size: 0.75rem; displ
 html[data-bg] { background: var(--ground); }
 html[data-bg] body { background: transparent; }
 html[data-bg] #bg { display: block; }
-html[data-fit="whole"] #bg .fill { display: block; }
-html[data-fit="whole"] #bg .img { object-fit: contain; }
+#bg .slide { position: absolute; inset: 0; }
+#bg .slide[data-fit="whole"] .fill { display: block; }
+#bg .slide[data-fit="whole"] .img { object-fit: contain; }
 .peek-btn, .next-photo-btn { display: none; }
 html[data-bg] .top nav .peek-btn { display: inline; }
 /* Story M2: another photo on request, once there's more than one. */
