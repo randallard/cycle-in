@@ -44,7 +44,7 @@
     <ol>
       <li>Go to <a href="https://script.google.com" rel="noopener">script.google.com</a> and make a new project.</li>
       <li>Replace what's there with this, and save:
-<pre><code>function clearOldCycleInBackups() {
+<pre tabindex="0" role="region" aria-label="The Apps Script to copy"><code>function clearOldCycleInBackups() {
   const threads = GmailApp.search("label:cycle-in-backups older_than:7d");
   for (const t of threads) t.moveToTrash();
 }</code></pre></li>

@@ -25,6 +25,9 @@ const PHOTO_INKS: Record<string, string[]> = {
   light: ["rgb(15, 20, 26)", "rgb(38, 46, 55)", "rgb(50, 59, 70)", "rgb(122, 58, 0)"],
 };
 
+/** The running project's theme: by its colour scheme, not its name, so the phone project counts. */
+const scheme = (): string => test.info().project.use.colorScheme ?? "light";
+
 /**
  * Axe can't judge text over a photo (it reports it as "incomplete"), so this checks what ADR-0032
  * relies on. Every piece of visible text in the app has a backing that isn't the bare photo: a
@@ -148,7 +151,7 @@ test("a photo behind the board, frosted: text stays backed, axe is clean, peek s
   const html = page.locator("html");
   await expect(html).toHaveAttribute("data-bg", "frost");
   await settled(page);
-  expect(await textNotCovered(page, PHOTO_INKS[test.info().project.name] ?? [])).toEqual([]);
+  expect(await textNotCovered(page, PHOTO_INKS[scheme()] ?? [])).toEqual([]);
   await expectNoViolations(page);
 
   await page.getByRole("button", { name: "Peek" }).click();
@@ -173,7 +176,7 @@ test("the window style, and the history view over a photo", async ({ page }) => 
   const html = page.locator("html");
   await expect(html).toHaveAttribute("data-bg", "window");
   await settled(page);
-  expect(await textNotCovered(page, PHOTO_INKS[test.info().project.name] ?? [])).toEqual([]);
+  expect(await textNotCovered(page, PHOTO_INKS[scheme()] ?? [])).toEqual([]);
   await expectNoViolations(page);
 
   await page.getByRole("button", { name: "Background…" }).click();
@@ -181,7 +184,7 @@ test("the window style, and the history view over a photo", async ({ page }) => 
   await dialog.getByRole("button", { name: "Close" }).click();
   await page.getByRole("link", { name: "History" }).click();
   await expect(page).toHaveURL(/#history/);
-  expect(await textNotCovered(page, PHOTO_INKS[test.info().project.name] ?? [])).toEqual([]);
+  expect(await textNotCovered(page, PHOTO_INKS[scheme()] ?? [])).toEqual([]);
   await expectNoViolations(page);
 });
 
@@ -223,7 +226,7 @@ test("style None hides the photo on this device without removing it", async ({ p
 // white behind dark-theme text, all black behind light-theme text), and every text colour against
 // what a panel actually shows over it.
 test("over the hardest photo, a panel's real pixels hold AA for every text colour", async ({ page }) => {
-  const theme = test.info().project.name;
+  const theme = scheme();
   await page.goto("./");
   await addItem(page, "Scales");
   await page.getByRole("button", { name: "Background…" }).click();
@@ -440,7 +443,6 @@ test("opening shows the ground, then the list, and the photo fades in without mo
 // Ryan, 2026-12-18, after trying M6: the fade is a choice, and so is one photo a day.
 test("one photo a day, and no fade, when chosen; both are kept on this device", async ({ page }) => {
   await page.clock.install({ time: new Date(2026, 11, 18, 12, 0) });
-  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("./");
   await addItem(page, "Scales");
   const dialog = page.getByRole("dialog", { name: "Background" });
@@ -465,7 +467,9 @@ test("one photo a day, and no fade, when chosen; both are kept on this device", 
     await settled(page);
     expect(await shownId()).toBe(today);
   }
-  // No fade: every animation the photo layer runs has no length.
+  // No fade: every animation the photo layer runs has no length, with motion allowed. Only here, so
+  // the photos above don't fade in while the test waits on them.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.evaluate(() => {
     const lengths: unknown[] = [];
     Reflect.set(window, "fades", lengths);

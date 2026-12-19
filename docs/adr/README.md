@@ -114,6 +114,7 @@ That's the valuable part, and it's exactly what an in-place edit destroys.
 | [0041](0041-the-quickstart-writes-only-events-another-screen-already-writes.md) | The QuickStart writes only events another screen already writes (supersedes 0024) | Superseded in part by [0048](0048-an-item-with-no-category-chosen-goes-in-general.md) |
 | [0042](0042-a-post-is-recorded-when-you-say-its-committed.md) | A post is recorded when you say it's committed | Superseded by 0046 (in part) |
 | [0043](0043-no-http-api-of-our-own-outside-services-are-consumed-only.md) | No HTTP API of our own; outside services are only consumed | Accepted |
+| [0044](0044-e2e-also-runs-as-an-android-phone.md) | The e2e suite also runs as an Android phone (Pixel 7), with GPU compositing | Proposed |
 | [0045](0045-a-plain-done-after-start-logs-the-time-since-it.md) | A plain Done after Start logs the time since it | Accepted |
 | [0046](0046-publish-in-one-tap-with-an-optional-key-scoped-to-the-site-repo.md) | Publish in one tap with an optional key scoped to the site repo; without one, one share sheet | Accepted |
 | [0047](0047-a-done-can-be-removed-from-history-after-the-fact.md) | A Done can be removed from History after the fact, with a step to confirm | Accepted |
