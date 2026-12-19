@@ -121,6 +121,7 @@ That's the valuable part, and it's exactly what an in-place edit destroys.
 | [0048](0048-an-item-with-no-category-chosen-goes-in-general.md) | An item with no category chosen goes in General, an ordinary category | Accepted |
 | [0049](0049-a-post-can-be-about-a-category.md) | A post can be about a category, when its time was logged on one | Accepted |
 | [0050](0050-an-unfinished-post-is-kept-on-this-device-only.md) | An unfinished post is kept on this device, until it's published or cancelled | Accepted |
+| [0051](0051-a-saved-post-is-in-the-log-and-its-photos-in-the-photos-backup.md) | A saved post is in the log, and its photos in the photos backup | Accepted |
 | [1000](1000-template-standards-adrs-are-inherited.md) | Template standards ADRs are inherited, numbered 1000 and up | Accepted |
 | [1001](1001-project-conventions-is-the-canonical-standard.md) | project-conventions is the canonical provable-code standard | Accepted |
 | [1002](1002-provable-is-a-four-rung-ladder.md) | "Provable" means a four-rung ladder, and a project claims only the rungs CI enforces | Accepted |

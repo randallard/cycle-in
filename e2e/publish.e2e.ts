@@ -44,11 +44,13 @@ test.beforeEach(async ({ page }) => {
   await addItem(page);
 });
 
-test("with no site yet, Publish says so and offers to start one", async ({ page }) => {
+test("with no site yet, a post can be saved, and the form offers to start one", async ({ page }) => {
   await page.getByRole("link", { name: "Cello" }).click();
-  await page.getByRole("button", { name: "Publish…" }).click();
-  await expect(pub(page).getByRole("heading")).toHaveText("Publish “Cello”");
-  await expect(pub(page)).toContainText("you haven't started one yet");
+  await page.getByRole("button", { name: "Create a post…" }).click();
+  await expect(pub(page).getByRole("heading")).toHaveText("Post about “Cello”");
+  await expect(pub(page)).toContainText("To publish, you'll need a public site");
+  await expect(pub(page).getByRole("button", { name: "Preview" })).toHaveCount(0);
+  await noViolations(page);
   await pub(page).getByRole("button", { name: "Start your public site" }).click();
   await expect(page.locator(".qs-card").getByRole("heading").first()).toHaveText("Start your public site");
 });
@@ -56,7 +58,7 @@ test("with no site yet, Publish says so and offers to start one", async ({ page 
 test("publish an item: the preview, GitHub's editor holding that file, and the post recorded once committed", async ({ page }) => {
   await setSite(page);
   await page.getByRole("link", { name: "Cello" }).click();
-  await page.getByRole("button", { name: "Publish…" }).click();
+  await page.getByRole("button", { name: "Create a post…" }).click();
   await expect(pub(page).getByLabel("Title")).toHaveValue("Cello");
   await pub(page).getByLabel("Video").fill("javascript:alert(1)");
   await pub(page).getByRole("button", { name: "Preview" }).click();
@@ -96,7 +98,7 @@ test("publish an item: the preview, GitHub's editor holding that file, and the p
   await expect(onSite.getByRole("link", { name: "Cello" })).toHaveAttribute("href", "https://someone.github.io/my-cycle-in/posts/2026-12-14-cello/");
 
   // The same item again, the same day: a new post in its own folder.
-  await page.getByRole("button", { name: "Publish…" }).click();
+  await page.getByRole("button", { name: "Create a post…" }).click();
   await pub(page).getByRole("button", { name: "Preview" }).click();
   await expect(pub(page).locator(".pub-file summary")).toHaveText("The file: posts/2026-12-14-cello-2/index.md");
   await pub(page).getByRole("button", { name: "Cancel" }).click();
@@ -113,8 +115,8 @@ test("a check-in as its own post: its note and link start the post, and it's mar
   await form.locator('input[name="link"]').fill("https://youtu.be/aqz-KE-bpKQ?t=90");
   await form.locator('input[name="notes"]').fill("bar 12 clean");
   await form.getByRole("button", { name: "Save check-in" }).click();
-  await page.getByRole("button", { name: /^Publish Cello's check-in/ }).click();
-  await expect(pub(page).getByRole("heading")).toHaveText("Publish this check-in");
+  await page.getByRole("button", { name: /^Create post about Cello's check-in/ }).click();
+  await expect(pub(page).getByRole("heading")).toHaveText("Post about this check-in");
   await expect(pub(page).getByLabel("Title")).toHaveValue("Cello: bar 12 clean");
   await expect(pub(page).getByLabel("Video")).toHaveValue("https://youtu.be/aqz-KE-bpKQ?t=90");
   await expect(pub(page).getByLabel("Notes")).toHaveValue("bar 12 clean");
@@ -127,7 +129,7 @@ test("a post too long for a link: copy it, and GitHub's editor opens empty on th
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await setSite(page);
   await page.getByRole("link", { name: "Cello" }).click();
-  await page.getByRole("button", { name: "Publish…" }).click();
+  await page.getByRole("button", { name: "Create a post…" }).click();
   await pub(page).getByLabel("Notes").fill("é ".repeat(2400).trim());
   await pub(page).getByRole("button", { name: "Preview" }).click();
   await expect(pub(page)).toContainText("too long to carry in a link");
@@ -161,7 +163,7 @@ test("photos: cleaned on the device, described, and saved with the post for one 
   expect(raw.includes("SECRET-LOCATION")).toBe(true);
   await setSite(page);
   await page.getByRole("link", { name: "Cello" }).click();
-  await page.getByRole("button", { name: "Publish…" }).click();
+  await page.getByRole("button", { name: "Create a post…" }).click();
   await pub(page).getByLabel("Notes").fill("New bow.");
   await pub(page).getByLabel("Add photos").setInputFiles([
     { name: "IMG_0042.jpg", mimeType: "image/jpeg", buffer: raw },
@@ -282,12 +284,12 @@ test("create a post from a History row: the gear, the form there, typing kept, a
 test("an unfinished post survives a reload, photos and preview too, and is a line away on other pages", async ({ page }) => {
   await setSite(page);
   await page.getByRole("link", { name: "Cello" }).click();
-  await page.getByRole("button", { name: "Publish…" }).click();
+  await page.getByRole("button", { name: "Create a post…" }).click();
   await page.reload();
-  await expect(page.getByRole("button", { name: "Publish…" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create a post…" })).toBeVisible();
   await expect(pub(page)).toHaveCount(0); // opened and left alone: nothing to keep
 
-  await page.getByRole("button", { name: "Publish…" }).click();
+  await page.getByRole("button", { name: "Create a post…" }).click();
   await pub(page).getByLabel("Add photos").setInputFiles({ name: "a.jpg", mimeType: "image/jpeg", buffer: photoWithLocation() });
   await pub(page).getByLabel("What photo 1 shows").fill("The new bow");
   await pub(page).getByLabel("Notes").fill("New bow, at last.");

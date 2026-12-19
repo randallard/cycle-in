@@ -18,7 +18,8 @@ import {
   subjectAt,
 } from "../core/backdrop";
 import type { BackdropStyle, ChangeWhen, DialogAction, DialogState, Subject } from "../core/backdrop";
-import type { PhotoRecord } from "../core/photobundle";
+import { IMAGE_SIDE } from "../core/post";
+import type { PhotoRecord, PostPhotoRecord } from "../core/photobundle";
 import {
   EMAIL_SAFE_BYTES,
   MAX_PHOTOS,
@@ -41,7 +42,20 @@ import { creditHtml, esc } from "./format";
  * app's own renders never touch them: the photo layer, the Background dialog, and peek. The app
  * only calls `open()`, `peek()` and `next()` from its top bar.
  */
+/** Story W10 (ADR-0051): saved posts' photos, which the app keeps and the photos backup carries. */
+export interface PostPhotoSource {
+  /** Those of saved posts that are on this device. */
+  ids(): readonly string[];
+  get(id: string): Promise<Blob | undefined>;
+  /** Whether one from a file is new here, and its post not published or deleted since. */
+  wants(id: string): boolean;
+  add(id: string, blob: Blob): Promise<void>;
+  /** Some were added: show them. */
+  added(): void;
+}
+
 export interface Backdrop {
+  usePostPhotos(source: PostPhotoSource): void;
   open(): void;
   peek(): void;
   /** Story M2: show another photo now. */
@@ -398,7 +412,9 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
       </section>`;
   }
 
-  const changed = (): boolean => photosChanged(photosFingerprint(photos), backedUp);
+  let ofPosts: PostPhotoSource | undefined;
+  const fingerprint = (): string => photosFingerprint(photos, ofPosts?.ids() ?? []);
+  const changed = (): boolean => photosChanged(fingerprint(), backedUp);
 
   function askHtml(): string {
     const q = ds.ask;
@@ -425,7 +441,10 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
   }
 
   async function exportPhotos(): Promise<void> {
-    if (photos.length === 0) return;
+    const postIds = ofPosts?.ids() ?? [];
+    if (photos.length === 0 && postIds.length === 0) return;
+    // What this file will hold, taken now: more may be added while it's written.
+    const holds = fingerprint();
     const records: PhotoRecord[] = [];
     for (const p of [...photos].sort((a, b) => (a.addedAt < b.addedAt ? -1 : 1))) {
       records.push({
@@ -439,20 +458,28 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
         ...(p.blob !== undefined ? { jpeg: await blobToBase64(p.blob) } : {}),
       });
     }
+    const postRecords: PostPhotoRecord[] = [];
+    for (const id of postIds) {
+      const blob = await ofPosts?.get(id);
+      if (blob !== undefined) postRecords.push({ id, jpeg: await blobToBase64(blob) });
+    }
     const now = new Date();
-    const file = new Blob([serializePhotos(records, style, now.toISOString())], { type: "application/json" });
+    const file = new Blob([serializePhotos(records, style, now.toISOString(), postRecords)], { type: "application/json" });
     const url = URL.createObjectURL(file);
     const a = document.createElement("a");
     a.href = url;
     a.download = `cycle-in-photos-${dayKey(now)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    backedUp = photosFingerprint(photos);
+    backedUp = holds;
     write(BACKED_UP_KEY, backedUp);
     const big = file.size > EMAIL_SAFE_BYTES ? " That's more than some email services take (20 MB), so save it to a folder you sync instead." : "";
     step({
       type: "said",
-      text: `Backed up ${plural(records.length, "photo", "photos")} in one file (${mb(file.size)}). Import it on another device to bring them across.${big}`,
+      text: `Backed up ${[
+        ...(records.length > 0 || postRecords.length === 0 ? [plural(records.length, "photo", "photos")] : []),
+        ...(postRecords.length > 0 ? [`${plural(postRecords.length, "photo", "photos")} from saved posts`] : []),
+      ].join(" and ")} in one file (${mb(file.size)}). Import it on another device to bring them across.${big}`,
       error: false,
     });
   }
@@ -494,16 +521,29 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
       photos = [...photos, p];
       got++;
     }
+    let gotPosts = 0;
+    for (const r of file.postPhotos) {
+      if (ofPosts?.wants(r.id) !== true) continue;
+      try {
+        // Redrawn again, so nothing hidden in a file from elsewhere can reach a post (story W3).
+        await ofPosts.add(r.id, (await readPhoto(base64ToBlob(r.jpeg), IMAGE_SIDE)).blob);
+        gotPosts++;
+      } catch {
+        unreadable++;
+      }
+    }
+    if (gotPosts > 0) ofPosts?.added();
     // Everything here came from this file, just as it is there: that's backed up already.
-    const inFile = photosFingerprint(file.photos.filter((r) => photos.some((p) => p.id === r.id)));
-    if (inFile === photosFingerprint(photos)) {
+    const inFile = photosFingerprint(file.photos.filter((r) => photos.some((p) => p.id === r.id)), ofPosts?.ids().filter((id) => file.postPhotos.some((r) => r.id === id)));
+    if (inFile === fingerprint()) {
       backedUp = inFile;
       write(BACKED_UP_KEY, inFile);
     }
     if (shown === undefined || !photos.some((p) => p.id === shown)) another();
     apply();
     const parts = [
-      got > 0 ? `Added ${plural(got, "photo", "photos")}.` : "No new photos.",
+      got > 0 ? `Added ${plural(got, "photo", "photos")}.` : gotPosts > 0 ? "" : "No new photos.",
+      gotPosts > 0 ? `Added ${plural(gotPosts, "photo", "photos")} for saved posts.` : "",
       m.already > 0 ? `${plural(m.already, "was", "were")} already here.` : "",
       m.over > 0 ? `${plural(m.over, "didn't", "didn't")} fit: a device holds at most ${String(MAX_PHOTOS)}.` : "",
       unreadable > 0 ? `${plural(unreadable, "couldn't", "couldn't")} be read.` : "",
@@ -571,9 +611,9 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
       <section aria-labelledby="bgd-backup-title" class="bgd-backup">
         <h3 id="bgd-backup-title">Back up and move</h3>
         ${changed() ? `<p class="bgd-changed"><b>Your photos changed. Back them up?</b></p>` : ""}
-        <p class="qs-hint">Your photos go in a file of their own, apart from your other backups. Import it on another device to bring them across.</p>
+        <p class="qs-hint">Your photos, and those of posts you've saved, go in a file of their own, apart from your other backups. Import it on another device to bring them across.</p>
         <p class="bgd-add">
-          <button type="button" class="do" data-bg="export" ${photos.length === 0 || ds.busy ? "disabled" : ""}>Back up photos</button>
+          <button type="button" class="do" data-bg="export" ${(photos.length === 0 && (ofPosts?.ids().length ?? 0) === 0) || ds.busy ? "disabled" : ""}>Back up photos</button>
           <label class="do bgd-upload">Import photos…<input type="file" accept=".json,application/json" data-bg="import" ${ds.busy ? "disabled" : ""} /></label>
         </p>
       </section>
@@ -803,6 +843,9 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
   });
 
   return {
+    usePostPhotos: (source) => {
+      ofPosts = source;
+    },
     open: () => {
       openDialog();
     },

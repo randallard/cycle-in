@@ -13,6 +13,22 @@ export interface PublishedPost {
   entryId?: string;
   at: string;
 }
+/** Story W10 (ADR-0051): a post saved, not published, from its latest `post-saved` event. */
+export interface SavedPost {
+  id: string;
+  /** What it's about, as for a published post. */
+  itemId?: string;
+  category?: string;
+  entryId?: string;
+  title: string;
+  tags: string[];
+  video?: string;
+  notes: string;
+  photos: { id: string; alt: string }[];
+  /** When it was last saved. */
+  at: string;
+}
+
 /** Strict calendar-period cadence (ADR-0003): daily = once per calendar day,
  * weekly = once per calendar week (Monday start), monthly = once per calendar
  * month, one-off = until done once. `atTime` (daily only in v1) makes the item
@@ -138,6 +154,10 @@ export interface State {
   site?: Site;
   /** Story W2 (ADR-0042): posts published, oldest first. */
   posts: PublishedPost[];
+  /** Story W10 (ADR-0051): posts saved and neither published nor deleted since, oldest save first. */
+  savedPosts: SavedPost[];
+  /** Photo ids saved posts once had and none has now, so a device can let go of the pictures. */
+  droppedPostPhotos: string[];
   /** Event kinds this reducer version didn't understand (preserved, ignored). */
   unknownEventKinds: string[];
 }
@@ -152,6 +172,8 @@ export function emptyState(): State {
     dismissals: [],
     categories: emptyCategories(),
     posts: [],
+    savedPosts: [],
+    droppedPostPhotos: [],
     unknownEventKinds: [],
   };
 }

@@ -102,7 +102,24 @@ export type CycleEvent = EventBase &
      * `dir` is its folder under `posts/`, `item` its item slug on the site; `entryId` is the check-in
      * it was made from, if any. */
     | /** `itemId`, or (ADR-0049) `category` for a post about time logged on a category itself. */
-      { kind: "post-published"; itemId?: string; category?: string; dir: string; title: string; item: string; entryId?: string }
+      { kind: "post-published"; itemId?: string; category?: string; dir: string; title: string; item: string; entryId?: string;
+        /** The saved post it was (ADR-0051), which publishing ends. */
+        postId?: string }
+    /** Story W10 (ADR-0051): a post kept for later, or never published. Saved again, it has the same
+     * `postId`, and the latest is the post. Photos are ids: the pictures are never in the log. */
+    | {
+        kind: "post-saved";
+        postId: string;
+        itemId?: string;
+        category?: string;
+        entryId?: string;
+        title: string;
+        tags: string[];
+        video?: string;
+        notes: string;
+        photos: { id: string; alt: string }[];
+      }
+    | { kind: "post-deleted"; postId: string }
   );
 
 /** Deterministic total order: primary `at` (ISO strings sort chronologically),

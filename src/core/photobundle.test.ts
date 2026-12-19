@@ -36,9 +36,9 @@ const style = fc.constantFrom(...BACKDROP_STYLES);
 describe("the photos file", () => {
   it("reads back exactly what it wrote, with the style", () => {
     fc.assert(
-      fc.property(fc.uniqueArray(record, { selector: (r) => r.id, maxLength: 8 }), style, (photos, st) => {
-        const back = parsePhotos(serializePhotos(photos, st, "2026-12-13T12:00:00.000Z"));
-        expect(back).toEqual({ style: st, photos, skipped: 0 });
+      fc.property(fc.uniqueArray(record, { selector: (r) => r.id, maxLength: 8 }), style, fc.uniqueArray(fc.record({ id: fc.uuid(), jpeg: b64 }), { selector: (r) => r.id, maxLength: 4 }), (photos, st, postPhotos) => {
+        const back = parsePhotos(serializePhotos(photos, st, "2026-12-13T12:00:00.000Z", postPhotos));
+        expect(back).toEqual({ style: st, photos, postPhotos, skipped: 0 });
       })
     );
   });
@@ -62,11 +62,13 @@ describe("the photos file", () => {
       format: PHOTOS_FORMAT,
       photosVersion: 1,
       style: "sideways",
+      postPhotos: [{ id: "p", jpeg: "AAAA" }, { id: "p", jpeg: "AAAA" }, { id: "q", jpeg: "no!" }, null],
       photos: [good, good, { ...good, id: "b", jpeg: "not base64!" }, { ...good, id: "c", width: 0 }, { id: "d", width: 1, height: 1 }, "x"],
     });
     const back = parsePhotos(file);
     expect(back.photos.map((p) => p.id)).toEqual(["a"]);
-    expect(back.skipped).toBe(5);
+    expect(back.postPhotos.map((p) => p.id)).toEqual(["p"]);
+    expect(back.skipped).toBe(8);
     expect(back.style).toBeUndefined();
   });
 
@@ -114,6 +116,8 @@ describe("changed since the last backup", () => {
     const before = photosFingerprint([p("a"), p("b")]);
     expect(photosChanged(photosFingerprint([p("b"), p("a")]), before)).toBe(false);
     expect(photosChanged(photosFingerprint([p("a")]), before)).toBe(true);
+    // A saved post's photo counts (ADR-0051).
+    expect(photosChanged(photosFingerprint([p("a"), p("b")], ["x"]), before)).toBe(true);
     expect(photosChanged(photosFingerprint([p("a"), p("b"), p("c")]), before)).toBe(true);
     expect(photosChanged(photosFingerprint([p("a", 0.2), p("b")]), before)).toBe(true);
   });
