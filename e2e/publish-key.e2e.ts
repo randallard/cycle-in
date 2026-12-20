@@ -8,6 +8,8 @@ const pub = (page: Page) => page.locator("section.publish");
 const status = (page: Page) => page.locator("#app p.status");
 const KEY = `github_pat_${"A1b2".repeat(20)}`;
 const REPO = "/repos/someone/my-cycle-in";
+const SHA = "c0ffee".padEnd(40, "0");
+const RUN = "https://github.com/someone/my-cycle-in/actions/runs/77";
 
 async function noViolations(page: Page): Promise<void> {
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
@@ -22,7 +24,7 @@ interface Call {
 }
 
 /** GitHub, as far as cycle-in uses it. `refuse`: a status every call gets instead. */
-async function github(page: Page, refuse?: number): Promise<Call[]> {
+async function github(page: Page, refuse?: number, runs: () => unknown = () => ({ workflow_runs: [] })): Promise<Call[]> {
   const calls: Call[] = [];
   let blobs = 0;
   await page.route("https://api.github.com/**", async (route: Route) => {
@@ -32,13 +34,14 @@ async function github(page: Page, refuse?: number): Promise<Call[]> {
     calls.push({ method: r.method(), path, auth: await r.headerValue("authorization"), body });
     const json = (status: number, b: unknown) => route.fulfill({ status, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(b) });
     if (refuse !== undefined) return json(refuse, { message: "no" });
+    if (path === `${REPO}/actions/runs`) return json(200, runs());
     if (r.method() === "GET" && path === REPO) return json(200, { full_name: "someone/my-cycle-in" });
     if (path === `${REPO}/git/blobs`) return json(201, { sha: `blob${String(++blobs)}` });
     if (path === `${REPO}/git/ref/heads/main`) return json(200, { object: { sha: "head1" } });
     if (path === `${REPO}/git/commits/head1`) return json(200, { tree: { sha: "tree0" } });
     if (path === `${REPO}/git/trees`) return json(201, { sha: "tree1" });
-    if (path === `${REPO}/git/commits`) return json(201, { sha: "commit1" });
-    if (path === `${REPO}/git/refs/heads/main`) return json(200, { object: { sha: "commit1" } });
+    if (path === `${REPO}/git/commits`) return json(201, { sha: SHA });
+    if (path === `${REPO}/git/refs/heads/main`) return json(200, { object: { sha: SHA } });
     return json(404, { message: "Not Found" });
   });
   return calls;
@@ -117,7 +120,7 @@ test("Publish: the post and its photo in one commit on main, and it's recorded w
   await addKey(page);
   await expect(status(page)).toContainText("Key saved");
   await pub(page).getByRole("button", { name: "Publish", exact: true }).click();
-  await expect(status(page)).toHaveText("Published. It's on your site in a minute or two, at https://someone.github.io/my-cycle-in/posts/2026-12-14-cello/");
+  await expect(status(page)).toHaveText("Published. It's on your site in a minute or two, at https://someone.github.io/my-cycle-in/posts/2026-12-14-cello/ Details");
   await expect(pub(page)).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Cello", exact: true }).last()).toBeVisible();
 
@@ -129,7 +132,7 @@ test("Publish: the post and its photo in one commit on main, and it's recorded w
   expect(tree?.["base_tree"]).toBe("tree0");
   expect((tree?.["tree"] as { path: string }[]).map((t) => t.path).sort()).toEqual(["posts/2026-12-14-cello/index.md", "posts/2026-12-14-cello/photo-1.jpg"]);
   expect(writes.find((c) => c.path.endsWith("/git/commits"))?.body).toEqual({ message: "Post: Cello", tree: "tree1", parents: ["head1"] });
-  expect(writes.at(-1)).toMatchObject({ method: "PATCH", body: { sha: "commit1", force: false } });
+  expect(writes.at(-1)).toMatchObject({ method: "PATCH", body: { sha: SHA, force: false } });
 
   // On the item's page, as a post on the site.
   await expect(page.locator("ul.posts")).toContainText("Cello");
@@ -193,4 +196,51 @@ test("the quick starts: O11's last step adds a key, and O13 says which way this 
   await page.getByRole("button", { name: "Start: Publish your first post" }).click();
   await expect(card).toContainText("until you press Publish, which puts it on your site in one commit");
   await expect(card.getByRole("button", { name: "Add a key…" })).toHaveCount(0);
+});
+
+test("Details: the post, its commit, and its build on GitHub, followed until it's on the site", async ({ page }) => {
+  let run: Record<string, unknown> = { status: "in_progress", conclusion: null };
+  const calls = await github(page, undefined, () => ({
+    workflow_runs: [{ html_url: RUN, path: ".github/workflows/ci.yml", ...run }],
+  }));
+  await preview(page, false);
+  await addKey(page);
+  await expect(status(page)).toContainText("Key saved");
+  await pub(page).getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(status(page)).toContainText("Published.");
+  await status(page).getByRole("button", { name: "Details" }).click();
+
+  const panel = page.locator("section.post-detail");
+  await expect(panel.getByRole("heading")).toHaveText("“Cello”");
+  await expect(panel.getByRole("button", { name: "Close" })).toBeFocused();
+  await expect(panel.getByRole("link", { name: "https://someone.github.io/my-cycle-in/posts/2026-12-14-cello/" })).toBeVisible();
+  await expect(panel.getByRole("link", { name: SHA.slice(0, 7) })).toHaveAttribute("href", `https://github.com/someone/my-cycle-in/commit/${SHA}`);
+  await expect(panel).toContainText("Building.");
+  await expect(panel.getByRole("link", { name: "Watch it build on GitHub" })).toHaveAttribute("href", RUN);
+  const asked = calls.filter((c) => c.path.endsWith("/actions/runs"));
+  expect(asked.every((c) => c.auth === null)).toBe(true); // a public repo: no key sent
+  await noViolations(page);
+
+  // Asked again while it builds; then it's on the site.
+  run = { status: "completed", conclusion: "success" };
+  await page.clock.fastForward(21_000);
+  await expect(panel).toContainText("Built and on your site.");
+  await expect(panel.getByRole("link", { name: "Its build on GitHub" })).toHaveAttribute("href", RUN);
+
+  // The item's page lists it, with the same details.
+  await panel.getByRole("button", { name: "Close" }).click();
+  await expect(panel).toHaveCount(0);
+  await page.locator("ul.posts").getByRole("button", { name: /^Details of Cello/ }).click();
+  await expect(panel).toContainText("Built and on your site.");
+});
+
+test("Details of a post committed by hand: no commit to follow, so the site's builds", async ({ page }) => {
+  await github(page);
+  await preview(page, false);
+  await pub(page).getByRole("button", { name: "I've committed it" }).click();
+  await status(page).getByRole("button", { name: "Details" }).click();
+  const panel = page.locator("section.post-detail");
+  await expect(panel).toContainText("can't see this post's build from here");
+  await expect(panel.getByRole("link", { name: "Your site's builds on GitHub" })).toHaveAttribute("href", "https://github.com/someone/my-cycle-in/actions");
+  await noViolations(page);
 });

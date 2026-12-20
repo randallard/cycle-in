@@ -12,6 +12,8 @@ export interface PublishedPost {
   item: string;
   entryId?: string;
   at: string;
+  /** Story W11: the commit cycle-in made with this device's key, for the post's build. */
+  commit?: string;
 }
 /** Story W10 (ADR-0051): a post saved, not published, from its latest `post-saved` event. */
 export interface SavedPost {

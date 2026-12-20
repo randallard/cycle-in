@@ -1365,6 +1365,23 @@ anything.*
   3. Where the template's own development lives (tests, docs, ADRs), apart from what a site gets.
 - **Quick starts:** O11's *Make your site's repo* follows, and says the site keeps itself up to date.
 
+### W17. A published post's details: its build, and the post: Built 2026-12-20 on `post-details`, passed by Ryan
+*As someone who has just published, I want to see that it's on its way, and get to it once it's up.*
+- Ryan, 2026-12-20, after publishing his first post with a key (*"worked great"*): *"in the success
+  thing it should have a "more" or focus link where we could show a detail panel where people can
+  easily go to the ci where the link shows up to pages after deployed or to the deployed post"*.
+- **Details** beside *Published…*, and on each post in an item's *on your site* list, opens a panel:
+  the post's address, its commit, and its build: **Building** with a link to watch it on GitHub
+  (where the deploy step shows the address), then **Built and on your site**, or **didn't finish**
+  with GitHub's reason.
+- The build is found from the commit cycle-in made (`post-published`'s `commit`, W11) through
+  GitHub's public API, with no key, since a site repo is public. It's asked again every 20 seconds,
+  only while the panel is open and the build is going. A post committed by hand has no commit
+  recorded, so its panel links to the site's builds instead.
+- Ryan, 2026-12-20, with a screenshot of a run's page (the green tick, and *deploy to Pages* showing
+  the address): that page is where **Watch it build** goes, and it's enough. The panel doesn't
+  repeat its steps.
+
 ## Epic J: just for me
 
 ### J1. A private place to ponder, behind a PIN: Proposed 2026-12-19, an idea to think through

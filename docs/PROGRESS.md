@@ -32,7 +32,8 @@ Then, in order:
   After W11, the queue is in [the UAT notes](uat/2026-12-17-phone-run.md#the-queue-easiest-first). New ideas, not in the queue yet ([stories](stories.md)): J1, a private place to ponder, behind a PIN; J2, marking things private, for a demo mode and for imports. S1, a shared cycle-in for chores, like when someone's house sitting (how the sitter's check-ins get back is open).
 - **Dependencies** (2026-12-20, [journal](journal/2026-12-20-10-fast-check-5.md)): fast-check v5 merged (#144, replacing #116); #41 (sbom-action) merged.
 - **UAT #11 has a story** (2026-12-20): W16, a site gets the template's later fixes by itself. Ryan chose: a copy keeps only `site.yaml`, `posts/` and one workflow, which builds with `cycle-in-site`'s builder at a version tag. Proposed; built in cycle-in-site, with its own ADR.
-- **UAT #17 built** (2026-12-20, `qs-photo-subject`, passed by Ryan, in its PR with auto-merge on, [journal](journal/2026-12-20-11-qs-photo-subject.md)): the QuickStart asks where an uploaded or found photo's subject is, with Skip.
+- **UAT #17 built** (2026-12-20, `qs-photo-subject`, passed by Ryan, merged (#146), [journal](journal/2026-12-20-11-qs-photo-subject.md)): the QuickStart asks where an uploaded or found photo's subject is, with Skip.
+- **W11 used for real** (Ryan, 2026-12-20): a post published with a key, *"worked great"*. From it, **W17**, a post's details (its build and the post), built on `post-details`, passed by Ryan, in its PR with auto-merge on ([journal](journal/2026-12-20-12-post-details.md)).
 
 **2026-12-19 (5): W11, what protects the key** ([journal](journal/2026-12-19-5-w11-what-protects-the-key.md), [ADR-0052](adr/0052-the-page-carries-a-content-security-policy.md) Accepted, [ADR-0053](adr/0053-cycle-in-moves-to-an-address-of-its-own.md) Accepted), merged as #134. **Next:** the pick-up list above.
 

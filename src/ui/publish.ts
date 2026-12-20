@@ -3,7 +3,8 @@
 // once you say it's committed. Pure HTML.
 import type { PublishedPost, SavedPost } from "../core/types";
 import type { Site } from "../core/site";
-import { postUrl } from "../core/site";
+import { actionsUrl, postUrl } from "../core/site";
+import { commitUrl, type Build } from "../core/postbuild";
 import { SAME_ADDRESS, keyFormHtml } from "./sitekey";
 import { MAX_ALT, MAX_BODY, MAX_IMAGES, MAX_TITLE } from "../core/post";
 import { dayKey } from "../core/time";
@@ -288,6 +289,37 @@ function photoSteps(v: NonNullable<PublishUi["preview"]>): { intro: string; lead
   };
 }
 
+/** The details' line about the build. `build`: what GitHub said, "looking" while asking, or
+ * "unknown" when there's no commit to ask about or GitHub has nothing. */
+export function buildHtml(site: Site, build: Build | "looking" | "unknown"): string {
+  const watch = (url: string, label: string): string => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
+  const state =
+    build === "looking"
+      ? `<p role="status">Finding its build on GitHub…</p>`
+      : build === "unknown"
+        ? `<p>cycle-in can't see this post's build from here. ${watch(actionsUrl(site), "Your site's builds on GitHub")} lists them all; the newest at the time it was published is this one.</p>`
+        : build.state === "building"
+          ? `<p role="status"><b>Building.</b> It's on your site a minute or so after this finishes. ${watch(build.url, "Watch it build on GitHub")}: when it's done, its deploy step shows the address.</p>`
+          : build.state === "live"
+            ? `<p role="status"><b>Built and on your site.</b> ${watch(build.url, "Its build on GitHub")}</p>`
+            : `<p role="alert"><b>Its build didn't finish.</b> ${watch(build.url, "GitHub says why")}. The post is committed; running the build again usually puts it up.</p>`;
+  return state;
+}
+
+/** A post's details: where it is, and its build on GitHub. */
+export function postDetailHtml(p: PublishedPost, site: Site, build: Build | "looking" | "unknown"): string {
+  return `
+    <section class="panel post-detail" aria-labelledby="pd-title">
+      <header><h2 id="pd-title">“${esc(p.title)}”</h2><button type="button" class="do" data-action="post-detail-close">Close</button></header>
+      <dl class="pub-preview">
+        <dt>Published</dt><dd>${esc(p.at.slice(0, 10))}</dd>
+        <dt>On your site</dt><dd><a href="${esc(postUrl(site, p.dir))}" target="_blank" rel="noopener noreferrer">${esc(postUrl(site, p.dir))}</a></dd>
+        ${p.commit !== undefined ? `<dt>Commit</dt><dd><a class="mono" href="${esc(commitUrl(site, p.commit))}" target="_blank" rel="noopener noreferrer">${esc(p.commit.slice(0, 7))}</a></dd>` : ""}
+      </dl>
+      <div class="pd-build">${buildHtml(site, build)}</div>
+    </section>`;
+}
+
 /** Story W10: the saved posts about an item or a category, newest first. A tap anywhere on a row
  * opens it in the form; its title is the button, for the keyboard and screen readers.
  * `aboutOf` (story W14): on the page with all of them, what each is about, and its page. */
@@ -322,7 +354,8 @@ export function postsHtml(posts: readonly PublishedPost[], site: Site | undefine
     .map((p) => {
       const when = p.at.slice(0, 10);
       const title = site !== undefined ? `<a href="${esc(postUrl(site, p.dir))}" target="_blank" rel="noopener noreferrer">${esc(p.title)}</a>` : esc(p.title);
-      return `<li><span class="when mono">${esc(when)}</span> ${title}</li>`;
+      const more = site !== undefined ? ` <button type="button" class="do small" data-action="post-detail" data-dir="${esc(p.dir)}" aria-label="Details of ${esc(p.title)}, ${esc(when)}">Details</button>` : "";
+      return `<li><span class="when mono">${esc(when)}</span> ${title}${more}</li>`;
     })
     .join("");
   return `
