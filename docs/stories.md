@@ -1319,7 +1319,8 @@ what I was thinking.*
 - **Ryan makes the organization** on GitHub, named with their initials and `cycle-in`; the repo is transferred to it and deploys there.
 - **The old address says it has moved,** still opens what's on the device, and walks the move: save or
   publish an unfinished post, back up the data, back up the photos, open the new address, import both,
-  then clear the old site's data.
+  then clear this copy. **Clear this copy…** only shows once everything is in a backup, asks first, and
+  removes only what's cycle-in's: the account's other sites keep their data at the same address.
 - **The new address, when empty,** offers importing from the old one beside starting fresh.
 - **Forks too:** SETUP starts with a free organization for the fork, named the same way, and cycle-in won't save a key when it
   shares an address with the person's public site (Ryan: *"will this organization set up work for others to

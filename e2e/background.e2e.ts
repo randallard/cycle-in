@@ -522,3 +522,35 @@ test("one photo a day, and no fade, when chosen; both are kept on this device", 
   await settled(page);
   expect(await shownId()).not.toBe(next);
 });
+
+test("a tap or key straight after Peek ends it, however busy the page is", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: "Background…" }).click();
+  const dialog = page.locator("dialog.bgd");
+  await dialog.locator('input[data-bg="upload"]').setInputFiles("public/backgrounds/animal-3.jpg");
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  const left = await page.evaluate(() => {
+    const html = document.documentElement;
+    const open = () => {
+      document.querySelector<HTMLElement>('[data-action="peek"]')?.click();
+      return html.classList.contains("peek");
+    };
+    const opened = open();
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    const afterKey = html.classList.contains("peek");
+    open();
+    document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    return { opened, afterKey, afterTap: html.classList.contains("peek") };
+  });
+  expect(left).toEqual({ opened: true, afterKey: false, afterTap: false });
+
+  // Opened from the keyboard, the key that opened it doesn't end it.
+  for (const key of ["Enter", "Space"]) {
+    await page.getByRole("button", { name: "Peek" }).press(key);
+    await expect(page.locator("#app")).toHaveCSS("opacity", "0");
+    await expect(page.locator("html")).toHaveClass(/peek/);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("html")).not.toHaveClass(/peek/);
+  }
+});

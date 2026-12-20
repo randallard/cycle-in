@@ -17,6 +17,7 @@ import {
   parseShown,
   subjectAt,
 } from "../core/backdrop";
+import type { PhotosBackup } from "../core/moved";
 import type { BackdropStyle, ChangeWhen, DialogAction, DialogState, Subject } from "../core/backdrop";
 import { IMAGE_SIDE } from "../core/post";
 import type { PhotoRecord, PostPhotoRecord } from "../core/photobundle";
@@ -52,6 +53,8 @@ export interface PostPhotoSource {
   add(id: string, blob: Blob): Promise<void>;
   /** Some were added: show them. */
   added(): void;
+  /** Story W15: whether the photos are all in a backup may have changed. */
+  backupChanged(): void;
 }
 
 export interface Backdrop {
@@ -62,6 +65,8 @@ export interface Backdrop {
   next(): void;
   /** Whether this device has a photo yet (story M3). */
   has(): boolean;
+  /** Story W15: whether this device's photos, saved posts' too, are all in a backup. */
+  photosBackup(): PhotosBackup;
   /** Story M3, from the QuickStart: add a photo and show it. Each resolves to undefined once it's
    * added, or to what went wrong, in words for the person. */
   addFile(file: Blob): Promise<string | undefined>;
@@ -314,11 +319,10 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
   function peek(): void {
     if (html.dataset.bg === undefined) return;
     html.classList.add("peek");
-    // Listen from the next turn, so the tap that opened it doesn't close it.
-    setTimeout(() => {
-      document.addEventListener("pointerdown", endPeek, true);
-      document.addEventListener("keydown", endPeek, true);
-    }, 0);
+    // At once, so a tap straight after isn't missed on a busy page. What opened it can't end it: its own
+    // pointerdown or keydown has already gone by.
+    document.addEventListener("pointerdown", endPeek, true);
+    document.addEventListener("keydown", endPeek, true);
   }
 
   // Pulling past either end of the page peeks too (Ryan's phone run, 2026-12-17): down when it's
@@ -473,6 +477,7 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
     URL.revokeObjectURL(url);
     backedUp = holds;
     write(BACKED_UP_KEY, backedUp);
+    ofPosts?.backupChanged();
     const big = file.size > EMAIL_SAFE_BYTES ? " That's more than some email services take (20 MB), so save it to a folder you sync instead." : "";
     step({
       type: "said",
@@ -836,6 +841,7 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
     show(photoOnOpen(photos.map((p) => p.id), last, dayKey(new Date()), change, Math.random()));
     apply();
     if (dialog.open) render();
+    ofPosts?.backupChanged();
   });
   ready.catch(() => {
     // The photos can't be read: the board carries on without one.
@@ -855,6 +861,8 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
       another();
       apply();
     },
+    photosBackup: () =>
+      !loaded ? "loading" : photos.length === 0 && (ofPosts?.ids().length ?? 0) === 0 ? "none" : changed() ? "due" : "done",
     has: () => (loaded ? photos.length > 0 : last !== undefined),
     addFile: (file) => add(() => fromFile(file), true),
     addExample: (ex, base) =>

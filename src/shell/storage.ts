@@ -26,7 +26,7 @@ export function createInMemoryStore(): EventStore {
   };
 }
 
-const DB_NAME = "cycle-in";
+export const EVENTS_DB = "cycle-in";
 const DB_VERSION = 1;
 const STORE = "events";
 
@@ -47,7 +47,7 @@ function asPromise<T>(r: IDBRequest<T>): Promise<T> {
  * keyed by their id; `getAll` returns insertion order, which the reducer
  * doesn't rely on anyway (permutation-invariance is the flagship property).
  */
-export function openIndexedDbStore(dbName = DB_NAME): Promise<EventStore> {
+export function openIndexedDbStore(dbName = EVENTS_DB): Promise<EventStore> {
   return new Promise((resolve, reject) => {
     const open = indexedDB.open(dbName, DB_VERSION);
     open.onupgradeneeded = () => {

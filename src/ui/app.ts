@@ -43,6 +43,9 @@ import type { BackupSettings } from "../core/backup";
 import { BACKUP_HOWS, BACKUP_PLANS, askForPlan, backedUp, backupDue, changeCount, changesSince, parsePending, parseSettings } from "../core/backup";
 import { sendBackup } from "../shell/backup";
 import { backupChoiceHtml, backupDueHtml } from "./backup";
+import { moveState, movedAddress, type MoveFacts } from "../core/moved";
+import { eraseCycleIn } from "../shell/erase";
+import { movedHtml, movedLineHtml } from "./moved";
 import { searchPhotos } from "../shell/openverse";
 import { SEARCH_START, quickstartHtml } from "./quickstart";
 import type { BgSearch } from "./quickstart";
@@ -131,6 +134,8 @@ interface UiState {
   quickBackup?: string;
   /** Story O8: the What next? card opened from the top bar (it shows even when put away). */
   whatNextOpen: boolean;
+  /** Story W15: clearing the old address's copy was asked for, and waits for a yes. */
+  movedAsking?: boolean;
   /** Stories O10 and O11: a quick start that's a few screens of steps, while it's open: which one,
    * its steps, and where it is. */
   guide?: Guide & { at: number; error: string };
@@ -250,6 +255,8 @@ export async function startApp(
   /** Story W13: where the photos of the post being written are kept. */
   postPhotos?: Promise<PostPhotoStore | undefined>
 ): Promise<void> {
+  /** Story W15 (ADR-0053): set only on the copy left at an old address. */
+  const movedTo = movedAddress(document.querySelector('meta[name="cycle-in-moved"]')?.getAttribute("content"));
   const events: CycleEvent[] = [...(await store.all())];
   let state: State = reduce(events);
   const ui: UiState = {
@@ -276,7 +283,7 @@ export async function startApp(
   /** Story M3: the walkthrough opens on choosing a background, unless this device has a photo. */
   const firstStep = (): Walk => beginWalk(backdrop === undefined || backdrop.has());
   // Story O1: an empty cycle-in opens on the welcome, until it has been answered once.
-  if (Object.keys(state.items).length === 0 && state.logEntries.length === 0 && !quickstartSeen()) {
+  if (movedTo === undefined && Object.keys(state.items).length === 0 && state.logEntries.length === 0 && !quickstartSeen()) {
     ui.quick = firstStep();
   }
   let histModel: HistoryModel | undefined;
@@ -320,7 +327,33 @@ export async function startApp(
       u !== undefined && u.status === ui.status && !ui.statusError
         ? ` <button class="undo" data-action="undo" aria-label="${esc(u.label)}">Undo</button>`
         : "";
-    return `<p class="status${ui.statusError ? " error" : ""}" role="status">${esc(ui.status)}${undo}</p>${publishTop()}`;
+    return `${movedBlock()}<p class="status${ui.statusError ? " error" : ""}" role="status">${esc(ui.status)}${undo}</p>${publishTop()}`;
+  }
+
+  /** Story W15: at an old address, the steps on the board and a line to them elsewhere. */
+  function movedBlock(): string {
+    if (movedTo === undefined) return "";
+    if (location.hash !== "") return movedLineHtml(movedTo);
+    const facts = moveFacts();
+    const move = moveState(facts);
+    return movedHtml({ address: movedTo, facts, move, asking: ui.movedAsking === true && move.canClear });
+  }
+
+  function moveFacts(): MoveFacts {
+    const changes = changeCount(events);
+    return { changes, notBackedUp: changesSince(changes, backup), photos: backdrop?.photosBackup() ?? "none", unfinishedPost: ui.publish !== undefined };
+  }
+
+  async function clearMoved(): Promise<void> {
+    if (!moveState(moveFacts()).canClear) return;
+    try {
+      await eraseCycleIn();
+    } catch (err) {
+      delete ui.movedAsking;
+      say(`Couldn't clear all of this copy: ${err instanceof Error ? err.message : String(err)}`, true);
+      return;
+    }
+    location.reload();
   }
 
   function say(status: string, isError = false): void {
@@ -869,7 +902,7 @@ export async function startApp(
 
     // On an empty board the first-run buttons come first (importing a backup is one), then the card.
     const emptyBoard = !anyItems && state.logEntries.length === 0;
-    const boardCard = showWhatNext(state, whatNextSettings) ? whatNextCard("board") : "";
+    const boardCard = movedTo === undefined && showWhatNext(state, whatNextSettings) ? whatNextCard("board") : "";
 
     root.innerHTML = `
       <div class="board">
@@ -904,7 +937,7 @@ export async function startApp(
         ${strip !== "" && focus === undefined ? `<div class="strip">${strip}</div>` : ""}
         <div class="panels">${panels}${focus === undefined ? planningPanel() : ""}</div>
         ${focus !== undefined ? focusHistory(focus, cats, now) : ""}`
-            : `${firstRun()}${ui.whatNextOpen ? "" : boardCard}`
+            : `${movedTo === undefined ? firstRun() : ""}${ui.whatNextOpen ? "" : boardCard}`
         }
         <footer class="page">
           <span>${String(events.length)} events in the log</span>
@@ -959,6 +992,7 @@ export async function startApp(
   }
 
   function backupBlock(now: Date): string {
+    if (movedTo !== undefined && !ui.backupPlanOpen) return ""; // the notice asks for it
     const count = changeCount(events);
     if (ui.backupPlanOpen || askForPlan(backup, backupPending, count, now)) {
       return backupChoiceHtml(ui.backupPlanOpen ? backup : undefined, import.meta.env.BASE_URL);
@@ -2457,6 +2491,22 @@ export async function startApp(
           render();
         } else void doBackup(backup);
         break;
+      case "moved-backup":
+        void doBackup(backup ?? { how: "email", plan: "daily" });
+        break;
+      case "moved-clear":
+        ui.movedAsking = true;
+        render();
+        root.querySelector<HTMLElement>('[data-action="moved-clear-no"]')?.focus();
+        break;
+      case "moved-clear-no":
+        delete ui.movedAsking;
+        render();
+        root.querySelector<HTMLElement>('[data-action="moved-clear"]')?.focus();
+        break;
+      case "moved-clear-yes":
+        void clearMoved();
+        break;
       case "backup-plan":
         ui.backupPlanOpen = true;
         render();
@@ -3204,6 +3254,9 @@ export async function startApp(
       }
     },
     added: render,
+    backupChanged: () => {
+      if (movedTo !== undefined) render();
+    },
   });
   await restorePublish();
   render();
