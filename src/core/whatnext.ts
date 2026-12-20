@@ -109,7 +109,8 @@ export const DEVICE_STEPS = ["backup", "other", "photos", "after"] as const;
 export type DeviceStep = (typeof DEVICE_STEPS)[number];
 
 /** Story O11: starting your public site (W1), step by step. */
-export const SITE_STEPS = ["intro", "template", "pages", "address", "settings", "ready"] as const;
+/** W11: the last, optional, gives this device a key so Publish is one tap. */
+export const SITE_STEPS = ["intro", "template", "pages", "address", "settings", "ready", "key"] as const;
 export type SiteStep = (typeof SITE_STEPS)[number];
 
 /** Story O13: publishing a first post is one screen, choosing what to publish; W2's own publish

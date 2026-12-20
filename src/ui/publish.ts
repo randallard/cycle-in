@@ -4,7 +4,7 @@
 import type { PublishedPost, SavedPost } from "../core/types";
 import type { Site } from "../core/site";
 import { postUrl } from "../core/site";
-import { newKeyUrl, repoName } from "../core/sitekey";
+import { SAME_ADDRESS, keyFormHtml } from "./sitekey";
 import { MAX_ALT, MAX_BODY, MAX_IMAGES, MAX_TITLE } from "../core/post";
 import { dayKey } from "../core/time";
 import { esc } from "./format";
@@ -214,25 +214,13 @@ export function publishHtml(p: PublishUi, site: Site | undefined, what: string, 
 
 /** Story W11: where adding a key is offered, or the steps to add one. */
 function keyHtml(site: Site, ways: PublishWays): string {
-  if (ways.addKey === "same-address")
-    return `<p class="sub pub-key">cycle-in is at the same address as your site, where the site's pages could read a key, so it won't keep one here. To publish in one tap, give cycle-in an address of its own: see its SETUP guide.</p>`;
+  if (ways.addKey === "same-address") return `<p class="sub pub-key">${esc(SAME_ADDRESS)}</p>`;
   const f = ways.keyForm;
   if (f === undefined) return `<p class="sub pub-key">Publish in one tap from this device: ${btn("key-open", "Add a key…")}</p>`;
   return `
       <div class="pub-keyform" role="group" aria-labelledby="key-title">
         <h3 id="key-title">Publish in one tap from this device</h3>
-        <ol class="pub-steps">
-          <li><a class="do" href="${esc(newKeyUrl(site))}" target="_blank" rel="noopener noreferrer">Make a key on GitHub</a>
-            <p>The form opens filled in: Contents can read and write, and it expires in 90 days. Change the date if you like.</p></li>
-          <li>Under <b>Repository access</b>, choose <b>Only select repositories</b>, and pick <b>${esc(repoName(site))}</b>. Leave everything else as it is.</li>
-          <li>Press <b>Generate token</b>, copy it, and paste it here.</li>
-        </ol>
-        <form data-form="sitekey" class="pub-form">
-          <label>The key <input type="password" name="key" autocomplete="off" autocapitalize="off" spellcheck="false" required /></label>
-          <p class="pub-actions"><button class="do primary" type="submit"${f.busy ? " disabled" : ""}>${f.busy ? "Checking…" : "Save the key"}</button>${btn("key-cancel", "Cancel")}</p>
-        </form>
-        ${f.error !== "" ? `<p class="status error" role="alert">${esc(f.error)}</p>` : ""}
-        <p class="sub">It stays in this browser, on this device. It isn't in your backups, and it can only change ${esc(repoName(site))}. Forget it here, or delete it on GitHub, any time.</p>
+        ${keyFormHtml(site, f, btn("key-cancel", "Cancel"))}
       </div>`;
 }
 

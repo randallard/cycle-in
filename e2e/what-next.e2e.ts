@@ -250,7 +250,12 @@ test("start your public site: the template, Pages, the address into the log, sit
   await noViolations(page);
   await choose(page, "Done, next");
   await expect(heading(page)).toHaveText("Your site is on its way");
-  await choose(page, "Done");
+  await choose(page, "Next");
+  // W11: optional, a key for this device.
+  await expect(heading(page)).toHaveText("Publish from cycle-in in one tap");
+  await expect(card(page).getByRole("link", { name: "Make a key on GitHub" })).toHaveAttribute("href", /target_name=someone&/);
+  await noViolations(page);
+  await choose(page, "Not now");
   await expect(status(page)).toHaveText("Your public site: done. It's at https://someone.github.io/my-cycle-in/");
 
   // The address is in the log: after a reload it's still ticked, and Again picks up at naming the site.
