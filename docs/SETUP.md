@@ -1,7 +1,7 @@
 # Your own cycle-in: fork it, run it, keep it current
 
 If you just want to *use* cycle-in, the deployed copy is at
-https://randallard.github.io/cycle-in/ and needs no setup at all. This guide is for having
+https://rk-cycle-in.github.io/cycle-in/ and needs no setup at all. This guide is for having
 **your own copy**: a fork, deployed to your own GitHub Pages, that you can run locally and change,
 and that still takes Ryan's later fixes.
 
@@ -9,26 +9,33 @@ and that still takes Ryan's later fixes.
 
 **A fork never brings anyone's progress.** Progress isn't in the repo: it lives in your browser
 (IndexedDB, `src/shell/storage.ts`), and your fork's Pages site is its own origin
-(`<you>.github.io`), so its storage is separate from Ryan's even on the same device. Your fork opens
+(`<your-organization>.github.io`), so its storage is separate from Ryan's even on the same device. Your fork opens
 empty. CI keeps it that way: a committed event export (`"format": "cycle-in-events"`) fails the
 build (`pnpm progress-check`), so nobody's history ever ends up in a repo someone else forks.
 
-1. **Fork** [randallard/cycle-in](https://github.com/randallard/cycle-in) on GitHub.
-2. **Change the base path if your fork isn't named `cycle-in`.** In `vite.config.ts`, `base` must
+1. **Make a free organization for it** at https://github.com/organizations/plan, named something like your
+   initials and `cycle-in` (`ab-cycle-in`). Keep only cycle-in in it. A browser shares storage between all
+   the sites of one account, so on your own account any of your other sites could read your cycle-in, and
+   the key for publishing in one tap when that comes
+   ([ADR-0053](adr/0053-cycle-in-moves-to-an-address-of-its-own.md)). A fork on your own account works too,
+   with that risk.
+2. **Fork** [rk-cycle-in/cycle-in](https://github.com/rk-cycle-in/cycle-in) on GitHub, choosing the
+   organization as the owner.
+3. **Change the base path if your fork isn't named `cycle-in`.** In `vite.config.ts`, `base` must
    match your repository name exactly, with both slashes:
    ```ts
    base: "/your-repo-name/",
    ```
    Skip this and the deployed page loads but every asset 404s: a blank screen with console
    errors. It's the most common fork mistake.
-3. **Your own defaults, if you want them,** are in `src/core/config.ts`: the length of the choices
+4. **Your own defaults, if you want them,** are in `src/core/config.ts`: the length of the choices
    list, the first day of the week, and the branching-video player a QuickStart video opens in.
    Nothing else in the repo is personal.
-4. **Turn on Pages.** Settings → Pages → Source: **GitHub Actions**. Then Settings → Secrets and
+5. **Turn on Pages.** Settings → Pages → Source: **GitHub Actions**. Then Settings → Secrets and
    variables → Actions → Variables: add `DEPLOY_PAGES` = `true`. The `deploy to Pages` job in
    `.github/workflows/ci.yml` only runs when that variable is set.
-5. **Push to `main`.** CI lints, tests, builds, runs the supply-chain checks, and deploys. Your copy
-   lands at `https://<you>.github.io/<your-repo-name>/`, empty and ready.
+6. **Push to `main`.** CI lints, tests, builds, runs the supply-chain checks, and deploys. Your copy
+   lands at `https://<your-organization>.github.io/<your-repo-name>/`, empty and ready.
 
 That's every change a fork needs. You only need the rest of this guide to run or change it locally.
 
@@ -38,7 +45,7 @@ Your fork doesn't update itself. When Ryan's copy has fixes you want, use GitHub
 button on your fork's main page (Sync fork → Update branch). From a local clone, the same thing is:
 
 ```bash
-git remote add upstream https://github.com/randallard/cycle-in.git   # once
+git remote add upstream https://github.com/rk-cycle-in/cycle-in.git   # once
 git fetch upstream
 git merge upstream/main
 git push
@@ -76,7 +83,7 @@ There is no database, no server, no API key, and no account. Your data lives in 
 ### Clone and install
 
 ```bash
-git clone https://github.com/<you>/cycle-in.git   # your fork, or randallard/cycle-in to try it
+git clone https://github.com/<your-organization>/cycle-in.git   # your fork, or rk-cycle-in/cycle-in to try it
 cd cycle-in
 pnpm install --frozen-lockfile
 ```

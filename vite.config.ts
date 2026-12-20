@@ -3,7 +3,7 @@ import { contentSecurityPolicy } from "./csp.ts";
 import { movedNotice } from "./moved.ts";
 
 export default defineConfig({
-  // Project Pages site (https://randallard.github.io/cycle-in/) — every
+  // Project Pages site (https://rk-cycle-in.github.io/cycle-in/) — every
   // asset path needs this prefix, or the deployed build 404s on everything
   // but index.html.
   base: "/cycle-in/",

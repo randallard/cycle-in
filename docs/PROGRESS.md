@@ -8,15 +8,17 @@ _Last updated: 2026-12-20_
 
 **Where things stand (2026-12-14).** On main: Epic M (photos, #89), Epic K's K1 and K2 (backups, #90), Epic W's W4 (the site, in cycle-in-site, #92), and Epic O's core QuickStart with its backup step (O7, #93) and What next? with start an effort and another device (O8–O10, #94). W1 and O11 (start your public site, #95). W2, publish a post (#96, ADR-0042 accepted). W3, photos in a post (#97). W5, share links, in cycle-in-site (its #5, auto-merge on; its ADR-0013 Proposed). Built but not committed: R1, the research notebook, in a stash (`R1 research notebook + 2026-12-14 docs (uncommitted)`), to be discussed with Ryan. Ryan accepted 0031, 0032 and 0041 on 2026-12-14 (0041 supersedes 0024); 0040 (R1, in the stash) stays Proposed for the R1 discussion. W6's first step, email by category as a Feedrabbit link (cycle-in-site #7, its ADR-0014 accepted); Ryan chose no sending service over Buttondown's $18 a month. O13, publish your first post, a new quick start (#101). Next: a first real post in Ryan's own copy of the site (O13 walks it), R1's discussion, then R2 and O12. The `e2e/backup.e2e.ts` flake is fixed (#105, 2026-12-16): the store's `append` now resolves when its transaction commits, so a reload can't lose the write ([journal](journal/2026-12-16-2-backup-e2e-race.md)). Open question to come back to (Ryan, 2026-12-14): the pasted site address and its path, e.g. a `<owner>.github.io` repo served at the root. Ryan's own posts go in his own copy of the template; `cycle-in-site` stays clean. ADR numbers: this session (work-71) has 0040–0044 (0042 used), 7561 released 0036–0039; journals for 2026-12-14 are numbered from 1.
 
-**Pick up here (2026-12-20).** The latest work is in the worktree `~/Development/cycle-in-wt-filter`. The `~/Development/cycle-in` folder is on an older, merged branch, so its docs are behind. The security policy is live (#134) and Ryan's iPhone checks of it passed. [ADR-0053](adr/0053-cycle-in-moves-to-an-address-of-its-own.md) is accepted, the organization is [`rk-cycle-in`](https://github.com/rk-cycle-in), empty, and the move was rehearsed with `Test-site-2` ([journal](journal/2026-12-20-2-the-move-rehearsed.md)): the old address does serve a folder where a project site used to be.
+**Pick up here (2026-12-20).** **cycle-in has moved:** it's at https://rk-cycle-in.github.io/cycle-in/, its repo is [rk-cycle-in/cycle-in](https://github.com/rk-cycle-in/cycle-in), and the old address has a copy that walks the move ([journal](journal/2026-12-20-5-the-move.md), W15, [ADR-0053](adr/0053-cycle-in-moves-to-an-address-of-its-own.md)). The latest work is in the worktree `~/Development/cycle-in-wt-filter`; the `~/Development/cycle-in` folder is on an older, merged branch, so its docs are behind.
 
-In order (story W15):
-1. **Built, passed by Ryan 2026-12-20, in its PR from `moved-notice` with auto-merge on** ([journal](journal/2026-12-20-3-the-moved-notice.md)): what the old address will show. It's the ordinary build with one tag added, `MOVED_TO=https://rk-cycle-in.github.io/cycle-in/ pnpm build`. On the dev server, open `/cycle-in/?moved`. The same branch fixes peek missing a tap that comes straight after it opens, which was failing CI now and then ([journal](journal/2026-12-20-4-a-tap-straight-after-peek.md)). All checks passed (352 unit, 282 e2e).
-2. Ryan backs up every device, data and photos.
-3. With Ryan's go-ahead, the transfer to `rk-cycle-in`, following the list in the journal, and the `cycle-in/` folder in `randallard.github.io`.
-4. The links and SETUP changes, and the new address offering an import when it's empty.
-5. Ryan moves each device with its two backup files.
-6. W11.
+Waiting for Ryan:
+1. Import each device's two backup files at the new address, check them, then press **Clear this copy…** at the old one.
+2. Turn Renovate on for the `rk-cycle-in` organization (https://github.com/apps/renovate).
+3. On each other machine: `git remote set-url origin git@github.com:rk-cycle-in/cycle-in.git`. The old address redirects meanwhile. Done on tenx. **Never make a new `cycle-in` repo on the `randallard` account:** it would end the redirects and take over the old address.
+
+Then, in order:
+1. The links in other repos: cycle-in-site's credit (`src/core/config.ts`) and README, and research-kit's `docs/walkthrough.md`.
+2. The rest of W15: an empty cycle-in offers importing a backup beside starting fresh.
+3. W11, including its check that a key isn't saved at the same address as the person's public site.
 
 **Now (2026-12-19).**
 - **Merged and deployed 2026-12-19:** posts from anything in History, a history on each focus page, and an unfinished post kept on the device (#131; W12, T8, W13).

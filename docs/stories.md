@@ -1313,7 +1313,7 @@ what I was thinking.*
 - Opening one shows the form on that page: change, publish or delete it there.
 - **Quick starts:** O13 says where they're listed.
 
-### W15. cycle-in has an address of its own: Accepted 2026-12-19, before W11 ([ADR-0053](adr/0053-cycle-in-moves-to-an-address-of-its-own.md), Accepted)
+### W15. cycle-in has an address of its own: moved 2026-12-20, import on the welcome still to build ([ADR-0053](adr/0053-cycle-in-moves-to-an-address-of-its-own.md), Accepted)
 *As Ryan, I want nothing but cycle-in to be able to read my log, or a key to my site.*
 - **Every device is backed up first.**
 - **Ryan makes the organization** on GitHub, named with their initials and `cycle-in`; the repo is transferred to it and deploys there.
