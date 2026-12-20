@@ -1,6 +1,6 @@
 // Story T4 (ADR-0033, ADR-0034): item changes in the master log.
 import { describe, expect, it } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import type { CycleEvent } from "./events";
 import { doneEventIds, foldedEntryIds, itemHistory } from "./itemlog";
 import { undoDone } from "./donetime";
@@ -81,7 +81,7 @@ describe("itemHistory", () => {
     expect(rows(events).filter((r) => r.change.kind === "renamed")).toHaveLength(2);
   });
 
-  it("property: every row is one live event of a listed kind, and totals don't depend on the filter", () => {
+  it("property: every row is one live event of a listed kind, and totals don't depend on the filter", async () => {
     const LISTED = new Set(["item-added", "item-renamed", "item-recategorized", "cadence-changed", "item-done", "item-archived", "item-unarchived", "item-held", "item-released"]);
     const step = fc.oneof(
       fc.constant("done" as const),
@@ -92,7 +92,7 @@ describe("itemHistory", () => {
       fc.constant("log" as const),
       fc.constant("undoLast" as const)
     );
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(step, { maxLength: 14 }), (steps) => {
         const events: CycleEvent[] = [added()];
         let n = 0;
@@ -137,8 +137,8 @@ describe("doneEventIds", () => {
     expect(doneEventIds(second)).toEqual([d2.id]);
     expect(doneEventIds(addedRow)).toEqual([]);
   });
-  it("PROPERTY: removing any one Done folds to the same as never pressing it", () => {
-    fc.assert(
+  it("PROPERTY: removing any one Done folds to the same as never pressing it", async () => {
+    await fc.assert(
       fc.property(fc.array(fc.option(fc.integer({ min: 1, max: 90 }), { nil: undefined }), { minLength: 1, maxLength: 5 }), fc.nat(), (logs, pick) => {
         const a = added();
         const dones: CycleEvent[][] = logs.map((m, i) => [done(), ...(m !== undefined ? [doneLog(`x${String(i)}`, m)] : [])]);

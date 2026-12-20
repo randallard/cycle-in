@@ -1,6 +1,6 @@
 // UAT finding 29: Today's balance gives each top-level category one share, children counted in.
 import { describe, expect, it } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { buildCategories, byTopLevel } from "./categories";
 import { minutesByCategory, minutesByCategoryTree } from "./rollup";
 import type { LogEntryState } from "./types";
@@ -18,8 +18,8 @@ const entries = fc.array(fc.tuple(name, fc.integer({ min: 1, max: 60 })), { maxL
 );
 
 describe("byTopLevel", () => {
-  it("property: every category is listed exactly once, however they're arranged", () => {
-    fc.assert(
+  it("property: every category is listed exactly once, however they're arranged", async () => {
+    await fc.assert(
       fc.property(tree, (c) => {
         const listed = byTopLevel(c, NAMES).flatMap((g) => [g.top, ...g.under.map((u) => u.category)]);
         expect(listed.sort()).toEqual([...NAMES]);
@@ -27,8 +27,8 @@ describe("byTopLevel", () => {
     );
   });
 
-  it("property: the top-level shares add up to all the time logged, with none counted twice", () => {
-    fc.assert(
+  it("property: the top-level shares add up to all the time logged, with none counted twice", async () => {
+    await fc.assert(
       fc.property(tree, entries, (c, es) => {
         const t = minutesByCategoryTree(es, c, "day", NOW);
         const shares = byTopLevel(c, NAMES).reduce((n, g) => n + (t[g.top] ?? 0), 0);

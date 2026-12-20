@@ -1,6 +1,6 @@
 // Story T2 (ADR-0029): correcting and removing a log entry.
 import { describe, expect, it } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import type { CycleEvent } from "./events";
 import { reduce } from "./reduce";
 import { minutesByCategory } from "./rollup";
@@ -54,7 +54,7 @@ describe("removing an entry (ADR-0029)", () => {
     expect(minutesByCategory(back.logEntries, "day", NOW)).toEqual({ home: 200 });
   });
 
-  it("property: the sums after corrections equal the sums of a log written with the final values", () => {
+  it("property: the sums after corrections equal the sums of a log written with the final values", async () => {
     const entry = fc.record({ minutes: fc.integer({ min: 1, max: 600 }), day: fc.integer({ min: 1, max: 13 }), cat: fc.constantFrom("home", "music") });
     const patch = fc.record(
       {
@@ -66,7 +66,7 @@ describe("removing an entry (ADR-0029)", () => {
       { requiredKeys: [] }
     );
     const dayOf = (d: number) => `2026-12-${String(d).padStart(2, "0")}`;
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(entry, { minLength: 1, maxLength: 6 }), fc.array(fc.tuple(fc.nat(), patch), { maxLength: 10 }), (entries, patches) => {
         const events: CycleEvent[] = entries.map((e, i) => log(`x${String(i)}`, e.minutes, dayOf(e.day), e.cat));
         const final = entries.map((e) => ({ ...e, removed: false }));

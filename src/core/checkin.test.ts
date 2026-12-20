@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import type { CycleEvent } from "./events";
 import { checkinFields, checkinShows, isWebLink } from "./checkin";
 import { reduce } from "./reduce";
@@ -48,8 +48,8 @@ const webLink = fc.webUrl({ validSchemes: ["http", "https"] });
 const minutes = fc.option(fc.integer({ min: 1, max: 1440 }), { nil: undefined });
 
 describe("checkinFields: properties", () => {
-  it("without a link, every combination submits", () => {
-    fc.assert(
+  it("without a link, every combination submits", async () => {
+    await fc.assert(
       fc.property(blankish, text, minutes, (link, notes, m) => {
         const r = checkinFields({ link, notes, ...(m !== undefined ? { minutes: m } : {}) });
         expect(r.ok).toBe(true);
@@ -57,8 +57,8 @@ describe("checkinFields: properties", () => {
     );
   });
 
-  it("with a web link, every combination submits and keeps the link", () => {
-    fc.assert(
+  it("with a web link, every combination submits and keeps the link", async () => {
+    await fc.assert(
       fc.property(webLink, text, minutes, (link, notes, m) => {
         const r = checkinFields({ link, notes, ...(m !== undefined ? { minutes: m } : {}) });
         expect(r).toMatchObject({ ok: true, fields: { link: link.trim() } });
@@ -66,8 +66,8 @@ describe("checkinFields: properties", () => {
     );
   });
 
-  it("a non-blank link is refused exactly when it isn't a web address", () => {
-    fc.assert(
+  it("a non-blank link is refused exactly when it isn't a web address", async () => {
+    await fc.assert(
       fc.property(fc.oneof(webLink, fc.string({ minLength: 1, maxLength: 40 })), text, (link, notes) => {
         fc.pre(link.trim() !== "");
         const r = checkinFields({ link, notes });
@@ -76,8 +76,8 @@ describe("checkinFields: properties", () => {
     );
   });
 
-  it("no field is ever an empty or padded string", () => {
-    fc.assert(
+  it("no field is ever an empty or padded string", async () => {
+    await fc.assert(
       fc.property(fc.oneof(webLink, blankish), text, (link, notes) => {
         const r = checkinFields({ link, notes });
         if (!r.ok) return;
@@ -159,8 +159,8 @@ describe("checkinShows: properties", () => {
     return { e, visits, shows: checkinShows(e, visits) };
   };
 
-  it("shows exactly what the check-in carries: link, note, both, or time when neither", () => {
-    fc.assert(
+  it("shows exactly what the check-in carries: link, note, both, or time when neither", async () => {
+    await fc.assert(
       fc.property(caseArb, (c) => {
         const { shows } = build(c);
         const expected =
@@ -178,8 +178,8 @@ describe("checkinShows: properties", () => {
     );
   });
 
-  it("a time range always ends at the check-in and starts strictly before it, at a visit it closed", () => {
-    fc.assert(
+  it("a time range always ends at the check-in and starts strictly before it, at a visit it closed", async () => {
+    await fc.assert(
       fc.property(caseArb, (c) => {
         const { e, visits, shows } = build(c);
         if (shows.kind !== "time") return;

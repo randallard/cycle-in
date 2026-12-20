@@ -1,7 +1,7 @@
 // Story M3: the example backgrounds, and reading Openverse's search results.
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { isWebLink } from "./checkin";
 import { EXAMPLES, MAX_QUERY, OPENVERSE_API, SHARP_SIDE, exampleByKey, hitOf, isSoft, parseHits, searchUrl } from "./photosearch";
 import type { Credit } from "./photosearch";
@@ -99,7 +99,7 @@ describe("searching Openverse", () => {
     expect(parseHits({ results: "no" })).toEqual([]);
   });
 
-  it("whatever comes back: every link it keeps is a web address, nothing repeats, and sharp photos come first", () => {
+  it("whatever comes back: every link it keeps is a web address, nothing repeats, and sharp photos come first", async () => {
     const anyValue = fc.oneof(fc.string(), fc.integer({ min: -5, max: 6000 }), fc.constant(null), fc.constant(undefined));
     const link = fc.oneof(fc.webUrl(), fc.constantFrom("javascript:alert(1)", "data:x", "", "  "), anyValue);
     const raw = fc.record({
@@ -116,7 +116,7 @@ describe("searching Openverse", () => {
       width: fc.oneof(fc.integer({ min: 1, max: 6000 }), anyValue),
       height: fc.oneof(fc.integer({ min: 1, max: 6000 }), anyValue),
     });
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(raw, { maxLength: 12 }), (results) => {
         const hits = parseHits({ results });
         expect(new Set(hits.map((h) => h.id)).size).toBe(hits.length);

@@ -1,6 +1,6 @@
 // Story W2: posts built to cycle-in-site's rules (its ADR-0012 and parsePost), and recorded in the log.
 import { describe, expect, it } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import type { CycleEvent } from "./events";
 import type { PostDraft } from "./post";
 import { MAX_LINK, checkDraft, fitsInLink, itemSlugFor, localIso, newFileUrl, postDir, postMarkdown, slugify, uploadUrl } from "./post";
@@ -41,8 +41,8 @@ function readHeader(md: string): Record<string, unknown> {
 }
 
 describe("a post", () => {
-  it("that passes checkDraft has only the site's fields, each in the form it requires", () => {
-    fc.assert(
+  it("that passes checkDraft has only the site's fields, each in the form it requires", async () => {
+    await fc.assert(
       fc.property(draft, when, (d, at) => {
         const c = checkDraft(d);
         if (!c.ok) return;
@@ -77,8 +77,8 @@ describe("a post", () => {
     );
   });
 
-  it("has a folder the site accepts, never one already taken", () => {
-    fc.assert(
+  it("has a folder the site accepts, never one already taken", async () => {
+    await fc.assert(
       fc.property(when, anyText, fc.array(fc.nat({ max: 3 }), { maxLength: 4 }), (at, title, extra) => {
         const first = postDir(at, title, new Set());
         const taken = new Set([first, ...extra.map((n) => `${first}-${String(n + 2)}`)]);

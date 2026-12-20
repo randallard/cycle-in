@@ -1,6 +1,6 @@
 // Story B2 (ADR-0025): the category table is a pure function of the event set.
 import { describe, expect, it } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { ancestors, buildCategories, type Categories } from "./categories";
 import type { CycleEvent } from "./events";
 import { reduce } from "./reduce";
@@ -38,8 +38,8 @@ function events(ps: readonly Payload[], start = 0): CycleEvent[] {
 const tableOf = (evs: readonly CycleEvent[]): Categories => reduce(evs).categories;
 
 describe("the category table (ADR-0025)", () => {
-  it("depends only on the set of events, not the order they arrive in", () => {
-    fc.assert(
+  it("depends only on the set of events, not the order they arrive in", async () => {
+    await fc.assert(
       fc.property(
         fc
           .array(payload, { maxLength: 30 })
@@ -51,8 +51,8 @@ describe("the category table (ADR-0025)", () => {
     );
   });
 
-  it("never puts a category under itself or makes a loop, whatever the events", () => {
-    fc.assert(
+  it("never puts a category under itself or makes a loop, whatever the events", async () => {
+    await fc.assert(
       fc.property(fc.array(payload, { maxLength: 40 }), (ps) => {
         const t = tableOf(events(ps));
         for (const n of Object.keys(t.byName)) {
@@ -67,8 +67,8 @@ describe("the category table (ADR-0025)", () => {
     );
   });
 
-  it("only ever maps an old name straight to a current one", () => {
-    fc.assert(
+  it("only ever maps an old name straight to a current one", async () => {
+    await fc.assert(
       fc.property(fc.array(payload, { maxLength: 40 }), (ps) => {
         const t = tableOf(events(ps));
         for (const [old, cur] of Object.entries(t.alias)) {
@@ -80,8 +80,8 @@ describe("the category table (ADR-0025)", () => {
     );
   });
 
-  it("is back where it was after a rename to a new name and back again", () => {
-    fc.assert(
+  it("is back where it was after a rename to a new name and back again", async () => {
+    await fc.assert(
       fc.property(fc.array(payload, { maxLength: 30 }), name, (ps, pick) => {
         const before = events(ps);
         const t0 = tableOf(before);
@@ -97,8 +97,8 @@ describe("the category table (ADR-0025)", () => {
     );
   });
 
-  it("adds each category's minutes to every category above it", () => {
-    fc.assert(
+  it("adds each category's minutes to every category above it", async () => {
+    await fc.assert(
       fc.property(
         fc.array(payload, { maxLength: 30 }),
         fc.array(fc.record({ category: name, minutes: fc.integer({ min: 1, max: 120 }) }), { maxLength: 20 }),
