@@ -16,9 +16,8 @@ Waiting for Ryan:
 3. On each other machine: `git remote set-url origin git@github.com:rk-cycle-in/cycle-in.git`. The old address redirects meanwhile. Done on tenx. **Never make a new `cycle-in` repo on the `randallard` account:** it would end the redirects and take over the old address.
 
 Then, in order:
-1. The links in other repos: cycle-in-site's credit (`src/core/config.ts`) and README, and research-kit's `docs/walkthrough.md`.
-2. The rest of W15: an empty cycle-in offers importing a backup beside starting fresh.
-3. W11, including its check that a key isn't saved at the same address as the person's public site.
+1. The rest of W15, **built, passed by Ryan 2026-12-20, in its PR from `import-on-welcome` with auto-merge on** ([journal](journal/2026-12-20-6-import-from-the-welcome.md)): an empty cycle-in offers importing a backup beside starting fresh.
+2. W11, in this order (Ryan, 2026-12-20): **share the files** with no key, then adding a key, then publishing with it, then the quick starts. It starts on `share-the-files`. Part of it is including its check that a key isn't saved at the same address as the person's public site.
 
 **Now (2026-12-19).**
 - **Merged and deployed 2026-12-19:** posts from anything in History, a history on each focus page, and an unfinished post kept on the device (#131; W12, T8, W13).

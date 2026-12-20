@@ -32,6 +32,8 @@ export interface QuickOpts {
   readonly backupNote?: string | undefined;
   /** Story O8: the What next? card, for the last screen. */
   readonly whatNext?: string;
+  /** Story W15: nothing is here yet, so a backup from somewhere else can be brought in. */
+  readonly canImport?: boolean;
   /** Story O9: categories already in use, to put under a new effort. */
   readonly categories?: readonly string[];
 }
@@ -156,6 +158,15 @@ function partOfHtml(a: Answers, categories: readonly string[], ofSkill: boolean)
         }</p>`;
 }
 
+/** Story W15: for someone who already uses cycle-in, on another device or at another address. Both
+ * files can be chosen at once. */
+const importHtml = (o: QuickOpts): string =>
+  o.canImport === true
+    ? `
+        <p class="qs-import">Already use cycle-in? Bring it here: choose your backup file, and your photos file too if you have one.
+          <label class="do qs-upload">Import my backup<input type="file" accept=".json,application/json" multiple data-qs-import /></label></p>`
+    : "";
+
 function body(w: Walk, o: QuickOpts): string {
   const a = w.answers;
   const rows = o.rows;
@@ -170,7 +181,8 @@ function body(w: Walk, o: QuickOpts): string {
           <label class="do qs-upload">Upload your own<input type="file" accept="image/*" data-qs-upload ${wait} /></label>
           ${btn("bg:example", "Pick an example")}${btn("bg:search", "Search for one")}${btn("skip", a.background !== undefined ? "Go on" : "Skip")}
         </p>
-        ${o.adding ? `<p class="qs-hint" role="status">Adding the photo…</p>` : ""}`;
+        ${o.adding ? `<p class="qs-hint" role="status">Adding the photo…</p>` : ""}
+        ${importHtml(o)}`;
     case "bg-examples":
       return `
         <h2>Pick an example</h2>
@@ -196,11 +208,11 @@ function body(w: Walk, o: QuickOpts): string {
       return w.back.length > 0
         ? `
         <h2>Want help getting started?</h2>
-        <p class="qs-actions">${btn("walk", "Walk me through it", true)}${btn("quick-starts", "Show me the quick starts")}${btn("skip", "I'll find my way")}</p>`
+        <p class="qs-actions">${btn("walk", "Walk me through it", true)}${btn("quick-starts", "Show me the quick starts")}${btn("skip", "I'll find my way")}</p>${importHtml(o)}`
         : `
         <h2>Welcome to cycle-in</h2>
         <p>Want help getting started?</p>
-        <p class="qs-actions">${btn("walk", "Walk me through it", true)}${btn("quick-starts", "Show me the quick starts")}${btn("skip", "I'll find my way")}</p>`;
+        <p class="qs-actions">${btn("walk", "Walk me through it", true)}${btn("quick-starts", "Show me the quick starts")}${btn("skip", "I'll find my way")}</p>${importHtml(o)}`;
     case "effort":
       return `
         <h2>Is there an effort you'd like to start?</h2>

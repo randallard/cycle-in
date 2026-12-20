@@ -732,7 +732,7 @@ started on it.*
 *As someone who wants cycle-in on their phone and their computer, I want to be walked through moving
 it, so I get used to export and import early.*
 - On this device: back up (K1's file, by email or a synced folder). On the other: open cycle-in,
-  choose **I'll find my way**, then **Import bundle…** with that file.
+  press **Import my backup** on the welcome (W15) and choose that file.
 - Photos come separately (M4): **Back up photos**, then import them on the other device, which asks
   about the style.
 - It ends by saying the two devices don't keep each other up to date by themselves: the newest
@@ -1313,7 +1313,7 @@ what I was thinking.*
 - Opening one shows the form on that page: change, publish or delete it there.
 - **Quick starts:** O13 says where they're listed.
 
-### W15. cycle-in has an address of its own: moved 2026-12-20, import on the welcome still to build ([ADR-0053](adr/0053-cycle-in-moves-to-an-address-of-its-own.md), Accepted)
+### W15. cycle-in has an address of its own: moved 2026-12-20; import on the welcome passed by Ryan the same day ([ADR-0053](adr/0053-cycle-in-moves-to-an-address-of-its-own.md), Accepted)
 *As Ryan, I want nothing but cycle-in to be able to read my log, or a key to my site.*
 - **Every device is backed up first.**
 - **Ryan makes the organization** on GitHub, named with their initials and `cycle-in`; the repo is transferred to it and deploys there.
@@ -1321,7 +1321,8 @@ what I was thinking.*
   publish an unfinished post, back up the data, back up the photos, open the new address, import both,
   then clear this copy. **Clear this copy…** only shows once everything is in a backup, asks first, and
   removes only what's cycle-in's: the account's other sites keep their data at the same address.
-- **The new address, when empty,** offers importing from the old one beside starting fresh.
+- **The new address, when empty,** offers importing from the old one beside starting fresh: **Import my
+  backup**, on the welcome's first screens. It takes the data and photos files together.
 - **Forks too:** SETUP starts with a free organization for the fork, named the same way, and cycle-in won't save a key when it
   shares an address with the person's public site (Ryan: *"will this organization set up work for others to
   use the way we've got laid out here?"*).

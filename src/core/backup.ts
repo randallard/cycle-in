@@ -26,9 +26,12 @@ export interface BackupSettings {
   readonly last?: { readonly at: string; readonly count: number };
 }
 
-/** Before a plan is chosen: "Not now" puts the question off until another day. */
+/** Before a plan is chosen: "Not now" puts the question off until another day. So does bringing a
+ * backup into an empty cycle-in, which has one already until something changes (`restored`, the count
+ * of changes it came with). */
 export interface BackupPending {
   readonly notNow?: string;
+  readonly restored?: number;
 }
 
 /** Events a person made, or that came from another device: all of them but the board's own record
@@ -75,7 +78,7 @@ export function backupDue(s: BackupSettings, count: number, now: Date): boolean 
 /** Whether to ask for a plan now: there's something to lose, none is chosen, and it wasn't put
  * off today. */
 export function askForPlan(s: BackupSettings | undefined, p: BackupPending, count: number, now: Date): boolean {
-  return s === undefined && count > 0 && p.notNow !== dayKey(now);
+  return s === undefined && count > (p.restored ?? 0) && p.notNow !== dayKey(now);
 }
 
 /** The settings after a backup made now. */
@@ -122,8 +125,10 @@ export function parsePending(text: string | undefined): BackupPending {
   if (text === undefined) return {};
   try {
     const v: unknown = JSON.parse(text);
-    const n: unknown = typeof v === "object" && v !== null ? Reflect.get(v, "notNow") : undefined;
-    return typeof n === "string" ? { notNow: n } : {};
+    if (typeof v !== "object" || v === null) return {};
+    const n: unknown = Reflect.get(v, "notNow");
+    const r: unknown = Reflect.get(v, "restored");
+    return { ...(typeof n === "string" ? { notNow: n } : {}), ...(typeof r === "number" && Number.isInteger(r) && r >= 0 ? { restored: r } : {}) };
   } catch {
     return {};
   }

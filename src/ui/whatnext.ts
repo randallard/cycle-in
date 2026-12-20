@@ -172,8 +172,8 @@ function deviceInner(step: DeviceStep, opts: DeviceOpts): string {
         <h2>On the other device</h2>
         <ol class="qs-steps">
           <li>Open cycle-in at <a href="${esc(opts.address)}">${esc(opts.address)}</a>.</li>
-          <li>Skip the background, then choose <b>I'll find my way</b>.</li>
-          <li>Press <b>Import backup…</b> and choose the backup file: it's in the email you sent yourself, or in your synced folder.</li>
+          <li>On the welcome there, press <b>Import my backup</b>. If it opens on a board instead, use <b>Import backup…</b>.</li>
+          <li>Choose the backup file: it's in the email you sent yourself, or in your synced folder.</li>
         </ol>
         <p>Importing adds what's in the file. It never removes anything already there.</p>
         <p class="qs-actions">${qbtn("next", "Next", true)}</p>`;

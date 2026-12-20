@@ -214,6 +214,8 @@ button.more:hover, button.more:focus-visible { border-color: var(--line); color:
 .qs-card .qs-even > * { text-align: center; }
 .qs-card label.qs-upload { position: relative; font-size: 0.95rem; font-weight: 600; padding: 0.6rem 1rem; min-height: 2.75rem; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; }
 .qs-card label.qs-upload:focus-within { outline: 2px solid var(--ink-2); outline-offset: 2px; }
+.qs-card .qs-import { margin: 1.2rem 0 0; padding-top: 0.9rem; border-top: 1px solid var(--line); color: var(--ink-2); }
+.qs-card .qs-import label { display: flex; width: fit-content; margin-top: 0.6rem; color: var(--ink); }
 .qs-upload input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .qs-photos { list-style: none; margin: 0.75rem 0 0; padding: 0; display: grid; gap: 0.6rem; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
 .qs-photos li { display: flex; flex-direction: column; gap: 0.25rem; }

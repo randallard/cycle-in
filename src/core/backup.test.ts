@@ -96,6 +96,10 @@ describe("asking for a plan", () => {
     expect(askForPlan(undefined, { notNow: "2026-12-13" }, 1, now)).toBe(false);
     expect(askForPlan(undefined, { notNow: "2026-12-12" }, 1, now)).toBe(true);
     expect(askForPlan({ how: "email", plan: "daily" }, {}, 1, now)).toBe(false);
+    // Just restored: not that day, nor later until something changes.
+    expect(askForPlan(undefined, { notNow: "2026-12-13", restored: 5 }, 6, now)).toBe(false);
+    expect(askForPlan(undefined, { notNow: "2026-12-12", restored: 5 }, 5, now)).toBe(false);
+    expect(askForPlan(undefined, { notNow: "2026-12-12", restored: 5 }, 6, now)).toBe(true);
   });
 });
 
@@ -122,5 +126,7 @@ describe("names and stored settings", () => {
     expect(parseSettings('{"how":"email","plan":"daily","last":{"at":"x","count":-1}}')).toEqual({ how: "email", plan: "daily" });
     expect(parsePending('{"notNow":"2026-12-13"}')).toEqual({ notNow: "2026-12-13" });
     expect(parsePending("[")).toEqual({});
+    expect(parsePending('{"notNow":"2026-12-13","restored":5}')).toEqual({ notNow: "2026-12-13", restored: 5 });
+    expect(parsePending('{"restored":-1}')).toEqual({});
   });
 });

@@ -198,6 +198,15 @@ function markQuickstartSeen(): void {
   }
 }
 
+/** A file's text as JSON, or undefined if it isn't. */
+function asJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
 /** A day key as "Dec 15". */
 function shortDay(key: string): string {
   return fromDayKey(key).toLocaleDateString(undefined, { month: "short", day: "numeric" });
@@ -1049,6 +1058,7 @@ export async function startApp(
       adding: ui.bgAdding,
       backupNote: w.step === "done" ? ui.quickBackup : undefined,
       categories: categoriesOf(state),
+      canImport: Object.keys(state.items).length === 0 && state.logEntries.length === 0,
       whatNext: w.step === "done" ? whatNextCard("walk") : "",
     });
     // Each step's first field, or else its first button, takes the focus, so the keyboard (and a
@@ -2041,26 +2051,49 @@ export async function startApp(
     }
   }
 
-  async function doImport(file: File): Promise<void> {
+  /** Story W15: the backup files chosen on the welcome. The data goes in first; once it's in, the
+   * welcome has done its job. With only photos, or a file that won't import, it stays. */
+  async function importOnWelcome(files: readonly File[]): Promise<void> {
+    ui.quickError = "";
+    const photos: File[] = [];
+    let got = false;
+    let failed = "";
+    for (const f of files) {
+      if (formatOf(asJson(await f.text())) === PHOTOS_FORMAT) photos.push(f);
+      else if (await doImport(f)) got = true;
+      else failed = files.length > 1 ? `${f.name}: ${ui.status}` : ui.status;
+    }
+    if (got) {
+      markQuickstartSeen();
+      delete ui.quick;
+      ui.status = failed !== "" ? failed : photos.length > 0 ? ui.status : `${ui.status}. If you have a photos file too, choose Import backup… again.`;
+      ui.statusError = failed !== "";
+    } else if (failed !== "") {
+      ui.quickError = failed;
+      ui.status = "";
+      ui.statusError = false;
+    }
+    render();
+    for (const f of photos) backdrop?.importPhotos(await f.text());
+  }
+
+  /** Whether it went in; the status line says what happened. */
+  async function doImport(file: File): Promise<boolean> {
     try {
       const text = await file.text();
       // Story M4: photos have a file of their own; the one Import button takes either.
-      let json: unknown;
-      try {
-        json = JSON.parse(text);
-      } catch {
-        json = undefined;
-      }
-      if (formatOf(json) === PHOTOS_FORMAT) {
-        if (backdrop === undefined) say("This copy of cycle-in can't show photos, so it can't import them.", true);
-        else {
-          say("");
-          backdrop.importPhotos(text);
+      if (formatOf(asJson(text)) === PHOTOS_FORMAT) {
+        if (backdrop === undefined) {
+          say("This copy of cycle-in can't show photos, so it can't import them.", true);
+          return false;
         }
-        return;
+        say("");
+        backdrop.importPhotos(text);
+        return true;
       }
       const incoming = parseBundle(text);
       const known = new Set(events.map((e) => e.id));
+      const wasEmpty = changeCount(events) === 0;
       let added = 0;
       for (const e of incoming) {
         if (known.has(e.id)) continue;
@@ -2069,13 +2102,20 @@ export async function startApp(
         added++;
       }
       state = reduce(events);
+      if (wasEmpty && backup === undefined && added > 0) {
+        // Story W15: everything here just came from a backup, so there's nothing to ask about yet.
+        backupPending = { notNow: dayKey(new Date()), restored: changeCount(events) };
+        writeKey(BACKUP_PENDING_KEY, JSON.stringify(backupPending));
+      }
       tidyPostPhotos();
       say(`imported ${String(added)} new of ${String(incoming.length)} in the backup`);
+      return true;
     } catch (err) {
       say(
         `import failed: ${err instanceof Error ? err.message : String(err)}`,
         true
       );
+      return false;
     }
   }
 
@@ -2447,7 +2487,7 @@ export async function startApp(
           render();
         } else if (verb === "backup-later") {
           // Story O7: Not now, from the walkthrough's last step; K1 asks again on the board tomorrow.
-          backupPending = { notNow: dayKey(now) };
+          backupPending = { ...backupPending, notNow: dayKey(now) };
           writeKey(BACKUP_PENDING_KEY, JSON.stringify(backupPending));
           answer({ type: "skip" }, "");
         } else if (verb === "confirm") {
@@ -2719,7 +2759,7 @@ export async function startApp(
         break;
       }
       case "backup-later":
-        backupPending = { notNow: dayKey(now) };
+        backupPending = { ...backupPending, notNow: dayKey(now) };
         writeKey(BACKUP_PENDING_KEY, JSON.stringify(backupPending));
         say("No backup for now. cycle-in will ask again tomorrow.");
         break;
@@ -2785,6 +2825,12 @@ export async function startApp(
       const chosen = [...(input.files ?? [])];
       input.value = "";
       if (chosen.length > 0) void addPublishPhotos(chosen);
+      return;
+    }
+    if (input.dataset["qsImport"] !== undefined) {
+      const files = [...(input.files ?? [])];
+      input.value = "";
+      if (files.length > 0) void importOnWelcome(files);
       return;
     }
     if (input.dataset["qsUpload"] !== undefined) {
