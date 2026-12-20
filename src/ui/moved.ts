@@ -37,7 +37,7 @@ export function movedHtml(v: MovedView): string {
         : []),
     step(
       false,
-      `<b>Open cycle-in at its new address:</b> ${link}. If it opens on the welcome, skip the background and choose <b>I'll find my way</b>. Then press <b>Import backup…</b>${facts.photos === "none" ? " and choose your file." : " once for each file."}`
+      `<b>Open cycle-in at its new address:</b> ${link}. On the welcome there, press <b>Import my backup</b> and choose ${facts.photos === "none" ? "your file" : "both files"}. If it opens on your board instead, use <b>Import backup…</b>${facts.photos === "none" ? "" : " once for each"}.`
     ),
     step(
       false,
