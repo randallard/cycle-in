@@ -8,14 +8,12 @@ _Last updated: 2026-12-19_
 
 **Where things stand (2026-12-14).** On main: Epic M (photos, #89), Epic K's K1 and K2 (backups, #90), Epic W's W4 (the site, in cycle-in-site, #92), and Epic O's core QuickStart with its backup step (O7, #93) and What next? with start an effort and another device (O8–O10, #94). W1 and O11 (start your public site, #95). W2, publish a post (#96, ADR-0042 accepted). W3, photos in a post (#97). W5, share links, in cycle-in-site (its #5, auto-merge on; its ADR-0013 Proposed). Built but not committed: R1, the research notebook, in a stash (`R1 research notebook + 2026-12-14 docs (uncommitted)`), to be discussed with Ryan. Ryan accepted 0031, 0032 and 0041 on 2026-12-14 (0041 supersedes 0024); 0040 (R1, in the stash) stays Proposed for the R1 discussion. W6's first step, email by category as a Feedrabbit link (cycle-in-site #7, its ADR-0014 accepted); Ryan chose no sending service over Buttondown's $18 a month. O13, publish your first post, a new quick start (#101). Next: a first real post in Ryan's own copy of the site (O13 walks it), R1's discussion, then R2 and O12. The `e2e/backup.e2e.ts` flake is fixed (#105, 2026-12-16): the store's `append` now resolves when its transaction commits, so a reload can't lose the write ([journal](journal/2026-12-16-2-backup-e2e-race.md)). Open question to come back to (Ryan, 2026-12-14): the pasted site address and its path, e.g. a `<owner>.github.io` repo served at the root. Ryan's own posts go in his own copy of the template; `cycle-in-site` stays clean. ADR numbers: this session (work-71) has 0040–0044 (0042 used), 7561 released 0036–0039; journals for 2026-12-14 are numbered from 1.
 
-**Paused 2026-12-19. Pick up here.** The latest work is in the worktree `~/Development/cycle-in-wt-filter`, branch `content-security-policy`, in its PR with auto-merge on (Ryan's go-ahead, 2026-12-19). The `~/Development/cycle-in` folder is on an older, merged branch, so its docs are behind.
+**Pick up here (2026-12-19).** The latest work is in the worktree `~/Development/cycle-in-wt-filter`. The `~/Development/cycle-in` folder is on an older, merged branch, so its docs are behind. The security policy is merged and live (#134), and Ryan accepted [ADR-0053](adr/0053-cycle-in-moves-to-an-address-of-its-own.md).
 
-Ryan has one thing to answer: **accept [ADR-0053](adr/0053-cycle-in-moves-to-an-address-of-its-own.md), with the organization named `cycle-in-app`?** The name looked free on 2026-12-19. Being talked through.
-
-Then, in order:
-1. After the policy deploys, Ryan opens the live site on their iPhone and checks the background shows. WebKit hasn't been tested; if it's wrong, a PR takes the policy out.
-2. Once ADR-0053 is accepted, test the old address **before anything moves:** that a folder in the `randallard.github.io` repo is served at a project site's path when no project site has that name. Use a harmless name, and ask Ryan before pushing to that repo.
-3. Ryan makes the organization. Then W15: the transfer, the copy at the old address with its notice, and the link and SETUP changes. The transfer needs Ryan's go-ahead.
+In order:
+1. Ryan opens the live site on their iPhone and checks the background shows. Earlier features were tried on it, but not the policy; if it's wrong, a PR takes the policy out.
+2. Test the old address **before anything moves:** that a folder in the `randallard.github.io` repo is served at a project site's path when no project site has that name. Use a harmless name. **Waiting for Ryan's go-ahead** to push to that repo.
+3. Ryan backs up every device, data and photos, and makes the organization. The name is likely their initials and `cycle-in`; the exact one is Ryan's to pick. Then W15: the transfer, the copy at the old address with its notice, and the link and SETUP changes. The transfer needs Ryan's go-ahead.
 4. Ryan moves each device with its two backup files.
 5. W11.
 
@@ -26,13 +24,13 @@ Then, in order:
 - **Merged and deployed 2026-12-19:** W10, save a post for later, or just for me (#132, [ADR-0051](adr/0051-a-saved-post-is-in-the-log-and-its-photos-in-the-photos-backup.md)).
 - **Merged and deployed 2026-12-19:** W14, every saved post from a link on the board, and a tap on a row opens it (#133).
 - **Next: W11,** publish in one tap (story W11, [ADR-0046](adr/0046-publish-in-one-tap-with-an-optional-key-scoped-to-the-site-repo.md), both Accepted). Two things come first:
-  1. A content security policy ([ADR-0052](adr/0052-the-page-carries-a-content-security-policy.md), Accepted): **built, in its PR from `content-security-policy`, auto-merge on.**
-  2. W15, an address of its own ([ADR-0053](adr/0053-cycle-in-moves-to-an-address-of-its-own.md), Proposed), so the account's other sites can't read the log or a key. **Waiting for Ryan:** to accept it, and make the organization.
+  1. A content security policy ([ADR-0052](adr/0052-the-page-carries-a-content-security-policy.md), Accepted): **merged and live (#134).**
+  2. W15, an address of its own ([ADR-0053](adr/0053-cycle-in-moves-to-an-address-of-its-own.md), Accepted), so the account's other sites can't read the log or a key. Steps above.
 
   After W11, the queue is in [the UAT notes](uat/2026-12-17-phone-run.md#the-queue-easiest-first). New ideas, not in the queue yet ([stories](stories.md)): J1, a private place to ponder, behind a PIN; J2, marking things private, for a demo mode and for imports.
 - **Dependencies:** #116 (fast-check v5) was failing CI when last looked at, auto-merge off; #41 (sbom-action) is open too, auto-merge off. Neither looked into.
 
-**2026-12-19 (5): W11, what protects the key** ([journal](journal/2026-12-19-5-w11-what-protects-the-key.md), [ADR-0052](adr/0052-the-page-carries-a-content-security-policy.md) Accepted, [ADR-0053](adr/0053-cycle-in-moves-to-an-address-of-its-own.md) Proposed), on `content-security-policy`, in its PR. **Next:** the pick-up list above.
+**2026-12-19 (5): W11, what protects the key** ([journal](journal/2026-12-19-5-w11-what-protects-the-key.md), [ADR-0052](adr/0052-the-page-carries-a-content-security-policy.md) Accepted, [ADR-0053](adr/0053-cycle-in-moves-to-an-address-of-its-own.md) Accepted), merged as #134. **Next:** the pick-up list above.
 
 **2026-12-19 (4): W10, save a post for later, or just for me** ([journal](journal/2026-12-19-4-w10-saved-posts.md), [ADR-0051](adr/0051-a-saved-post-is-in-the-log-and-its-photos-in-the-photos-backup.md)), on `saved-posts`, passed by Ryan (#132). W14, all of them from the board (#133). **Next:** W11 (publish in one tap).
 

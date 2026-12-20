@@ -1,8 +1,8 @@
 # ADR-0053: cycle-in moves to an address of its own
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-19
 - Deciders: Ryan (chose an address of its own over cleaning up the other sites or accepting the risk,
-  2026-12-19); drafted by Claude
+  2026-12-19); drafted by Claude; accepted by Ryan 2026-12-19
 
 ## Context
 A browser keeps a site's storage per address, and all of a GitHub account's project sites share one:
@@ -15,8 +15,9 @@ there can read it, so the old address can't just go away.
 
 ## Decision
 - **A free GitHub organization holds only cycle-in.** `github.io` addresses count as separate sites, so
-  nothing else shares its storage. The name `cycle-in` is taken; the suggestion is `cycle-in-app`, for
-  `https://cycle-in-app.github.io/cycle-in/`.
+  nothing else shares its storage. The name `cycle-in` is taken. The suggested pattern is the owner's
+  initials and `cycle-in`, such as `ab-cycle-in` for `https://ab-cycle-in.github.io/cycle-in/`, so anyone
+  who forks can name theirs the same way. Any free name works; Ryan picks theirs when making it.
 - **The repo is transferred there,** keeping its name, history, issues and pull requests. GitHub
   redirects the old repo links and git address. No other site is ever published from the organization.
 - **The old address keeps a working copy, marked as moved.** `randallard.github.io`'s own repo gets a
@@ -24,6 +25,8 @@ there can read it, so the old address can't just go away.
   backups. It's there to move devices, and is never updated after.
   Serving a folder at a path a project site used to have is tested with a harmless page first; if it
   doesn't work, this record is changed before anything moves.
+- **Every device is backed up before the transfer,** data and photos, in case the old address shows nothing
+  for a while.
 - **Each device moves once, with its two backup files:** back up the data and the photos at the old
   address, import both at the new one.
 - **No key is saved before this is done,** and cycle-in never offers to save one at the old address.

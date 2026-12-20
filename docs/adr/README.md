@@ -123,7 +123,7 @@ That's the valuable part, and it's exactly what an in-place edit destroys.
 | [0050](0050-an-unfinished-post-is-kept-on-this-device-only.md) | An unfinished post is kept on this device, until it's published or cancelled | Accepted |
 | [0051](0051-a-saved-post-is-in-the-log-and-its-photos-in-the-photos-backup.md) | A saved post is in the log, and its photos in the photos backup | Accepted |
 | [0052](0052-the-page-carries-a-content-security-policy.md) | The page carries a content security policy | Accepted |
-| [0053](0053-cycle-in-moves-to-an-address-of-its-own.md) | cycle-in moves to an address of its own | Proposed |
+| [0053](0053-cycle-in-moves-to-an-address-of-its-own.md) | cycle-in moves to an address of its own | Accepted |
 | [1000](1000-template-standards-adrs-are-inherited.md) | Template standards ADRs are inherited, numbered 1000 and up | Accepted |
 | [1001](1001-project-conventions-is-the-canonical-standard.md) | project-conventions is the canonical provable-code standard | Accepted |
 | [1002](1002-provable-is-a-four-rung-ladder.md) | "Provable" means a four-rung ladder, and a project claims only the rungs CI enforces | Accepted |
