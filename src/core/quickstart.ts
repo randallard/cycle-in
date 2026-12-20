@@ -54,6 +54,8 @@ export type Step =
   | "background"
   | "bg-examples"
   | "bg-search"
+  /** UAT #17: where an uploaded or found photo's subject is. Examples come with theirs. */
+  | "bg-subject"
   | "welcome"
   | "effort"
   | "effort-under"
@@ -90,6 +92,8 @@ export type WalkAction =
   | { type: "background"; how: "example" | "search" }
   /** Story M3: a background was added (by the shell); the walkthrough goes on. */
   | { type: "bg-chosen"; how: BackgroundHow }
+  /** UAT #17: the subject is set, or left in the centre. */
+  | { type: "bg-subject-done" }
   /** `inUse`: the shell knows the category exists already, so what it's part of isn't asked. */
   | { type: "skill"; name: string; inUse?: boolean }
   | { type: "no-skill" }
@@ -170,6 +174,9 @@ function validParts(given: readonly Part[], inParts: boolean): Part[] | undefine
 /** The video goes on the skill's own item: a skill, with nothing named to do for it. */
 const videoIsSkill = (a: Answers): boolean => a.skill !== undefined && a.practice === undefined;
 
+/** UAT #17: a photo of one's own, or one found, asks where its subject is; an example knows. */
+const afterPhoto = (how: BackgroundHow): Step => (how === "example" ? "welcome" : "bg-subject");
+
 function go(w: Walk, step: Step, answers: Answers = w.answers): Walk {
   return { step, answers, back: [...w.back, w.step] };
 }
@@ -189,13 +196,16 @@ export function walk(w: Walk, a: WalkAction): Walk {
   switch (w.step) {
     case "background":
       if (a.type === "background") return go(w, a.how === "example" ? "bg-examples" : "bg-search");
-      if (a.type === "bg-chosen") return go(w, "welcome", { ...ans, background: a.how });
+      if (a.type === "bg-chosen") return go(w, afterPhoto(a.how), { ...ans, background: a.how });
       // Skip goes on to the welcome; it doesn't close the walkthrough.
       if (a.type === "skip") return go(w, "welcome");
       return w;
     case "bg-examples":
     case "bg-search":
-      return a.type === "bg-chosen" ? go(w, "welcome", { ...ans, background: a.how }) : w;
+      return a.type === "bg-chosen" ? go(w, afterPhoto(a.how), { ...ans, background: a.how }) : w;
+    case "bg-subject":
+      // Skip leaves the subject in the centre, as it was added.
+      return a.type === "bg-subject-done" || a.type === "skip" ? go(w, "welcome") : w;
     case "welcome":
       if (a.type === "walk") return go(w, "skill");
       if (a.type === "skip") return { ...w, step: "closed" };

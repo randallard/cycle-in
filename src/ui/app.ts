@@ -52,7 +52,8 @@ import { moveState, movedAddress, type MoveFacts } from "../core/moved";
 import { eraseCycleIn } from "../shell/erase";
 import { movedHtml, movedLineHtml } from "./moved";
 import { searchPhotos } from "../shell/openverse";
-import { SEARCH_START, quickstartHtml } from "./quickstart";
+import { SEARCH_START, quickstartHtml, subjectActions } from "./quickstart";
+import { CENTRE, subjectAt } from "../core/backdrop";
 import type { BgSearch } from "./quickstart";
 import { cadenceLabel, catColor, checkinHtml, esc, fmtClock, fmtDay, fmtMin, sameName, wasHtml } from "./format";
 import type { HistKind, HistoryModel } from "./history";
@@ -1077,6 +1078,7 @@ export async function startApp(
       base: import.meta.env.BASE_URL,
       search: ui.bgSearch,
       adding: ui.bgAdding,
+      subject: w.step === "bg-subject" ? backdrop?.subjectHtml(subjectActions()) : undefined,
       backupNote: w.step === "done" ? ui.quickBackup : undefined,
       categories: categoriesOf(state),
       canImport: Object.keys(state.items).length === 0 && state.logEntries.length === 0,
@@ -1085,6 +1087,12 @@ export async function startApp(
     // Each step's first field, or else its first button, takes the focus, so the keyboard (and a
     // screen reader) starts on the question.
     root.querySelector<HTMLElement>(".qs-card input, .qs-card button.primary")?.focus();
+  }
+
+  /** UAT #17: after the subject moves, the picker keeps the focus, for the next tap or arrow key. */
+  function refocusPick(): void {
+    render();
+    root.querySelector<HTMLElement>('.quickstart [data-bg="pick"]')?.focus();
   }
 
   /** One walkthrough answer. A step that doesn't move means the answer wasn't valid; `why` says so. */
@@ -2213,10 +2221,29 @@ export async function startApp(
     }
   }
 
+  // UAT #17: the arrow keys move the QuickStart's subject, as they do in Background….
+  root.addEventListener("keydown", (e) => {
+    const t = e.target;
+    if (!(t instanceof HTMLElement) || t.dataset["bg"] !== "pick" || t.closest(".quickstart") === null) return;
+    if (!e.key.startsWith("Arrow")) return;
+    e.preventDefault();
+    void backdrop?.nudgeSubject(e.key).then(refocusPick);
+  });
+
   root.addEventListener("click", (e) => {
     // cast (any-registry): listener on the app root: every target inside it is an element (text
     // nodes don't receive clicks as targets); `closest` then null-checks the match.
     const el = e.target as HTMLElement;
+    // UAT #17: the QuickStart's subject picker; a tap on the photo is where its subject is.
+    const pick = el.closest<HTMLElement>('.quickstart [data-bg="pick"]');
+    if (pick !== null && e instanceof MouseEvent && e.detail > 0) {
+      const img = pick.querySelector("img");
+      if (img !== null) {
+        const r = img.getBoundingClientRect();
+        void backdrop?.pickSubject(subjectAt(e.clientX - r.left, e.clientY - r.top, r)).then(refocusPick);
+      }
+      return;
+    }
     const target = el.closest<HTMLElement>("[data-action]");
     if (!target) {
       // A History row for an item: a tap anywhere on it, other than its own links and buttons,
@@ -2574,6 +2601,11 @@ export async function startApp(
           ui.whatNextOpen = true;
           answer({ type: "skip" }, "");
           root.querySelector<HTMLElement>(".what-next button")?.focus();
+        } else if (verb === "skip" && ui.quick?.step === "bg-subject") {
+          // UAT #17: Skip puts the subject back in the centre, as the photo came.
+          void (backdrop?.pickSubject(CENTRE) ?? Promise.resolve()).then(() => {
+            answer({ type: "skip" }, "");
+          });
         } else if (verb === "finish") {
           delete ui.quick;
           delete ui.quickAdded;
@@ -2600,6 +2632,7 @@ export async function startApp(
         } else if (verb === "part-of" && cat !== undefined) answer({ type: "part-of", category: cat }, "");
         else if (verb === "whole") answer({ type: "range" }, "");
         else if (head === "bg" && (arg === "example" || arg === "search")) answer({ type: "background", how: arg }, "");
+        else if (verb === "subject-done") answer({ type: "bg-subject-done" }, "");
         else if (head === "example" && arg !== undefined) {
           const ex = exampleByKey(arg);
           if (ex !== undefined) void addBackground("example", (b) => b.addExample(ex, import.meta.env.BASE_URL));

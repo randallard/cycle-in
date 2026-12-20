@@ -75,6 +75,12 @@ export interface Backdrop {
   /** Story M4: import a photos file (from the board's Import button); the dialog opens to say how
    * it went, and to ask about the style. */
   importPhotos(text: string): void;
+  /** UAT #17, from the QuickStart: where the photo just added is centred, with these buttons under
+   * it; undefined once there's no such photo. The picker's taps and keys come back through
+   * `pickSubject` and `nudgeSubject`. */
+  subjectHtml(actions: string): string | undefined;
+  pickSubject(at: Subject): Promise<void>;
+  nudgeSubject(key: string): Promise<void>;
 }
 
 /** How far a pull past the top or bottom of the page goes before it peeks, in CSS pixels. */
@@ -399,7 +405,9 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
     return `Where the subject is: ${String(Math.round(s.x * 100))}% across, ${String(Math.round(s.y * 100))}% down. Tap the photo there, or use the arrow keys.`;
   }
 
-  function editor(p: StoredPhoto): string {
+  function editor(p: StoredPhoto, actions = `
+          <button type="button" class="do" data-bg="centre" data-id="${esc(p.id)}">Use the centre</button>
+          <button type="button" class="do primary" data-bg="done-editing">Done</button>`): string {
     const s = p.subject;
     return `
       <section class="bgd-edit" aria-labelledby="bgd-edit-title">
@@ -409,9 +417,7 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
           <img src="${esc(srcOf(p))}" alt="" />
           <span class="bgd-mark" style="left:${String(s.x * 100)}%; top:${String(s.y * 100)}%"></span>
         </button>
-        <p class="qs-actions">
-          <button type="button" class="do" data-bg="centre" data-id="${esc(p.id)}">Use the centre</button>
-          <button type="button" class="do primary" data-bg="done-editing">Done</button>
+        <p class="qs-actions">${actions}
         </p>
       </section>`;
   }
@@ -626,6 +632,9 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
   }
 
   type Made = { photo?: StoredPhoto; note?: string; fail?: string };
+  /** UAT #17: the photo added last, whose subject the QuickStart asks about. */
+  let justAdded: string | undefined;
+  const added = (): StoredPhoto | undefined => photos.find((p) => p.id === justAdded);
   /** Add a photo and show it. From the dialog, the dialog follows along and goes on to its
    * subject; from the QuickStart (`quiet`), only the answer comes back. */
   async function add(make: () => Promise<Made>, quiet = false): Promise<string | undefined> {
@@ -649,6 +658,7 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
       }
       await store.put(r.photo);
       photos = [...photos, r.photo];
+      justAdded = r.photo.id;
       show(r.photo.id); // the photo just added is the one to see
       apply();
       say({ type: "added", id: r.photo.id, ...(r.note !== undefined ? { note: r.note } : {}) });
@@ -699,7 +709,19 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
     await store.put(next);
     apply();
     render();
-    dialog.querySelector<HTMLElement>('[data-bg="pick"]')?.focus();
+    if (dialog.open) dialog.querySelector<HTMLElement>('[data-bg="pick"]')?.focus();
+  }
+
+  /** The arrow keys' nudge to a subject, or undefined for any other key. */
+  function nudged(s: Subject, key: string): Subject | undefined {
+    const d: Record<string, [number, number]> = {
+      ArrowLeft: [-NUDGE, 0],
+      ArrowRight: [NUDGE, 0],
+      ArrowUp: [0, -NUDGE],
+      ArrowDown: [0, NUDGE],
+    };
+    const move = d[key];
+    return move === undefined ? undefined : { x: s.x + move[0], y: s.y + move[1] };
   }
 
   dialog.addEventListener("click", (e) => {
@@ -761,17 +783,10 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
     const t = e.target;
     if (!(t instanceof HTMLElement) || t.dataset.bg !== "pick" || t.dataset.id === undefined) return;
     const p = photos.find((x) => x.id === t.dataset.id);
-    if (p === undefined) return;
-    const d: Record<string, [number, number]> = {
-      ArrowLeft: [-NUDGE, 0],
-      ArrowRight: [NUDGE, 0],
-      ArrowUp: [0, -NUDGE],
-      ArrowDown: [0, NUDGE],
-    };
-    const move = d[e.key];
-    if (move === undefined) return;
+    const to = p !== undefined ? nudged(p.subject, e.key) : undefined;
+    if (p === undefined || to === undefined) return;
     e.preventDefault();
-    void setSubject(p.id, { x: p.subject.x + move[0], y: p.subject.y + move[1] });
+    void setSubject(p.id, to);
   });
 
   dialog.addEventListener("change", (e) => {
@@ -877,6 +892,19 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
         return fromFile(await res.blob(), ex.subject, ex.credit);
       }, true),
     addHit: (hit) => add(() => fromLink(hit.url, CENTRE, hit.credit), true),
+    subjectHtml: (actions) => {
+      const p = added();
+      return p !== undefined ? editor(p, actions) : undefined;
+    },
+    pickSubject: async (at) => {
+      const p = added();
+      if (p !== undefined) await setSubject(p.id, at);
+    },
+    nudgeSubject: async (key) => {
+      const p = added();
+      const to = p !== undefined ? nudged(p.subject, key) : undefined;
+      if (p !== undefined && to !== undefined) await setSubject(p.id, to);
+    },
     importPhotos: (text) => {
       openDialog();
       void importPhotos(text);
