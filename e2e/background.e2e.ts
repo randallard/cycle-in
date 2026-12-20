@@ -83,8 +83,10 @@ async function pixelAt(page: Page, x: number, y: number): Promise<[number, numbe
   const png = await page.screenshot({ clip: { x, y, width: 1, height: 1 } });
   return page.evaluate(async (b64) => {
     const img = new Image();
-    img.src = `data:image/png;base64,${b64}`;
+    // A blob, as the app's own photos are: the page's policy has no data: images (ADR-0052).
+    img.src = URL.createObjectURL(new Blob([Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))], { type: "image/png" }));
     await img.decode();
+    URL.revokeObjectURL(img.src);
     const c = document.createElement("canvas");
     c.width = c.height = 1;
     const ctx = c.getContext("2d");

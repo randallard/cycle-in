@@ -1274,6 +1274,8 @@ to GitHub.*
 - **Without one:** **Share the files** opens the share sheet with all of them at once; then GitHub's
   upload page, as now. Where a browser can't share files, one save per file, as now.
 - The key's steps live with the site's settings, beside the site's address (O11).
+- **Before a key can be saved:** a content security policy ([ADR-0052](adr/0052-the-page-carries-a-content-security-policy.md),
+  Accepted), and W15's move.
 - **Quick starts:** O11 gains an optional last step, *Publish from cycle-in in one tap*, that walks
   making the key and adding it; O13 says which path this device will take, and offers adding a key
   when there's none.
@@ -1311,9 +1313,76 @@ what I was thinking.*
 - Opening one shows the form on that page: change, publish or delete it there.
 - **Quick starts:** O13 says where they're listed.
 
+### W15. cycle-in has an address of its own: Proposed 2026-12-19, before W11 ([ADR-0053](adr/0053-cycle-in-moves-to-an-address-of-its-own.md), Proposed)
+*As Ryan, I want nothing but cycle-in to be able to read my log, or a key to my site.*
+- **Ryan makes the organization** on GitHub; the repo is transferred to it and deploys there.
+- **The old address says it has moved,** still opens what's on the device, and walks the move: save or
+  publish an unfinished post, back up the data, back up the photos, open the new address, import both,
+  then clear the old site's data.
+- **The new address, when empty,** offers importing from the old one beside starting fresh.
+- **Forks too:** SETUP starts with a free organization for the fork, and cycle-in won't save a key when it
+  shares an address with the person's public site (Ryan: *"will this organization set up work for others to
+  use the way we've got laid out here?"*).
+- Links that name the old address or repo are updated (README, SETUP, cycle-in-site's credit link,
+  research-kit's walkthrough).
+- **Quick starts:** O10 (another device) and O7 name the address from the page itself, so they follow.
+
 **Order:** W1 → W2 + W3 → W4 → W5 → W6 (Buttondown); W10 and W11 after W3, in either order. W7 runs as its own project alongside, and W6
 switches to it when it's ready. W9 lands with W4; W8's banners after W4, its ad service once there's
 a custom domain and enough posts.
+
+## Epic J: just for me
+
+### J1. A private place to ponder, behind a PIN: Proposed 2026-12-19, an idea to think through
+*As Ryan, I want somewhere in cycle-in for private things I'm turning over, out of sight and locked.*
+- Ryan, 2026-12-19: *"a place for private things to ponder - hidden in a settings menu and protected
+  by pin"*.
+- **Out of sight:** opened from a settings menu, and never hinted at on the board, in History, in
+  the balance or in What next?. There's no settings menu yet, so this brings one.
+- **Locked:** it asks for the PIN each time it's opened.
+- **To decide before building** (its own ADR):
+  1. **What the PIN protects against.** A PIN that only hides a screen keeps out someone holding the
+     phone, but the words would still be readable in a backup file and in the browser's storage.
+     Encrypting them covers those too, but a short PIN can be guessed by trying them all on a copied
+     file, so that would want a longer passphrase.
+  2. **A forgotten PIN.** If the words are encrypted, nobody can get them back.
+  3. **Backups and other devices:** whether they're included, and whether a file's being there gives
+     the place away.
+  4. **Deleting for good.** The log never forgets (ADR-0051 keeps a deleted post's words), which
+     seems wrong here, so these probably live outside the log.
+  5. **What a thing to ponder is:** a note, or something that comes back around to be looked at again,
+     as items do.
+  6. **How long it stays open,** such as locking when another app is in front.
+- **Related:** W10's saved posts can be just for you, but aren't locked. W15's own address matters here
+  too: until then the account's other sites can read cycle-in's storage.
+- **Quick starts:** none, since it's hidden.
+
+### J2. Mark things private, for a demo mode and for imports: Proposed 2026-12-19, an idea to think through
+*As Ryan, I want to mark what's private, so I can show someone cycle-in, or bring my log to another
+device, without it.*
+- Ryan, 2026-12-19: *"a private setting for items / categories photos and backgrounds so a demo mode
+  could be switched on or imports could be set to only bring in or show non-private elements"*.
+- **Private** can be set on an item, a category, a photo or a background. A private category covers
+  everything under it.
+- **Demo mode,** switched on for this device, shows only what isn't private, everywhere: the board,
+  History, the balance, focus pages, posts and backgrounds.
+- **Importing** can bring in only what isn't private, or bring in everything and show only that.
+- **To decide before building** (its own ADR):
+  1. **Totals in demo mode.** Leaving private time out of the balance and History's chart keeps it
+     hidden but changes the numbers; keeping it in gives away that something's there.
+  2. **Whether demo mode says it's on.** A sign stops Ryan logging into a half-hidden board by mistake,
+     but tells the person watching. Also whether leaving it needs J1's PIN.
+  3. **A filtered import still starts from a full file.** Where the file itself is going to someone
+     else, the backup has to leave the private things out when it's made. That may be a third choice.
+  4. **Importing the rest later.** A device that skipped private things shouldn't make a backup that
+     looks complete.
+  5. **What counts as part of a private item:** its check-ins, notes, saved posts, tags and renames,
+     all of which can name it. Published posts are public already.
+  6. **Where the marks live.** In the log, they reach every device, as a category's label does; a
+     background's would go in the photos backup.
+- **Related:** J1 is for things that are always locked away; this is for ordinary things hidden some of
+  the time. Marking hides, and doesn't encrypt.
+- **Quick starts:** O10 (another device) would mention the import choice.
 
 ## Epic H: beyond a static site, hosted or an app
 Ryan, 2026-12-16: *"maybe add 'reminders that push when phone is locked' to future iteration - maybe a
