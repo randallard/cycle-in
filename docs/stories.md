@@ -1393,6 +1393,24 @@ device, without it.*
   the time. Marking hides, and doesn't encrypt.
 - **Quick starts:** O10 (another device) would mention the import choice.
 
+## Epic S: shared with someone else
+
+### S1. A shared cycle-in for chores, like when someone's house sitting: Proposed 2026-12-20, an idea to shape
+*As Ryan, I want to hand someone the house's chores in cycle-in while they're looking after it, and
+see what's been done.*
+- Ryan, 2026-12-20: *"shared cycle ins for chores like when someone is house sitting"*.
+- **New ground:** until now each cycle-in is one person's, kept on their own devices (ADR-0043: no
+  API of our own). Sharing means two people's cycle-ins hearing about each other's check-ins.
+- **To decide before building** (its own ADR):
+  1. **What's shared.** Just the chores (a category, or a list made for the sitter), never the rest of
+     your cycle-in.
+  2. **How check-ins get back to you.** Ways that keep to a static site: the sitter sends a file
+     back, as backups do now; or both use a private repo with a key each (as M5 and W11 do). Anything
+     live, with no sending at all, is Epic H.
+  3. **The sitter's side.** They may not have a cycle-in. They'd need a way in that's as short as a
+     link: the chores, Done, and nothing else.
+  4. **Afterwards.** When the stay ends, what you keep: their check-ins in your log, under their name.
+
 ## Epic H: beyond a static site, hosted or an app
 Ryan, 2026-12-16: *"maybe add 'reminders that push when phone is locked' to future iteration - maybe a
 version that isn't a static site - either hosted or an app - i bet we come across a few of these that
