@@ -29,7 +29,7 @@ Then, in order:
   1. A content security policy ([ADR-0052](adr/0052-the-page-carries-a-content-security-policy.md), Accepted): **merged and live (#134).**
   2. W15, an address of its own ([ADR-0053](adr/0053-cycle-in-moves-to-an-address-of-its-own.md), Accepted), so the account's other sites can't read the log or a key. Steps above.
 
-  After W11, the queue is in [the UAT notes](uat/2026-12-17-phone-run.md#the-queue-easiest-first). New ideas, not in the queue yet ([stories](stories.md)): J1, a private place to ponder, behind a PIN; J2, marking things private, for a demo mode and for imports.
+  After W11, the queue is in [the UAT notes](uat/2026-12-17-phone-run.md#the-queue-easiest-first). New ideas, not in the queue yet ([stories](stories.md)): J1, a private place to ponder, behind a PIN; J2, marking things private, for a demo mode and for imports. S1, a shared cycle-in for chores, like when someone's house sitting (how the sitter's check-ins get back is open).
 - **Dependencies:** #116 (fast-check v5) was failing CI when last looked at, auto-merge off; #41 (sbom-action) is open too, auto-merge off. Neither looked into.
 
 **2026-12-19 (5): W11, what protects the key** ([journal](journal/2026-12-19-5-w11-what-protects-the-key.md), [ADR-0052](adr/0052-the-page-carries-a-content-security-policy.md) Accepted, [ADR-0053](adr/0053-cycle-in-moves-to-an-address-of-its-own.md) Accepted), merged as #134. **Next:** the pick-up list above.
