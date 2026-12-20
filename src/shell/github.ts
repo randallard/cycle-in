@@ -2,6 +2,7 @@
 // and its photos go up as one commit: blobs, a tree, a commit, then the branch moves.
 import type { Site } from "../core/site";
 import { blobToBase64 } from "./images";
+import { buildOf, type Build } from "../core/postbuild";
 
 const API = "https://api.github.com";
 
@@ -39,6 +40,21 @@ const field = (v: unknown, ...path: string[]): string => {
   if (typeof at !== "string") throw new GitHubRefused(-1);
   return at;
 };
+
+/** A post's build: GitHub's runs for its commit. A site repo is public, so no key is sent. Undefined
+ * when GitHub can't be asked, or has no run for it yet. */
+export async function findBuild(site: Site, sha: string): Promise<Build | undefined> {
+  try {
+    const res = await fetch(`${API}${repoPath(site)}/actions/runs?head_sha=${encodeURIComponent(sha)}&per_page=10`, {
+      headers: { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" },
+      cache: "no-store",
+      referrerPolicy: "no-referrer",
+    });
+    return res.ok ? buildOf(await res.json()) : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 const repoPath = (s: Site): string => `/repos/${encodeURIComponent(s.owner)}/${encodeURIComponent(s.repo)}`;
 

@@ -93,7 +93,7 @@ test("publish an item: the preview, GitHub's editor holding that file, and the p
   await expect(pub(page).getByLabel("Tags")).toHaveValue("cello, technique, Cello");
   await pub(page).getByRole("button", { name: "Preview" }).click();
   await pub(page).getByRole("button", { name: "I've committed it" }).click();
-  await expect(status(page)).toHaveText("Recorded. Your post will be at https://someone.github.io/my-cycle-in/posts/2026-12-14-cello/ in a minute or two.");
+  await expect(status(page)).toHaveText("Recorded. Your post will be at https://someone.github.io/my-cycle-in/posts/2026-12-14-cello/ in a minute or two. Details");
   const onSite = page.locator("section.panel", { has: page.getByRole("heading", { name: "on your site" }) });
   await expect(onSite.getByRole("link", { name: "Cello" })).toHaveAttribute("href", "https://someone.github.io/my-cycle-in/posts/2026-12-14-cello/");
 

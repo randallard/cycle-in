@@ -1,3 +1,4 @@
+import { isCommit } from "./postbuild";
 import { foldSavedPosts } from "./savedpost";
 import type { CycleEvent } from "./events";
 import { compareEvents } from "./events";
@@ -264,7 +265,16 @@ export function reduce(events: readonly CycleEvent[]): State {
           /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(item) &&
           !state.posts.some((p) => p.dir === dir)
         ) {
-          state.posts.push({ ...about, dir, title, item, at: e.at, ...(typeof entryId === "string" ? { entryId } : {}) });
+          const commit: unknown = e.commit;
+          state.posts.push({
+            ...about,
+            dir,
+            title,
+            item,
+            at: e.at,
+            ...(typeof entryId === "string" ? { entryId } : {}),
+            ...(isCommit(commit) ? { commit } : {}),
+          });
         }
         break;
       }

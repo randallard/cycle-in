@@ -24,7 +24,7 @@ import type { Guide, QuickStartId, WhatNextSettings } from "../core/whatnext";
 import { DEVICE_STEPS, POST_STEPS, QUICK_STARTS, SITE_STEPS, parseWhatNext, postCandidates, showWhatNext, whatNext } from "../core/whatnext";
 import { parseSite, pagesUrl, postUrl } from "../core/site";
 import { guideHtml, whatNextHtml, type WhatNextPlace } from "./whatnext";
-import { oneAtATimeHtml, photosKey, postsHtml, publishHtml, savedHtml, touched, unfinishedHtml, type PublishPhoto, type PublishUi } from "./publish";
+import { buildHtml, oneAtATimeHtml, photosKey, postDetailHtml, postsHtml, publishHtml, savedHtml, touched, unfinishedHtml, type PublishPhoto, type PublishUi } from "./publish";
 import { parseDraft, serializeDraft } from "../core/postdraft";
 import { samePost } from "../core/savedpost";
 import type { PostPhotoStore } from "../shell/postphotos";
@@ -44,7 +44,8 @@ import { BACKUP_HOWS, BACKUP_PLANS, askForPlan, backedUp, backupDue, changeCount
 import { sendBackup } from "../shell/backup";
 import { canShareFiles, shareFiles } from "../shell/share";
 import { keyFor, parseKey, parseStoredKey, refusal, repoName, sameAddress, type SiteKey } from "../core/sitekey";
-import { GitHubRefused, checkKey, commitFiles } from "../shell/github";
+import { GitHubRefused, checkKey, commitFiles, findBuild } from "../shell/github";
+import type { Build } from "../core/postbuild";
 import type { PublishWays } from "./publish";
 import type { KeyOpts } from "./sitekey";
 import { backupChoiceHtml, backupDueHtml } from "./backup";
@@ -140,6 +141,10 @@ interface UiState {
   quickBackup?: string;
   /** Story O8: the What next? card opened from the top bar (it shows even when put away). */
   whatNextOpen: boolean;
+  /** A published post's details, and its build as GitHub last said (Ryan, 2026-12-20). */
+  postDetail?: { dir: string; build: Build | "looking" | "unknown"; asked: number };
+  /** The success line after publishing offers the post's details. */
+  statusDetail?: { status: string; dir: string };
   /** Story W11: adding a key, and a publish with it on its way. */
   keyForm?: { error: string; busy: boolean };
   publishing?: boolean;
@@ -163,6 +168,8 @@ const POST_DRAFT_KEY = "cycle-in.post-draft";
 const WHAT_NEXT_KEY = "cycle-in.what-next";
 /** Story W11 (ADR-0046): this device's key to the site's repo. Never in the log, so never in a backup. */
 const SITE_KEY = "cycle-in.site-key";
+/** How often a post's details ask GitHub about a build that's still going. */
+const BUILD_POLL_MS = 20_000;
 const BACKUP_PENDING_KEY = "cycle-in.backup-pending";
 
 function readKey(key: string): string | undefined {
@@ -356,7 +363,37 @@ export async function startApp(
       u !== undefined && u.status === ui.status && !ui.statusError
         ? ` <button class="undo" data-action="undo" aria-label="${esc(u.label)}">Undo</button>`
         : "";
-    return `${movedBlock()}<p class="status${ui.statusError ? " error" : ""}" role="status">${esc(ui.status)}${undo}</p>${publishTop()}`;
+    const d = ui.statusDetail;
+    const more = d !== undefined && d.status === ui.status && !ui.statusError ? ` <button class="undo" data-action="post-detail" data-dir="${esc(d.dir)}">Details</button>` : "";
+    return `${movedBlock()}<p class="status${ui.statusError ? " error" : ""}" role="status">${esc(ui.status)}${undo}${more}</p>${postDetailBlock()}${publishTop()}`;
+  }
+
+  /** A published post's details, under the status line on any page. */
+  function postDetailBlock(): string {
+    const d = ui.postDetail;
+    const site = state.site;
+    const p = d !== undefined ? state.posts.find((x) => x.dir === d.dir) : undefined;
+    return d !== undefined && site !== undefined && p !== undefined ? postDetailHtml(p, site, d.build) : "";
+  }
+
+  /** Asks GitHub for the post's build, and again while it's building and its details are open. A
+   * new commit may have no run for a few seconds, so not finding one is tried again, for a while. */
+  function followBuild(dir: string): void {
+    const p = state.posts.find((x) => x.dir === dir);
+    const site = state.site;
+    if (p?.commit === undefined || site === undefined) return;
+    void findBuild(site, p.commit).then((b) => {
+      const d = ui.postDetail;
+      if (d?.dir !== dir) return; // closed, or another opened
+      const asked = d.asked + 1;
+      ui.postDetail = { dir, asked, build: b ?? (asked < 6 ? "looking" : "unknown") };
+      // Only the build's line changes, so the focus and anything typed elsewhere stay put.
+      const el = root.querySelector(".post-detail .pd-build");
+      if (el !== null) el.innerHTML = buildHtml(site, ui.postDetail.build);
+      if (b === undefined ? asked < 6 : b.state === "building") setTimeout(() => {
+        followBuild(dir);
+      }, BUILD_POLL_MS);
+    });
   }
 
   /** Story W15: at an old address, the steps on the board and a line to them elsewhere. */
@@ -1558,6 +1595,7 @@ export async function startApp(
     dropPublish();
     ui.status = said;
     ui.statusError = false;
+    ui.statusDetail = { status: said, dir: v.dir };
     void dispatch({
       kind: "post-published",
       ...(p.itemId !== undefined ? { itemId: p.itemId } : { category: p.category ?? v.category }),
@@ -2127,6 +2165,7 @@ export async function startApp(
     delete ui.editEntry;
     delete ui.publishAsk;
     delete ui.histPosting;
+    delete ui.postDetail;
     // Story W13: a post with something in it stays; only Cancel or Discard closes it.
     keepPublishForm();
     if (ui.publish !== undefined && !touched(ui.publish)) dropPublish();
@@ -2816,6 +2855,22 @@ export async function startApp(
         recordPublished(p, v, `Recorded. Your post will be at ${postUrl(site, v.dir)} in a minute or two.`);
         break;
       }
+      case "post-detail": {
+        const dir = target.dataset["dir"];
+        const p = dir !== undefined ? state.posts.find((x) => x.dir === dir) : undefined;
+        if (dir === undefined || p === undefined) break;
+        ui.postDetail = { dir, asked: 0, build: p.commit !== undefined ? "looking" : "unknown" };
+        render();
+        const panel = root.querySelector<HTMLElement>(".post-detail");
+        panel?.scrollIntoView({ block: "nearest" });
+        panel?.querySelector<HTMLElement>('[data-action="post-detail-close"]')?.focus();
+        followBuild(dir);
+        break;
+      }
+      case "post-detail-close":
+        delete ui.postDetail;
+        render();
+        break;
       case "publish-commit":
         void publishWithKey();
         break;
