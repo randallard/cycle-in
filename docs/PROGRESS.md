@@ -1,6 +1,6 @@
 # Progress & Status
 
-_Last updated: 2026-12-19_
+_Last updated: 2026-12-20_
 
 ## Status / next
 
@@ -12,7 +12,7 @@ _Last updated: 2026-12-19_
 
 In order:
 1. Ryan opens the live site on their iPhone and checks the background shows. Earlier features were tried on it, but not the policy; if it's wrong, a PR takes the policy out.
-2. Test the old address **before anything moves:** that a folder in the `randallard.github.io` repo is served at a project site's path when no project site has that name. Use a harmless name. **Waiting for Ryan's go-ahead** to push to that repo.
+2. Test the old address **before anything moves.** First half passed 2026-12-20 ([journal](journal/2026-12-20-1-a-folder-at-the-old-address.md)): a folder in the `randallard.github.io` repo is served at that path. Still to show: that it's served where a project site **used to be**. Proposed: turn Pages off on the throwaway `Test-site-2` and put a test folder at its path. **Waiting for Ryan's go-ahead.**
 3. Ryan backs up every device, data and photos, and makes the organization. The name is likely their initials and `cycle-in`; the exact one is Ryan's to pick. Then W15: the transfer, the copy at the old address with its notice, and the link and SETUP changes. The transfer needs Ryan's go-ahead.
 4. Ryan moves each device with its two backup files.
 5. W11.
