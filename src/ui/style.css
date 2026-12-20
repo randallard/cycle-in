@@ -627,6 +627,8 @@ button.do.primary { border-color: #1f62b8; background: #1f62b8; color: #fff; }
 .pub-thumb img { width: 6rem; height: 6rem; object-fit: cover; border-radius: 0.4rem; display: block; }
 .pub-steps { padding-left: 1.3rem; display: grid; gap: 0.7rem; }
 .pub-files { list-style: none; padding: 0; margin: 0.4rem 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.pub-each { margin-top: 0.5rem; }
+.pub-each summary { color: var(--ink-2); font-size: 0.9rem; cursor: pointer; padding: 0.3rem 0; }
 .pub-steps a.do, .pub-steps button.do { padding: 0.45rem 0.8rem; min-height: 2.5rem; box-sizing: border-box; }
 .pub-steps a.do.small { min-height: 2.25rem; font-size: 0.85rem; }
 .pub-photos { min-width: 0; }

@@ -135,7 +135,7 @@ function postInner(_step: PostStep, opts: DeviceOpts): string {
           .join("")}</ul>`;
   return `
     <h2>Publish your first post</h2>
-    <p>A post is one of your items, or one check-in, on your site${site !== undefined ? ` at <a href="${esc(pagesUrl(site))}" target="_blank" rel="noopener noreferrer">${esc(pagesUrl(site))}</a>` : ""}. You'll see exactly what goes public before anything does, and nothing is published until you commit it on GitHub.</p>
+    <p>A post is one of your items, or one check-in, on your site${site !== undefined ? ` at <a href="${esc(pagesUrl(site))}" target="_blank" rel="noopener noreferrer">${esc(pagesUrl(site))}</a>` : ""}. You'll see exactly what goes public before anything does, and nothing is published until you commit it on GitHub. With photos, you share or save all the files in one go, then add them there.</p>
     <p class="qs-hint">Not ready to publish? <b>Save for later</b> keeps a post on its item's page and under <b>Saved posts</b> on the board, and it can stay just for you. Each item's page has <b>Create a post…</b>, and each check-in with a note or a link has <b>create post</b>, whenever you want another. On History, the gear's <b>Create a post…</b> starts one from anything you've logged.</p>
     <h3>What's it about?</h3>
     ${choices}`;

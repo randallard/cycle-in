@@ -4,6 +4,7 @@
 import type { PublishedPost, SavedPost } from "../core/types";
 import type { Site } from "../core/site";
 import { postUrl } from "../core/site";
+import { newKeyUrl, repoName } from "../core/sitekey";
 import { MAX_ALT, MAX_BODY, MAX_IMAGES, MAX_TITLE } from "../core/post";
 import { dayKey } from "../core/time";
 import { esc } from "./format";
@@ -69,6 +70,8 @@ export interface PublishUi {
     /** Story W3: with photos, the files to save (index.md first) and GitHub's upload page. */
     files?: { name: string; url: string }[];
     upload?: string;
+    /** Story W11: this device's share sheet takes these files, and how sharing them went. */
+    share?: "can" | "shared" | "failed";
     alts: string[];
   };
 }
@@ -135,7 +138,15 @@ export function oneAtATimeHtml(current: string, next: string, saved: boolean): s
 const btn = (action: string, label: string, primary = false): string =>
   `<button type="button" class="do${primary ? " primary" : ""}" data-action="${action}">${esc(label)}</button>`;
 
-export function publishHtml(p: PublishUi, site: Site | undefined, what: string): string {
+/** Story W11: the ways this device can publish. `key`: the repo its key reaches. */
+export interface PublishWays {
+  key?: string;
+  busy?: boolean;
+  addKey: "can" | "same-address";
+  keyForm?: { error: string; busy: boolean };
+}
+
+export function publishHtml(p: PublishUi, site: Site | undefined, what: string, ways: PublishWays = { addKey: "can" }): string {
   const err = p.error !== "" ? `<p class="status error" role="alert">${esc(p.error)}</p>` : "";
   if (site === undefined || p.stage === "edit" || p.preview === undefined) {
     const f = p.fields;
@@ -171,24 +182,74 @@ export function publishHtml(p: PublishUi, site: Site | undefined, what: string):
       </section>`;
   }
   const v = p.preview;
-  if (v.files !== undefined && v.upload !== undefined) return photoPreview(p, v, site);
-  const open = v.fits
-    ? `<a class="do primary pub-link" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer" data-action="publish-opened">Open GitHub to commit</a>`
-    : `<button type="button" class="do primary" data-action="publish-copy">Copy the post</button>
-       <a class="do pub-link" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer" data-action="publish-opened">Open GitHub's editor</a>`;
+  const own = btn("publish-done", "I've committed it");
+  const rest = `${btn("publish-edit", "Edit")}${btn("publish-keep", p.postId !== undefined ? "Save changes" : "Save for later")}${btn("publish-cancel", p.postId !== undefined ? "Close" : "Cancel")}`;
+  const m = manualSteps(v);
+  const where = `<p class="sub">${ways.key !== undefined ? "It's" : "After you commit, it's"} on your site in a minute or two, at ${esc(postUrl(site, v.dir))}</p>`;
+  if (ways.key !== undefined) {
+    // Story W11 (ADR-0046): with this device's key, one tap; GitHub by hand is still there.
+    return `
+    <section class="panel publish" aria-labelledby="pub-title">
+      <header><h2 id="pub-title">This is what will be public</h2></header>
+      ${previewFields(p, v)}
+      <p>Publish puts it on your site from this device, in one commit to <b>${esc(ways.key)}</b>.</p>
+      <p class="pub-actions"><button type="button" class="do primary" data-action="publish-commit"${ways.busy === true ? " disabled" : ""}>${ways.busy === true ? "Publishing…" : "Publish"}</button>${rest}</p>
+      ${err}
+      ${where}
+      <details class="pub-other"${p.error !== "" ? " open" : ""}><summary>Or publish it on GitHub yourself</summary>${m.intro}<p class="pub-actions">${m.lead}${own}</p></details>
+      <p class="sub">${btn("key-forget", "Forget this device's key")}</p>
+    </section>`;
+  }
   return `
     <section class="panel publish" aria-labelledby="pub-title">
       <header><h2 id="pub-title">This is what will be public</h2></header>
       ${previewFields(p, v)}
-      <p>${
-        v.fits
-          ? "GitHub opens with the post filled in. Press <b>Commit changes</b> there, then come back."
-          : "This post is too long to carry in a link. Copy it, open GitHub's editor, paste it in, and press <b>Commit changes</b>."
-      }</p>
-      <p class="pub-actions">${open}${btn("publish-done", "I've committed it")}${btn("publish-edit", "Edit")}${btn("publish-keep", p.postId !== undefined ? "Save changes" : "Save for later")}${btn("publish-cancel", p.postId !== undefined ? "Close" : "Cancel")}</p>
-      <p class="sub">After you commit, it's on your site in a minute or two, at ${esc(postUrl(site, v.dir))}</p>
+      ${m.intro}
+      <p class="pub-actions">${m.lead}${own}${rest}</p>
+      ${where}
       ${err}
+      ${keyHtml(site, ways)}
     </section>`;
+}
+
+/** Story W11: where adding a key is offered, or the steps to add one. */
+function keyHtml(site: Site, ways: PublishWays): string {
+  if (ways.addKey === "same-address")
+    return `<p class="sub pub-key">cycle-in is at the same address as your site, where the site's pages could read a key, so it won't keep one here. To publish in one tap, give cycle-in an address of its own: see its SETUP guide.</p>`;
+  const f = ways.keyForm;
+  if (f === undefined) return `<p class="sub pub-key">Publish in one tap from this device: ${btn("key-open", "Add a key…")}</p>`;
+  return `
+      <div class="pub-keyform" role="group" aria-labelledby="key-title">
+        <h3 id="key-title">Publish in one tap from this device</h3>
+        <ol class="pub-steps">
+          <li><a class="do" href="${esc(newKeyUrl(site))}" target="_blank" rel="noopener noreferrer">Make a key on GitHub</a>
+            <p>The form opens filled in: Contents can read and write, and it expires in 90 days. Change the date if you like.</p></li>
+          <li>Under <b>Repository access</b>, choose <b>Only select repositories</b>, and pick <b>${esc(repoName(site))}</b>. Leave everything else as it is.</li>
+          <li>Press <b>Generate token</b>, copy it, and paste it here.</li>
+        </ol>
+        <form data-form="sitekey" class="pub-form">
+          <label>The key <input type="password" name="key" autocomplete="off" autocapitalize="off" spellcheck="false" required /></label>
+          <p class="pub-actions"><button class="do primary" type="submit"${f.busy ? " disabled" : ""}>${f.busy ? "Checking…" : "Save the key"}</button>${btn("key-cancel", "Cancel")}</p>
+        </form>
+        ${f.error !== "" ? `<p class="status error" role="alert">${esc(f.error)}</p>` : ""}
+        <p class="sub">It stays in this browser, on this device. It isn't in your backups, and it can only change ${esc(repoName(site))}. Forget it here, or delete it on GitHub, any time.</p>
+      </div>`;
+}
+
+/** How to publish it on GitHub by hand: steps, and the buttons that go before "I've committed it". */
+function manualSteps(v: NonNullable<PublishUi["preview"]>): { intro: string; lead: string } {
+  if (v.files !== undefined && v.upload !== undefined) return photoSteps(v);
+  return {
+    intro: `<p>${
+      v.fits
+        ? "GitHub opens with the post filled in. Press <b>Commit changes</b> there, then come back."
+        : "This post is too long to carry in a link. Copy it, open GitHub's editor, paste it in, and press <b>Commit changes</b>."
+    }</p>`,
+    lead: v.fits
+      ? `<a class="do primary pub-link" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer" data-action="publish-opened">Open GitHub to commit</a>`
+      : `<button type="button" class="do primary" data-action="publish-copy">Copy the post</button>
+       <a class="do pub-link" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer" data-action="publish-opened">Open GitHub's editor</a>`,
+  };
 }
 
 function previewFields(p: PublishUi, v: NonNullable<PublishUi["preview"]>): string {
@@ -209,29 +270,34 @@ function previewFields(p: PublishUi, v: NonNullable<PublishUi["preview"]>): stri
 }
 
 /** Story W3: a post with photos goes up as one commit on GitHub's upload page. */
-function photoPreview(p: PublishUi, v: NonNullable<PublishUi["preview"]>, site: Site): string {
+function photoSteps(v: NonNullable<PublishUi["preview"]>): { intro: string; lead: string } {
   const files = v.files ?? [];
   const n = String(files.length);
+  const all = files.length === 2 ? "both files" : `all ${n} files`;
   const saves = files
     .map((f) => `<li><a class="do small" href="${esc(f.url)}" download="${esc(f.name)}">Save ${esc(f.name)}</a></li>`)
     .join("");
-  return `
-    <section class="panel publish" aria-labelledby="pub-title">
-      <header><h2 id="pub-title">This is what will be public</h2></header>
-      ${previewFields(p, v)}
+  return {
+    intro: `
       <ol class="pub-steps">
-        <li>Save these ${n} files.
-          <ul class="pub-files">${saves}</ul>
-          <button type="button" class="do" data-action="publish-save-all">Save all ${n}</button>
+        <li>${
+          v.share === undefined || v.share === "failed"
+            ? `Save the post and its photos: ${n} files.
+          ${v.share === "failed" ? `<p role="alert">Sharing them didn't work here. Save them instead.</p>` : ""}
+          <p><button type="button" class="do primary" data-action="publish-save-all">Save all ${n}</button></p>`
+            : `Share the post and its photos, ${all} at once. Choose <b>Save to Files</b>, or wherever you keep files.
+          <p><button type="button" class="do${v.share === "shared" ? "" : " primary"}" data-action="publish-share">${v.share === "shared" ? "Share the files again" : "Share the files"}</button></p>
+          ${v.share === "shared" ? `<p role="status">Done. Remember where you saved them, for the next step.</p>` : ""}`
+        }
+          <details class="pub-each"${v.share === "failed" ? " open" : ""}><summary>Or save them one at a time</summary><ul class="pub-files">${saves}</ul></details>
         </li>
         <li><a class="do primary pub-link" href="${esc(v.upload ?? "")}" target="_blank" rel="noopener noreferrer" data-action="publish-opened">Open GitHub's upload page</a>
-          <p>Add all ${n} files together, then press <b>Commit changes</b>. The site needs the post and its photos in the same commit.</p></li>
+          <p>Add ${all} together, then press <b>Commit changes</b>. The site needs the post and its photos in the same commit.</p></li>
         <li>Come back here and press <b>I've committed it</b>.</li>
       </ol>
-      <p class="pub-actions">${btn("publish-done", "I've committed it")}${btn("publish-edit", "Edit")}${btn("publish-keep", p.postId !== undefined ? "Save changes" : "Save for later")}${btn("publish-cancel", p.postId !== undefined ? "Close" : "Cancel")}</p>
-      <p class="sub">After you commit, it's on your site in a minute or two, at ${esc(postUrl(site, v.dir))}</p>
-      ${p.error !== "" ? `<p class="status error" role="alert">${esc(p.error)}</p>` : ""}
-    </section>`;
+`,
+    lead: "",
+  };
 }
 
 /** Story W10: the saved posts about an item or a category, newest first. A tap anywhere on a row

@@ -195,6 +195,9 @@ test("photos: cleaned on the device, described, and saved with the post for one 
     "https://github.com/someone/my-cycle-in/upload/main/posts/2026-12-14-cello"
   );
 
+  // With no share sheet, saving them all is the first step; one at a time is under it.
+  await expect(pub(page).getByRole("button", { name: "Save all 2" })).toBeVisible();
+  await pub(page).getByText("Or save them one at a time").click();
   const [md] = await Promise.all([page.waitForEvent("download"), pub(page).getByRole("link", { name: "Save index.md" }).click()]);
   expect(md.suggestedFilename()).toBe("index.md");
   expect(readFileSync(await md.path(), "utf8")).toBe(file);
@@ -243,6 +246,59 @@ test("publish your first post (O13): offered once there's a site, choose an item
   await page.locator(".top nav").getByRole("button", { name: "What next?" }).click();
   await expect(wn.locator("li.done b")).toContainText(["Start your public site", "Publish your first post"]);
   await expect(wn.getByRole("button", { name: "Again: Publish your first post" })).toBeVisible();
+});
+
+// Story W11: one share sheet for the post and its photos. Headless Chromium has none, so it's stood in for.
+test.describe("sharing a post's files", () => {
+  const previewWithPhoto = async (page: Page, answers: "ok" | "cancel" | "refuse"): Promise<void> => {
+    await page.evaluate((how) => {
+      const shared: string[][] = [];
+      Object.assign(window, { shared });
+      Object.assign(navigator, {
+        canShare: () => true,
+        share: (d: { files: File[] }) => {
+          shared.push(d.files.map((f) => `${f.name} ${f.type} ${f.size > 0 ? "full" : "empty"}`));
+          return how === "ok" ? Promise.resolve() : Promise.reject(new DOMException("no", how === "cancel" ? "AbortError" : "NotAllowedError"));
+        },
+      });
+    }, answers);
+    await setSite(page);
+    await page.getByRole("link", { name: "Cello" }).click();
+    await page.getByRole("button", { name: "Create a post…" }).click();
+    await pub(page).getByLabel("Add photos").setInputFiles("public/backgrounds/animal-3.jpg");
+    await pub(page).getByLabel("What photo 1 shows").fill("A pug in a blanket");
+    await pub(page).getByRole("button", { name: "Preview" }).click();
+    await expect(pub(page).getByRole("button", { name: "Share the files" })).toBeVisible();
+  };
+  const share = (page: Page) => pub(page).getByRole("button", { name: "Share the files", exact: true });
+
+  test("all at once, then on to GitHub", async ({ page }) => {
+    await previewWithPhoto(page, "ok");
+    await expect(pub(page).getByRole("link", { name: "Save index.md" })).toBeHidden();
+    await noViolations(page);
+    await share(page).click();
+    await expect(pub(page).getByText("Remember where you saved them")).toBeVisible();
+    await expect(pub(page).getByRole("link", { name: "Open GitHub's upload page" })).toBeFocused();
+    expect(await page.evaluate(() => Reflect.get(window, "shared") as unknown)).toEqual([["index.md text/markdown full", "photo-1.jpg image/jpeg full"]]);
+    await noViolations(page);
+  });
+
+  test("put away, nothing changes; refused, the files can still be saved", async ({ page }) => {
+    await previewWithPhoto(page, "cancel");
+    await share(page).click();
+    await expect.poll(() => page.evaluate(() => (Reflect.get(window, "shared") as unknown[]).length)).toBe(1);
+    await expect(share(page)).toBeVisible();
+    await expect(pub(page).getByRole("alert")).toHaveCount(0);
+
+    await page.evaluate(() => {
+      Object.assign(navigator, { share: () => Promise.reject(new DOMException("no", "NotAllowedError")) });
+    });
+    await share(page).click();
+    await expect(pub(page).getByRole("alert")).toHaveText("Sharing them didn't work here. Save them instead.");
+    await expect(pub(page).getByRole("button", { name: "Save all 2" })).toBeFocused();
+    await expect(pub(page).getByRole("link", { name: "Save photo-1.jpg" })).toBeVisible();
+    await noViolations(page);
+  });
 });
 
 // Stories W12 and T8 (Ryan, 2026-12-19): a post from anything in History, and each focus page's history.
@@ -306,6 +362,7 @@ test("an unfinished post survives a reload, photos and preview too, and is a lin
   await page.reload();
   await expect(pub(page).getByRole("heading")).toHaveText("This is what will be public");
   expect(await pub(page).locator(".pub-file pre").textContent()).toBe(file);
+  await pub(page).getByText("Or save them one at a time").click();
   await expect(pub(page).getByRole("link", { name: "Save photo-1.jpg" })).toBeVisible();
 
   // On another page it's a line, and starting a second post asks about the first.
