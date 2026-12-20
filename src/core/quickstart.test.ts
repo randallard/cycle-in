@@ -143,6 +143,7 @@ describe("the walkthrough reducer (O1–O3)", () => {
       background: { type: "skip" },
       "bg-examples": { type: "bg-chosen", how: "example" },
       "bg-search": { type: "bg-chosen", how: "search" },
+      "bg-subject": { type: "bg-subject-done" },
       welcome: { type: "walk" },
       effort: { type: "effort", name: "Staying limber" },
       "effort-under": { type: "under", categories: [] },
@@ -227,12 +228,21 @@ describe("choosing a background first (M3)", () => {
       const sub = walk(bg, { type: "background", how });
       expect(sub.step).toBe(how === "example" ? "bg-examples" : "bg-search");
       expect(walk(sub, { type: "skip" })).toBe(sub);
-      const on = walk(sub, { type: "bg-chosen", how });
+      const chosen = walk(sub, { type: "bg-chosen", how });
+      expect(chosen.answers.background).toBe(how);
+      // UAT #17: a found photo asks where its subject is; an example already knows.
+      expect(chosen.step).toBe(how === "example" ? "welcome" : "bg-subject");
+      const on = how === "example" ? chosen : walk(chosen, { type: "bg-subject-done" });
       expect(on.step).toBe("welcome");
-      expect(on.answers.background).toBe(how);
-      // Back from the welcome returns to the photos, then to the first step.
-      expect(walk(walk(on, { type: "back" }), { type: "back" }).step).toBe("background");
+      if (how !== "example") expect(walk(chosen, { type: "skip" }).step).toBe("welcome"); // Skip: the centre
+      // Back from the welcome returns through each step to the first.
+      let w = on;
+      while (w.back.length > 0) w = walk(w, { type: "back" });
+      expect(w.step).toBe("background");
     }
+    const up = walk(bg, { type: "bg-chosen", how: "upload" });
+    expect(up.step).toBe("bg-subject");
+    expect(walk(up, { type: "back" }).step).toBe("background");
   });
 
   it("skipping at the welcome after the background still closes the walkthrough", () => {

@@ -83,6 +83,9 @@ like.*
 - The first QuickStart step: *"Let's pick a fun background: something that moves you, keeps you
   going, or just puts you in a good mood."* Choices: **upload your own**, **pick an example**,
   **search for one**, and **skip**, all of equal weight.
+- **Where's the subject?** (UAT #17, built 2026-12-20 on `qs-photo-subject`, passed by Ryan): a photo uploaded or found asks where its subject is, with the same picker as
+  Background… (a tap on the photo, or the arrow keys), and **Skip** for the centre. An example
+  already has its subject set, so it isn't asked.
 - **No QR code** (dropped by Ryan, 2026-12-13). A QR code on a computer was to send people whose
   photos are on their phone to start there instead, but nothing would have joined the two devices.
   Instead, on a computer you choose one background to start with, and bring photos over from the

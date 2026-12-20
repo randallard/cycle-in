@@ -119,6 +119,11 @@ test("a search: CC0 and public-domain only, sharp photos first, the soft one sai
   await expectNoViolations(page);
 
   await results.nth(0).click();
+  // UAT #17: a found photo asks where its subject is; Skip leaves it in the centre.
+  await expect(heading(page).first()).toHaveText("Your background");
+  await expect(card(page).getByRole("heading", { name: "Where's the subject?" })).toBeVisible();
+  await choose(page, "Skip"); // it saves the centre first, so the welcome comes a moment later
+  await expect(card(page).getByRole("heading", { name: "Want help getting started?" })).toBeVisible();
   await expect(heading(page)).toHaveText("Want help getting started?");
   await expect(page.locator("html")).toHaveAttribute("data-bg", "frost");
   await peek(page);
@@ -137,15 +142,47 @@ test("a search that Openverse turns away says so, and stays put", async ({ page 
   await expect(heading(page)).toHaveText("Search for a photo");
 });
 
-test("upload your own: straight from the first step, with no credit to show", async ({ page }) => {
+test("upload your own: where its subject is, as Background… asks, and no credit to show", async ({ page }) => {
   await page.goto("./");
   await card(page).locator("input[data-qs-upload]").setInputFiles("public/backgrounds/animal-2.jpg");
-  await expect(heading(page)).toHaveText("Want help getting started?");
   await expect(page.locator("html")).toHaveAttribute("data-bg", "frost");
-  // Back to the first step: it knows one was picked.
+
+  // UAT #17: the subject, by a tap and the arrow keys, as in the Background dialog.
+  await expect(heading(page).first()).toHaveText("Your background");
+  const pick = card(page).locator('[data-bg="pick"]');
+  await expect(pick).toHaveAttribute("aria-label", /50% across, 50% down/);
+  await expectNoViolations(page);
+  const box = await pick.locator("img").boundingBox();
+  if (box === null) throw new Error("no picker");
+  await pick.locator("img").click({ position: { x: box.width * 0.3, y: box.height * 0.7 } });
+  await expect(pick).toHaveAttribute("aria-label", /30% across, 70% down/);
+  await expect(pick).toBeFocused();
+  await pick.press("ArrowUp");
+  await expect(pick).toHaveAttribute("aria-label", /30% across, 65% down/);
+  await expect(pick).toBeFocused();
+  await choose(page, "Done");
+  await expect(heading(page)).toHaveText("Want help getting started?");
+
+  // Back to the subject, then the first step: each knows what was picked.
+  await page.getByRole("button", { name: "← Back" }).click();
+  await expect(pick).toHaveAttribute("aria-label", /30% across, 65% down/);
   await page.getByRole("button", { name: "← Back" }).click();
   await expect(card(page)).toContainText("You've picked one.");
   await choose(page, "Go on");
   await peek(page);
   await expect(page.locator(".bg-credit")).toBeHidden();
+
+  // The photo keeps it: Background… shows the same point.
+  await page.locator("html").click();
+  await page.getByRole("button", { name: "Background…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Background" });
+  await dialog.getByRole("button", { name: /^Set the subject of the photo/ }).click();
+  await expect(dialog.locator('[data-bg="pick"]')).toHaveAttribute("aria-label", /30% across, 65% down/);
+});
+
+test("an example knows its subject, so the QuickStart doesn't ask", async ({ page }) => {
+  await page.goto("./");
+  await choose(page, "Pick an example");
+  await card(page).getByRole("button", { name: "A pug wrapped in a striped blanket on a forest path" }).click();
+  await expect(heading(page)).toHaveText("Want help getting started?");
 });

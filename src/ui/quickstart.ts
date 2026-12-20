@@ -28,6 +28,8 @@ export interface QuickOpts {
   readonly search: BgSearch;
   /** A background is being added; its choices wait. */
   readonly adding: boolean;
+  /** UAT #17: the subject picker for the photo just added, from the backdrop. */
+  readonly subject?: string | undefined;
   /** Story O7: what the walkthrough's backup did, for its last screen. */
   readonly backupNote?: string | undefined;
   /** Story O8: the What next? card, for the last screen. */
@@ -47,6 +49,9 @@ const OFTEN: readonly [string, string][] = [
 
 const btn = (verb: string, label: string, primary = false): string =>
   `<button type="button" class="do${primary ? " primary" : ""}" data-action="qs" data-qs="${esc(verb)}">${esc(label)}</button>`;
+
+/** UAT #17: the subject step's buttons, under the backdrop's picker. Skip puts it back in the centre. */
+export const subjectActions = (): string => `${btn("subject-done", "Done", true)}${btn("skip", "Skip")}`;
 
 const hhmm = (t: Part["time"]): string =>
   t === undefined ? "" : `${String(t.hour).padStart(2, "0")}:${String(t.minute).padStart(2, "0")}`;
@@ -203,6 +208,10 @@ function body(w: Walk, o: QuickOpts): string {
           <p class="qs-actions"><button class="do primary" type="submit" ${o.search.state === "busy" ? "disabled" : ""}>Search</button></p>
         </form>
         ${o.adding ? `<p class="qs-hint" role="status">Adding the photo…</p>` : searchResults(o.search, o.adding)}`;
+    case "bg-subject":
+      return `
+        <h2>Your background</h2>
+        ${o.subject ?? `<p>The photo is in. Go on whenever you're ready.</p><p class="qs-actions">${subjectActions()}</p>`}`;
     case "welcome":
       // After the background step, which already said welcome, it goes straight to the question.
       return w.back.length > 0
