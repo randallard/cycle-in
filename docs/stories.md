@@ -1313,14 +1313,15 @@ what I was thinking.*
 - Opening one shows the form on that page: change, publish or delete it there.
 - **Quick starts:** O13 says where they're listed.
 
-### W15. cycle-in has an address of its own: Proposed 2026-12-19, before W11 ([ADR-0053](adr/0053-cycle-in-moves-to-an-address-of-its-own.md), Proposed)
+### W15. cycle-in has an address of its own: Accepted 2026-12-19, before W11 ([ADR-0053](adr/0053-cycle-in-moves-to-an-address-of-its-own.md), Accepted)
 *As Ryan, I want nothing but cycle-in to be able to read my log, or a key to my site.*
-- **Ryan makes the organization** on GitHub; the repo is transferred to it and deploys there.
+- **Every device is backed up first.**
+- **Ryan makes the organization** on GitHub, named with their initials and `cycle-in`; the repo is transferred to it and deploys there.
 - **The old address says it has moved,** still opens what's on the device, and walks the move: save or
   publish an unfinished post, back up the data, back up the photos, open the new address, import both,
   then clear the old site's data.
 - **The new address, when empty,** offers importing from the old one beside starting fresh.
-- **Forks too:** SETUP starts with a free organization for the fork, and cycle-in won't save a key when it
+- **Forks too:** SETUP starts with a free organization for the fork, named the same way, and cycle-in won't save a key when it
   shares an address with the person's public site (Ryan: *"will this organization set up work for others to
   use the way we've got laid out here?"*).
 - Links that name the old address or repo are updated (README, SETUP, cycle-in-site's credit link,

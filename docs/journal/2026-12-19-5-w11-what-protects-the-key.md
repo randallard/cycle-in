@@ -51,3 +51,14 @@ version needed its browser downloaded (`pnpm exec playwright install chromium --
 For running the e2e projects side by side: Vite allows one preview server per folder, so start one and
 give every run its `E2E_PORT`. Check the port is free first. Playwright reuses whatever answers there, and
 an old preview from another checkout on 4321 failed a run that had nothing wrong with it.
+
+## ADR-0053 accepted
+
+#134 merged and is live with the policy. Ryan accepted ADR-0053, and would rather name the organization
+with their initials and `cycle-in`, *"so others can do the same"*. The ADR now suggests that pattern, and has
+every device backed up before the transfer.
+
+Ryan asked whether WebKit had been tested. Their iPhone has tried features, such as the post form under its
+row (finding 34), but that was before the policy. The policy itself hasn't been seen in WebKit.
+
+**Next:** the iPhone check, then the test page at the old address, once Ryan says it can be pushed.
