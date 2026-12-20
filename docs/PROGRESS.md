@@ -29,8 +29,8 @@ Then, in order:
   1. A content security policy ([ADR-0052](adr/0052-the-page-carries-a-content-security-policy.md), Accepted): **merged and live (#134).**
   2. W15, an address of its own ([ADR-0053](adr/0053-cycle-in-moves-to-an-address-of-its-own.md), Accepted), so the account's other sites can't read the log or a key. Steps above.
 
-  After W11, the queue is in [the UAT notes](uat/2026-12-17-phone-run.md#the-queue-easiest-first). New ideas, not in the queue yet ([stories](stories.md)): J1, a private place to ponder, behind a PIN; J2, marking things private, for a demo mode and for imports.
-- **Dependencies** (2026-12-20, [journal](journal/2026-12-20-10-fast-check-5.md)): fast-check v5 is on `fast-check-5`, replacing #116, in its PR with auto-merge on; #41 (sbom-action) brought up to date with auto-merge on.
+  After W11, the queue is in [the UAT notes](uat/2026-12-17-phone-run.md#the-queue-easiest-first). New ideas, not in the queue yet ([stories](stories.md)): J1, a private place to ponder, behind a PIN; J2, marking things private, for a demo mode and for imports. S1, a shared cycle-in for chores, like when someone's house sitting (how the sitter's check-ins get back is open).
+- **Dependencies** (2026-12-20, [journal](journal/2026-12-20-10-fast-check-5.md)): fast-check v5 merged (#144, replacing #116); #41 (sbom-action) merged.
 - **UAT #11 has a story** (2026-12-20): W16, a site gets the template's later fixes by itself. Ryan chose: a copy keeps only `site.yaml`, `posts/` and one workflow, which builds with `cycle-in-site`'s builder at a version tag. Proposed; built in cycle-in-site, with its own ADR.
 
 **2026-12-19 (5): W11, what protects the key** ([journal](journal/2026-12-19-5-w11-what-protects-the-key.md), [ADR-0052](adr/0052-the-page-carries-a-content-security-policy.md) Accepted, [ADR-0053](adr/0053-cycle-in-moves-to-an-address-of-its-own.md) Accepted), merged as #134. **Next:** the pick-up list above.
