@@ -1272,7 +1272,9 @@ to GitHub.*
   once per device and never in backups): Publish → the preview → Publish commits the post and its
   photos in one commit, and records it.
 - **Without one:** **Share the files** opens the share sheet with all of them at once; then GitHub's
-  upload page, as now. Where a browser can't share files, one save per file, as now.
+  upload page, as now. Where a browser can't share files, **Save all** downloads each, as now. **Built
+  2026-12-20 on `share-the-files`, passed by Ryan.** With a key: adding one and publishing with
+  it, built on the same branch the same day.
 - The key's steps live with the site's settings, beside the site's address (O11).
 - **Before a key can be saved:** a content security policy ([ADR-0052](adr/0052-the-page-carries-a-content-security-policy.md),
   Accepted), and W15's move.

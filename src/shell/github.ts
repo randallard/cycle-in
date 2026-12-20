@@ -1,0 +1,81 @@
+// Story W11 (ADR-0046, shell): cycle-in's only calls to GitHub, with the key saved on this device. A post
+// and its photos go up as one commit: blobs, a tree, a commit, then the branch moves.
+import type { Site } from "../core/site";
+import { blobToBase64 } from "./images";
+
+const API = "https://api.github.com";
+
+export class GitHubRefused extends Error {
+  constructor(readonly status: number) {
+    super(`GitHub said ${String(status)}`);
+  }
+}
+
+async function call(key: string, method: string, path: string, body?: unknown): Promise<unknown> {
+  let res: Response;
+  try {
+    res = await fetch(`${API}${path}`, {
+      method,
+      headers: {
+        Accept: "application/vnd.github+json",
+        Authorization: `Bearer ${key}`,
+        "X-GitHub-Api-Version": "2022-11-28",
+        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      },
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      cache: "no-store",
+      referrerPolicy: "no-referrer",
+    });
+  } catch {
+    throw new GitHubRefused(0);
+  }
+  if (!res.ok) throw new GitHubRefused(res.status);
+  return res.json();
+}
+
+const field = (v: unknown, ...path: string[]): string => {
+  let at: unknown = v;
+  for (const k of path) at = typeof at === "object" && at !== null ? Reflect.get(at, k) : undefined;
+  if (typeof at !== "string") throw new GitHubRefused(-1);
+  return at;
+};
+
+const repoPath = (s: Site): string => `/repos/${encodeURIComponent(s.owner)}/${encodeURIComponent(s.repo)}`;
+
+/** Whether the key reaches the site's repo. Resolves to the repo's name as GitHub has it. */
+export async function checkKey(site: Site, key: string): Promise<string> {
+  return field(await call(key, "GET", repoPath(site)), "full_name");
+}
+
+export interface PostFile {
+  path: string;
+  /** The post's text, or a photo. */
+  content: string | Blob;
+}
+
+/** One commit on main with every file, made on top of main as it is now. Resolves to the commit. */
+export async function commitFiles(site: Site, key: string, files: readonly PostFile[], message: string): Promise<string> {
+  const r = repoPath(site);
+  const tree = await Promise.all(
+    files.map(async (f) => {
+      const blob =
+        typeof f.content === "string"
+          ? await call(key, "POST", `${r}/git/blobs`, { content: f.content, encoding: "utf-8" })
+          : await call(key, "POST", `${r}/git/blobs`, { content: await blobToBase64(f.content), encoding: "base64" });
+      return { path: f.path, mode: "100644", type: "blob", sha: field(blob, "sha") };
+    })
+  );
+  // Twice at most: once more if main moved while this was being made.
+  for (let attempt = 0; ; attempt++) {
+    const head = field(await call(key, "GET", `${r}/git/ref/heads/main`), "object", "sha");
+    const base = field(await call(key, "GET", `${r}/git/commits/${head}`), "tree", "sha");
+    const t = field(await call(key, "POST", `${r}/git/trees`, { base_tree: base, tree }), "sha");
+    const c = field(await call(key, "POST", `${r}/git/commits`, { message, tree: t, parents: [head] }), "sha");
+    try {
+      await call(key, "PATCH", `${r}/git/refs/heads/main`, { sha: c, force: false });
+      return c;
+    } catch (e) {
+      if (attempt > 0 || !(e instanceof GitHubRefused) || e.status !== 422) throw e;
+    }
+  }
+}

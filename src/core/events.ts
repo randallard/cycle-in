@@ -104,7 +104,9 @@ export type CycleEvent = EventBase &
     | /** `itemId`, or (ADR-0049) `category` for a post about time logged on a category itself. */
       { kind: "post-published"; itemId?: string; category?: string; dir: string; title: string; item: string; entryId?: string;
         /** The saved post it was (ADR-0051), which publishing ends. */
-        postId?: string }
+        postId?: string;
+        /** Story W11 (ADR-0046): the commit cycle-in made with this device's key. */
+        commit?: string }
     /** Story W10 (ADR-0051): a post kept for later, or never published. Saved again, it has the same
      * `postId`, and the latest is the post. Photos are ids: the pictures are never in the log. */
     | {

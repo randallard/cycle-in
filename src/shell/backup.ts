@@ -1,5 +1,6 @@
 import type { BackupHow } from "../core/backup";
 import { backupFileName, backupSubject } from "../core/backup";
+import { shareFiles } from "./share";
 
 /** How a backup went: through the share sheet, saved as a download, or put away by the person. */
 export type Sent = "shared" | "saved" | "cancelled";
@@ -14,15 +15,9 @@ export async function sendBackup(text: string, how: BackupHow, now: Date): Promi
   const name = backupFileName(now);
   const file = new File([text], name, { type: "application/json" });
   const subject = backupSubject(now);
-  if (typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file], title: subject, text: SHARE_TEXT });
-      return "shared";
-    } catch (e) {
-      if (e instanceof DOMException && e.name === "AbortError") return "cancelled";
-      // Any other refusal: fall through to a download, which always works.
-    }
-  }
+  const sheet = await shareFiles([file], { title: subject, text: SHARE_TEXT });
+  if (sheet === "shared" || sheet === "cancelled") return sheet;
+  // No share sheet, or it refused: a download always works.
   const url = URL.createObjectURL(file);
   const a = document.createElement("a");
   a.href = url;

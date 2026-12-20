@@ -42,6 +42,10 @@ import { PHOTOS_FORMAT, formatOf } from "../core/photobundle";
 import type { BackupSettings } from "../core/backup";
 import { BACKUP_HOWS, BACKUP_PLANS, askForPlan, backedUp, backupDue, changeCount, changesSince, parsePending, parseSettings } from "../core/backup";
 import { sendBackup } from "../shell/backup";
+import { canShareFiles, shareFiles } from "../shell/share";
+import { keyFor, parseKey, parseStoredKey, refusal, repoName, sameAddress, type SiteKey } from "../core/sitekey";
+import { GitHubRefused, checkKey, commitFiles } from "../shell/github";
+import type { PublishWays } from "./publish";
 import { backupChoiceHtml, backupDueHtml } from "./backup";
 import { moveState, movedAddress, type MoveFacts } from "../core/moved";
 import { eraseCycleIn } from "../shell/erase";
@@ -134,6 +138,9 @@ interface UiState {
   quickBackup?: string;
   /** Story O8: the What next? card opened from the top bar (it shows even when put away). */
   whatNextOpen: boolean;
+  /** Story W11: adding a key, and a publish with it on its way. */
+  keyForm?: { error: string; busy: boolean };
+  publishing?: boolean;
   /** Story W15: clearing the old address's copy was asked for, and waits for a yes. */
   movedAsking?: boolean;
   /** Stories O10 and O11: a quick start that's a few screens of steps, while it's open: which one,
@@ -152,6 +159,8 @@ const BACKUP_KEY = "cycle-in.backup";
 /** Story W13 (ADR-0050): the post being written, on this device. */
 const POST_DRAFT_KEY = "cycle-in.post-draft";
 const WHAT_NEXT_KEY = "cycle-in.what-next";
+/** Story W11 (ADR-0046): this device's key to the site's repo. Never in the log, so never in a backup. */
+const SITE_KEY = "cycle-in.site-key";
 const BACKUP_PENDING_KEY = "cycle-in.backup-pending";
 
 function readKey(key: string): string | undefined {
@@ -196,6 +205,14 @@ function markQuickstartSeen(): void {
   } catch {
     // Storage refused (private mode): the welcome shows again next time, which is harmless.
   }
+}
+
+/** Story W3: a post with photos as files, the post first. */
+function postFiles(markdown: string, photos: readonly PublishPhoto[]): File[] {
+  return [
+    new File([markdown], "index.md", { type: "text/markdown" }),
+    ...photos.flatMap((ph, i) => (ph.blob !== undefined ? [new File([ph.blob], imageFile(i + 1), { type: "image/jpeg" })] : [])),
+  ];
 }
 
 /** A file's text as JSON, or undefined if it isn't. */
@@ -285,6 +302,7 @@ export async function startApp(
   let backup: BackupSettings | undefined = parseSettings(readKey(BACKUP_KEY));
   let backupPending = parsePending(readKey(BACKUP_PENDING_KEY));
   let whatNextSettings: WhatNextSettings = parseWhatNext(readKey(WHAT_NEXT_KEY));
+  let siteKey: SiteKey | undefined = parseStoredKey(readKey(SITE_KEY));
   const saveWhatNext = (next: WhatNextSettings): void => {
     whatNextSettings = next;
     writeKey(WHAT_NEXT_KEY, JSON.stringify(next));
@@ -1498,7 +1516,69 @@ export async function startApp(
   function publishForm(p: PublishUi): string {
     const about = postAbout(p);
     const onItem = p.itemId !== undefined && itemRoute() === p.itemId;
-    return publishHtml(p, state.site, onItem && p.entryId !== undefined ? "this check-in" : about !== undefined ? `“${about.name}”` : "this");
+    return publishHtml(p, state.site, onItem && p.entryId !== undefined ? "this check-in" : about !== undefined ? `“${about.name}”` : "this", publishWays());
+  }
+
+  /** Story W11: whether this device has a key for the site, and may keep one. */
+  function publishWays(): PublishWays {
+    const site = state.site;
+    const same = site !== undefined && sameAddress(location.href, site);
+    const key = same ? undefined : keyFor(siteKey, site);
+    return {
+      ...(key !== undefined && site !== undefined ? { key: repoName(site) } : {}),
+      ...(ui.publishing === true ? { busy: true } : {}),
+      addKey: same ? "same-address" : "can",
+      ...(ui.keyForm !== undefined ? { keyForm: ui.keyForm } : {}),
+    };
+  }
+
+  /** Story W2: the post is on the site, so it goes in the log. W11: with the commit cycle-in made. */
+  function recordPublished(p: PublishUi, v: NonNullable<PublishUi["preview"]>, said: string, commit?: string): void {
+    const about = postAbout(p);
+    dropPublish();
+    ui.status = said;
+    ui.statusError = false;
+    void dispatch({
+      kind: "post-published",
+      ...(p.itemId !== undefined ? { itemId: p.itemId } : { category: p.category ?? v.category }),
+      dir: v.dir,
+      title: v.title,
+      item: about?.slug ?? slugify(v.title),
+      ...(p.entryId !== undefined ? { entryId: p.entryId } : {}),
+      ...(p.postId !== undefined ? { postId: p.postId } : {}),
+      ...(commit !== undefined ? { commit } : {}),
+    }).then(tidyPostPhotos);
+  }
+
+  /** Story W11 (ADR-0046): the post and its photos in one commit, with this device's key. */
+  async function publishWithKey(): Promise<void> {
+    const p = ui.publish;
+    const v = p?.preview;
+    const site = state.site;
+    const key = site !== undefined && !sameAddress(location.href, site) ? keyFor(siteKey, site) : undefined;
+    if (p === undefined || v === undefined || site === undefined || key === undefined || ui.publishing === true) return;
+    const photos = p.photos.map((ph) => ph.blob);
+    if (photos.some((b) => b === undefined)) return;
+    ui.publishing = true;
+    p.error = "";
+    render();
+    try {
+      const commit = await commitFiles(
+        site,
+        key,
+        [
+          { path: `posts/${v.dir}/index.md`, content: v.markdown },
+          ...photos.flatMap((b, i) => (b !== undefined ? [{ path: `posts/${v.dir}/${imageFile(i + 1)}`, content: b }] : [])),
+        ],
+        `Post: ${v.title}`
+      );
+      delete ui.publishing;
+      if (ui.publish === p) recordPublished(p, v, `Published. It's on your site in a minute or two, at ${postUrl(site, v.dir)}`, commit);
+    } catch (e) {
+      delete ui.publishing;
+      p.error = refusal(e instanceof GitHubRefused ? e.status : 0, site);
+      render();
+    }
   }
 
   /** What a post is about: its item, or (ADR-0049) the category its time was logged on. */
@@ -1575,6 +1655,7 @@ export async function startApp(
               ...p.photos.map((ph, i) => ({ name: imageFile(i + 1), url: ph.url })),
             ],
             upload: uploadUrl(site, dir),
+            ...(canShareFiles(postFiles(markdown, p.photos)) ? { share: "can" as const } : {}),
           }
         : {}),
     };
@@ -1791,6 +1872,7 @@ export async function startApp(
     delete ui.histPosting;
     delete ui.publishAsk;
     delete ui.publish;
+    delete ui.keyForm;
     forgetPublish();
   }
 
@@ -2644,17 +2726,18 @@ export async function startApp(
         render();
         break;
       }
-      case "publish-save-all": {
+      case "publish-save-all":
+        for (const a of root.querySelectorAll<HTMLAnchorElement>(".pub-files a[download]")) a.click();
+        break;
+      case "publish-share": {
         const v = ui.publish?.preview;
-        const p = ui.publish;
-        if (v?.files === undefined || p === undefined) break;
-        const blobs = [new File([v.markdown], "index.md", { type: "text/markdown" }), ...p.photos.flatMap((ph, i) => (ph.blob !== undefined ? [new File([ph.blob], imageFile(i + 1), { type: "image/jpeg" })] : []))];
-        // On a phone, the share sheet saves them all at once; elsewhere, one download each.
-        if (typeof navigator.canShare === "function" && navigator.canShare({ files: blobs })) {
-          void navigator.share({ files: blobs }).catch(() => undefined);
-        } else {
-          for (const a of root.querySelectorAll<HTMLAnchorElement>(".pub-files a[download]")) a.click();
-        }
+        if (ui.publish === undefined || v === undefined) break;
+        void shareFiles(postFiles(v.markdown, ui.publish.photos)).then((sent) => {
+          if (sent === "cancelled" || ui.publish?.preview !== v) return;
+          v.share = sent === "shared" ? "shared" : "failed";
+          render();
+          root.querySelector<HTMLElement>(sent === "shared" ? '.pub-steps [data-action="publish-opened"]' : '[data-action="publish-save-all"]')?.focus();
+        });
         break;
       }
       case "publish-edit":
@@ -2685,21 +2768,28 @@ export async function startApp(
         const v = p?.preview;
         const site = state.site;
         if (p === undefined || v === undefined || site === undefined) break;
-        const about = postAbout(p);
-        dropPublish();
-        ui.status = `Recorded. Your post will be at ${postUrl(site, v.dir)} in a minute or two.`;
-        ui.statusError = false;
-        void dispatch({
-          kind: "post-published",
-          ...(p.itemId !== undefined ? { itemId: p.itemId } : { category: p.category ?? v.category }),
-          dir: v.dir,
-          title: v.title,
-          item: about?.slug ?? slugify(v.title),
-          ...(p.entryId !== undefined ? { entryId: p.entryId } : {}),
-          ...(p.postId !== undefined ? { postId: p.postId } : {}),
-        }).then(tidyPostPhotos);
+        recordPublished(p, v, `Recorded. Your post will be at ${postUrl(site, v.dir)} in a minute or two.`);
         break;
       }
+      case "publish-commit":
+        void publishWithKey();
+        break;
+      case "key-open":
+        ui.keyForm = { error: "", busy: false };
+        render();
+        root.querySelector<HTMLElement>(".pub-keyform a")?.focus();
+        break;
+      case "key-cancel":
+        delete ui.keyForm;
+        render();
+        root.querySelector<HTMLElement>('[data-action="key-open"]')?.focus();
+        break;
+      case "key-forget":
+        dropKey(SITE_KEY);
+        siteKey = undefined;
+        if (ui.publish !== undefined) ui.publish.error = ""; // what was said about the key no longer applies
+        say("This device's key is forgotten. Delete it on GitHub too, if you won't use it elsewhere.");
+        break;
       case "whatnext-show":
         closeForms();
         ui.whatNextOpen = true;
@@ -2908,6 +2998,34 @@ export async function startApp(
       dropFiles(p);
       ui.publish = typeof preview === "string" ? { ...p, error: preview } : { ...p, stage: "preview", error: "", preview };
       render();
+      return;
+    }
+
+    if (kind === "sitekey") {
+      // Story W11 (ADR-0046): checked with GitHub before it's kept, and kept on this device only.
+      const site = state.site;
+      const f = ui.keyForm;
+      if (site === undefined || f === undefined || f.busy || sameAddress(location.href, site)) return;
+      const k = parseKey(str("key"));
+      if (!k.ok) {
+        ui.keyForm = { error: k.error, busy: false };
+        render();
+        return;
+      }
+      ui.keyForm = { error: "", busy: true };
+      render();
+      void checkKey(site, k.key).then(
+        (name) => {
+          siteKey = { repo: repoName(site), key: k.key };
+          writeKey(SITE_KEY, JSON.stringify(siteKey));
+          delete ui.keyForm;
+          say(`Key saved. It reaches ${name}, and Publish is one tap on this device now.`);
+        },
+        (e: unknown) => {
+          ui.keyForm = { error: refusal(e instanceof GitHubRefused ? e.status : 0, site), busy: false };
+          render();
+        }
+      );
       return;
     }
 
