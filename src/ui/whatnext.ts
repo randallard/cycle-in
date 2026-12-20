@@ -3,6 +3,7 @@ import type { Site } from "../core/site";
 import { actionsUrl, buildUrl, pagesUrl, repoUrl, settingsUrl, templateUrl } from "../core/site";
 import type { ItemState } from "../core/types";
 import type { DeviceStep, PostStep, SiteStep, WhatNextEntry } from "../core/whatnext";
+import { SAME_ADDRESS, keyFormHtml, type KeyOpts } from "./sitekey";
 import { esc } from "./format";
 
 /** Where the card is: on the board (it can be put away), opened from the top bar (closed again),
@@ -48,6 +49,8 @@ export interface DeviceOpts {
   readonly site?: Site | undefined;
   /** Story O13: the items offered for a first post. */
   readonly candidates?: readonly ItemState[];
+  /** Story W11: this device's key, for O11's last step and O13. */
+  readonly key?: KeyOpts;
 }
 
 const qbtn = (verb: string, label: string, primary = false): string =>
@@ -65,7 +68,7 @@ function siteInner(step: SiteStep, opts: DeviceOpts): string {
         <h2>Start your public site</h2>
         <p>A site of your own on GitHub Pages, for the things you choose to share from cycle-in: posts, pages for each item, and feeds people can follow.</p>
         <p>Don't worry about getting the details right. The title, your name and the words about it are all easy to change later, so just get started.</p>
-        <p class="qs-hint">Best on a computer. It needs a free GitHub account (<a href="https://github.com/signup" target="_blank" rel="noopener noreferrer">make one</a>). cycle-in never holds a password or a key for it.</p>
+        <p class="qs-hint">Best on a computer. It needs a free GitHub account (<a href="https://github.com/signup" target="_blank" rel="noopener noreferrer">make one</a>). cycle-in never holds your GitHub password. At the end you can give this device a key, so Publish puts posts on your site for you; that's up to you.</p>
         <p class="qs-actions">${qbtn("next", "Next", true)}</p>`;
     case "template":
       return `
@@ -115,8 +118,27 @@ function siteInner(step: SiteStep, opts: DeviceOpts): string {
         <p>Once it's up, look it over. To change the title, your name or the line about it, edit site.yaml again; the site rebuilds after each commit, in a few minutes.</p>
         ${s !== undefined ? `<p><a href="${esc(settingsUrl(s))}" target="_blank" rel="noopener noreferrer">Edit site.yaml again</a></p>` : ""}
         <p class="qs-hint">After that, each item's page has <b>Create a post…</b> to put one on it. This quick start stays on <b>What next?</b> with <b>Again</b>, to come back to naming your site later.</p>
-        <p class="qs-actions">${qbtn("finish", "Done", true)}</p>`;
+        <p class="qs-actions">${qbtn("next", "Next", true)}</p>`;
+    case "key":
+      return keyStep(opts);
   }
+}
+
+/** Story O11's last step (W11): optional, a key so this device's Publish is one tap. */
+function keyStep(opts: DeviceOpts): string {
+  const s = opts.site;
+  const k = opts.key;
+  const head = `<h2>Publish from cycle-in in one tap</h2>`;
+  if (s === undefined || k === undefined) return `${head}<p class="qs-actions">${qbtn("finish", "Done", true)}</p>`;
+  if (k.same) return `${head}<p>${esc(SAME_ADDRESS)}</p><p class="qs-actions">${qbtn("finish", "Done", true)}</p>`;
+  if (k.has !== undefined)
+    return `${head}<p>This device has a key to <b>${esc(k.has)}</b>. On a post's preview, <b>Publish</b> puts it on your site in one commit.</p><p class="qs-actions">${qbtn("finish", "Done", true)}</p>`;
+  return `
+    ${head}
+    <p>Optional. Without a key, publishing gives you the post's files and GitHub's page to commit them, and that works on any device. With a key, <b>Publish</b> does it all from this device in one tap.</p>
+    <p class="qs-hint">The key is made on GitHub and can only change your site's repo. Each device you publish from gets its own. Best done on that device.</p>
+    <div class="pub-keyform" role="group" aria-label="Add a key">${keyFormHtml(s, k.form ?? { error: "", busy: false }, "")}</div>
+    <p class="qs-actions">${qbtn("finish", "Not now")}</p>`;
 }
 
 /** Story O13: choose what your first post is about; W2's publish form, on that item's page, does
@@ -135,10 +157,25 @@ function postInner(_step: PostStep, opts: DeviceOpts): string {
           .join("")}</ul>`;
   return `
     <h2>Publish your first post</h2>
-    <p>A post is one of your items, or one check-in, on your site${site !== undefined ? ` at <a href="${esc(pagesUrl(site))}" target="_blank" rel="noopener noreferrer">${esc(pagesUrl(site))}</a>` : ""}. You'll see exactly what goes public before anything does, and nothing is published until you commit it on GitHub. With photos, you share or save all the files in one go, then add them there.</p>
+    <p>A post is one of your items, or one check-in, on your site${site !== undefined ? ` at <a href="${esc(pagesUrl(site))}" target="_blank" rel="noopener noreferrer">${esc(pagesUrl(site))}</a>` : ""}. You'll see exactly what goes public before anything does, and ${
+      opts.key?.has !== undefined
+        ? `nothing is published until you press <b>Publish</b>, which puts it on your site in one commit with this device's key.`
+        : "nothing is published until you commit it on GitHub. With photos, you share or save all the files in one go, then add them there."
+    }</p>
+    ${postKeyOffer(opts)}
     <p class="qs-hint">Not ready to publish? <b>Save for later</b> keeps a post on its item's page and under <b>Saved posts</b> on the board, and it can stay just for you. Each item's page has <b>Create a post…</b>, and each check-in with a note or a link has <b>create post</b>, whenever you want another. On History, the gear's <b>Create a post…</b> starts one from anything you've logged.</p>
     <h3>What's it about?</h3>
     ${choices}`;
+}
+
+/** Story W11 on O13: adding a key, when this device has none and may keep one. */
+function postKeyOffer(opts: DeviceOpts): string {
+  const k = opts.key;
+  const s = opts.site;
+  if (s === undefined || k === undefined || k.same || k.has !== undefined) return "";
+  if (k.form === undefined)
+    return `<p class="qs-hint">Rather skip GitHub? Give this device a key, and <b>Publish</b> does it in one tap: <button type="button" class="do" data-action="key-open">Add a key…</button></p>`;
+  return `<div class="pub-keyform" role="group" aria-label="Add a key">${keyFormHtml(s, k.form, `<button type="button" class="do" data-action="key-cancel">Cancel</button>`)}</div>`;
 }
 
 /** One step of a guided quick start (O10, O11, O13), in the QuickStart's frame. */

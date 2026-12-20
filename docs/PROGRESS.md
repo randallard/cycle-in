@@ -17,7 +17,7 @@ Waiting for Ryan:
 
 Then, in order:
 1. ~~The rest of W15~~, merged 2026-12-20 (#140) ([journal](journal/2026-12-20-6-import-from-the-welcome.md)): an empty cycle-in offers importing a backup beside starting fresh.
-2. W11, in this order (Ryan, 2026-12-20): **share the files** with no key (built on `share-the-files`, [journal](journal/2026-12-20-7-w11-share-the-files.md)), then adding a key and publishing with it (built on the same branch, [journal](journal/2026-12-20-8-w11-a-key-and-one-tap.md)); **both passed by Ryan 2026-12-20, in one PR from `share-the-files` with auto-merge on**. Then then the quick starts. The key part includes its check that a key isn't saved at the same address as the person's public site.
+2. W11, in this order (Ryan, 2026-12-20): **share the files** with no key (built on `share-the-files`, [journal](journal/2026-12-20-7-w11-share-the-files.md)), then adding a key and publishing with it (built on the same branch, [journal](journal/2026-12-20-8-w11-a-key-and-one-tap.md)); both passed by Ryan and merged 2026-12-20 (#141). Then the quick starts, O11's last step and O13 (built on `quick-starts-key`, passed by Ryan, in its PR with auto-merge on, [journal](journal/2026-12-20-9-w11-quick-starts.md)). Then then the quick starts. The key part includes its check that a key isn't saved at the same address as the person's public site.
 
 **Now (2026-12-19).**
 - **Merged and deployed 2026-12-19:** posts from anything in History, a history on each focus page, and an unfinished post kept on the device (#131; W12, T8, W13).
