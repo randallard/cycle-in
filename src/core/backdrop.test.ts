@@ -1,7 +1,7 @@
 // Story M1 (ADR-0031, ADR-0032): a photo behind the app, with text still at WCAG AA.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import {
   ANY_TONE,
   CENTRE,
@@ -59,8 +59,8 @@ describe("contrast arithmetic", () => {
     expect(contrast([0, 0, 0], [255, 255, 255])).toBeCloseTo(21, 5);
     expect(contrast([119, 119, 119], [255, 255, 255])).toBeCloseTo(4.48, 2);
   });
-  it("is symmetric and at least 1", () => {
-    fc.assert(
+  it("is symmetric and at least 1", async () => {
+    await fc.assert(
       fc.property(rgb, rgb, (a, b) => {
         expect(contrast(a, b)).toBeCloseTo(contrast(b, a), 9);
         expect(contrast(a, b)).toBeGreaterThanOrEqual(1);
@@ -105,8 +105,8 @@ describe("the frosted panels mirror the stylesheet", () => {
 
 describe("frosted panels hold AA over the photo (ADR-0032)", () => {
   for (const [name, f] of [["dark", DARK], ["light", LIGHT]] as const) {
-    it(`${name}: every text colour holds AA over every colour in the photo, through the shift and the panel`, () => {
-      fc.assert(
+    it(`${name}: every text colour holds AA over every colour in the photo, through the shift and the panel`, async () => {
+      await fc.assert(
         fc.property(
           tone.chain((t) => fc.tuple(fc.constant(t), within(t))),
           ([t, photo]) => {
@@ -119,8 +119,8 @@ describe("frosted panels hold AA over the photo (ADR-0032)", () => {
         { numRuns: 400 }
       );
     });
-    it(`${name}: the shift is a level from 0 to 1, of the theme's kind`, () => {
-      fc.assert(
+    it(`${name}: the shift is a level from 0 to 1, of the theme's kind`, async () => {
+      await fc.assert(
         fc.property(tone, (t) => {
           const s = shiftFor(f, t);
           expect(s.kind).toBe(f.shift);
@@ -130,9 +130,9 @@ describe("frosted panels hold AA over the photo (ADR-0032)", () => {
       );
     });
   }
-  it("a shift rises with the channel and keeps a tone's corners in order", () => {
+  it("a shift rises with the channel and keeps a tone's corners in order", async () => {
     const shift: fc.Arbitrary<PhotoShift> = fc.record({ kind: fc.constantFrom("dim" as const, "lift" as const), level: frac });
-    fc.assert(
+    await fc.assert(
       fc.property(shift, byte, byte, (s, a, b) => {
         const [lo, hi] = a <= b ? [a, b] : [b, a];
         expect(shiftChannel(lo, s)).toBeLessThanOrEqual(shiftChannel(hi, s) + 1e-9);
@@ -144,8 +144,8 @@ describe("frosted panels hold AA over the photo (ADR-0032)", () => {
     expect(t.light).toEqual([255, 255, 255]); // lifting keeps white white
     expect(t.dark[0]).toBeCloseTo(85, 0); // and black becomes a third of the way to it
   });
-  it("level 1 leaves the photo as it is", () => {
-    fc.assert(
+  it("level 1 leaves the photo as it is", async () => {
+    await fc.assert(
       fc.property(byte, (v) => {
         expect(shiftChannel(v, { kind: "dim", level: 1 })).toBeCloseTo(v, 9);
         expect(shiftChannel(v, { kind: "lift", level: 1 })).toBeCloseTo(v, 9);
@@ -156,9 +156,9 @@ describe("frosted panels hold AA over the photo (ADR-0032)", () => {
     expect(shiftCss({ kind: "dim", level: 0.44 })).toBe("brightness(0.44)");
     expect(shiftCss({ kind: "lift", level: 0.25 })).toBe("contrast(0.25) brightness(1.6)");
   });
-  it("a photo of unknown tone is shifted at least as far as any measured photo", () => {
+  it("a photo of unknown tone is shifted at least as far as any measured photo", async () => {
     const any = frostFor(ANY_TONE);
-    fc.assert(
+    await fc.assert(
       fc.property(tone, (t) => {
         const g = frostFor(t);
         expect(g.dark.level).toBeGreaterThanOrEqual(any.dark.level);
@@ -180,8 +180,8 @@ describe("toneOf", () => {
   it("assumes anything of an empty image", () => {
     expect(toneOf([])).toEqual(ANY_TONE);
   });
-  it("every pixel lies inside the tone", () => {
-    fc.assert(
+  it("every pixel lies inside the tone", async () => {
+    await fc.assert(
       fc.property(fc.array(rgb, { minLength: 1, maxLength: 50 }), (px) => {
         const t = toneOf(px.flatMap((p) => [...p, 255]));
         for (const p of px) {
@@ -196,8 +196,8 @@ describe("toneOf", () => {
 });
 
 describe("sizes and fit", () => {
-  it("fitWithin keeps the long side within the limit, never enlarges, keeps the shape", () => {
-    fc.assert(
+  it("fitWithin keeps the long side within the limit, never enlarges, keeps the shape", async () => {
+    await fc.assert(
       fc.property(size, (s) => {
         const f = fitWithin(s);
         expect(Math.max(f.width, f.height)).toBeLessThanOrEqual(MAX_SIDE);
@@ -217,8 +217,8 @@ describe("sizes and fit", () => {
     expect(fitFor({ width: 2000, height: 1333 }, { width: 1920, height: 1080 })).toBe("cover");
     expect(fitFor({ width: 1500, height: 2000 }, { width: 390, height: 844 })).toBe("cover");
   });
-  it("shows whole only a photo taller than the screen that filling would crop by more than half", () => {
-    fc.assert(
+  it("shows whole only a photo taller than the screen that filling would crop by more than half", async () => {
+    await fc.assert(
       fc.property(size, view, (p, v) => {
         const taller = p.height / p.width > v.height / v.width;
         expect(fitFor(p, v) === "whole").toBe(taller && coverKeeps(p, v) < 0.5);
@@ -231,8 +231,8 @@ describe("sizes and fit", () => {
 });
 
 describe("coverPosition keeps the subject on screen", () => {
-  it("the subject is always inside the screen, and centred when the photo allows", () => {
-    fc.assert(
+  it("the subject is always inside the screen, and centred when the photo allows", async () => {
+    await fc.assert(
       fc.property(size, view, frac, frac, (p, v, x, y) => {
         const pos = coverPosition({ x, y }, p, v);
         const scale = Math.max(v.width / p.width, v.height / p.height);
@@ -273,8 +273,8 @@ describe("links", () => {
     expect(classifyLink("data:image/png;base64,AAAA")).toEqual({ kind: "invalid" });
     expect(classifyLink("not a link")).toEqual({ kind: "invalid" });
   });
-  it("only ever hands back http(s) links to fetch", () => {
-    fc.assert(
+  it("only ever hands back http(s) links to fetch", async () => {
+    await fc.assert(
       fc.property(fc.webUrl({ validSchemes: ["http", "https", "ftp", "file"] }), (u) => {
         const k = classifyLink(u);
         if (k.kind === "image") expect(k.url).toMatch(/^https?:/);
@@ -294,8 +294,8 @@ describe("style and the photo shown", () => {
 describe("which photo shows (story M2)", () => {
   const ids = fc.uniqueArray(fc.constantFrom("a", "b", "c", "d", "e", "f"), { maxLength: 6 });
   const r = fc.double({ min: 0, max: 1, maxExcluded: true, noNaN: true });
-  it("never repeats the last photo when there's another", () => {
-    fc.assert(
+  it("never repeats the last photo when there's another", async () => {
+    await fc.assert(
       fc.property(ids, fc.option(fc.constantFrom("a", "b", "c", "x"), { nil: undefined }), r, (ps, last, x) => {
         const next = nextPhoto(ps, last, x);
         if (ps.length === 0) expect(next).toBeUndefined();
@@ -305,8 +305,8 @@ describe("which photo shows (story M2)", () => {
       })
     );
   });
-  it("doesn't depend on the order the photos are read in", () => {
-    fc.assert(
+  it("doesn't depend on the order the photos are read in", async () => {
+    await fc.assert(
       fc.property(ids, r, (ps, x) => {
         expect(nextPhoto([...ps].reverse(), undefined, x)).toBe(nextPhoto(ps, undefined, x));
       })
@@ -344,8 +344,8 @@ describe("the Background dialog's reducer", () => {
     ),
     fc.constant({ type: "answered", text: "ok" } as const)
   );
-  it("never edits a removed photo, and never edits while adding", () => {
-    fc.assert(
+  it("never edits a removed photo, and never edits while adding", async () => {
+    await fc.assert(
       fc.property(fc.array(action, { maxLength: 40 }), (as) => {
         let s: DialogState = DIALOG_START;
         const gone = new Set<string>();
@@ -362,8 +362,8 @@ describe("the Background dialog's reducer", () => {
       })
     );
   });
-  it("the style question comes only from an import, and an answer or closing always clears it (M4)", () => {
-    fc.assert(
+  it("the style question comes only from an import, and an answer or closing always clears it (M4)", async () => {
+    await fc.assert(
       fc.property(fc.array(action, { maxLength: 40 }), (as) => {
         let s: DialogState = DIALOG_START;
         for (const a of as) {
@@ -376,8 +376,8 @@ describe("the Background dialog's reducer", () => {
       })
     );
   });
-  it("only a finished or failed add, or import, ends the wait", () => {
-    fc.assert(
+  it("only a finished or failed add, or import, ends the wait", async () => {
+    await fc.assert(
       fc.property(fc.array(action, { maxLength: 40 }), (as) => {
         let s: DialogState = DIALOG_START;
         for (const a of as) {

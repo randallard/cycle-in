@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import {
   BUNDLE_FORMAT,
   BUNDLE_VERSION,
@@ -77,8 +77,8 @@ const eventsArb: fc.Arbitrary<CycleEvent[]> = fc
   );
 
 describe("serializeBundle / parseBundle", () => {
-  it("PROPERTY: round-trips — parsed bundle reduces to the same state", () => {
-    fc.assert(
+  it("PROPERTY: round-trips — parsed bundle reduces to the same state", async () => {
+    await fc.assert(
       fc.property(eventsArb, (events) => {
         const back = parseBundle(serializeBundle(events, EXPORTED_AT));
         expect(reduce(back)).toEqual(reduce(events));
@@ -87,8 +87,8 @@ describe("serializeBundle / parseBundle", () => {
     );
   });
 
-  it("PROPERTY: deterministic — any permutation serializes identically", () => {
-    fc.assert(
+  it("PROPERTY: deterministic — any permutation serializes identically", async () => {
+    await fc.assert(
       fc.property(eventsArb, fc.integer(), (events, seed) => {
         const shuffled = seededShuffle(events, seed >>> 0);
         expect(serializeBundle(shuffled, EXPORTED_AT)).toBe(
@@ -129,8 +129,8 @@ describe("serializeBundle / parseBundle", () => {
 });
 
 describe("unionEvents", () => {
-  it("PROPERTY: two devices merge to the same state in either direction", () => {
-    fc.assert(
+  it("PROPERTY: two devices merge to the same state in either direction", async () => {
+    await fc.assert(
       fc.property(
         eventsArb,
         fc.integer({ min: 0, max: 30 }),
@@ -149,8 +149,8 @@ describe("unionEvents", () => {
     );
   });
 
-  it("PROPERTY: importing your own bundle changes nothing (idempotent)", () => {
-    fc.assert(
+  it("PROPERTY: importing your own bundle changes nothing (idempotent)", async () => {
+    await fc.assert(
       fc.property(eventsArb, (events) => {
         expect(reduce(unionEvents(events, events))).toEqual(reduce(events));
       })

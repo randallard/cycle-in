@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import type { CycleEvent } from "./events";
 import { seededShuffle } from "./time";
 import { deriveVisits, visitedToday } from "./visits";
@@ -116,8 +116,8 @@ const arbEvent = fc
   });
 
 describe("deriveVisits: properties", () => {
-  it("PROPERTY: every visit event belongs to exactly one visit of its own item", () => {
-    fc.assert(
+  it("PROPERTY: every visit event belongs to exactly one visit of its own item", async () => {
+    await fc.assert(
       fc.property(fc.array(arbEvent, { maxLength: 40 }), (events) => {
         const m = deriveVisits(events);
         const seen = new Map<string, string>();
@@ -135,8 +135,8 @@ describe("deriveVisits: properties", () => {
     );
   });
 
-  it("PROPERTY: each item's visits are in order, never overlap, and a range never runs backwards", () => {
-    fc.assert(
+  it("PROPERTY: each item's visits are in order, never overlap, and a range never runs backwards", async () => {
+    await fc.assert(
       fc.property(fc.array(arbEvent, { maxLength: 40 }), (events) => {
         for (const visits of deriveVisits(events).values()) {
           visits.forEach((v, i) => {
@@ -149,16 +149,16 @@ describe("deriveVisits: properties", () => {
     );
   });
 
-  it("PROPERTY: arrival order doesn't matter (sync merges in any order)", () => {
-    fc.assert(
+  it("PROPERTY: arrival order doesn't matter (sync merges in any order)", async () => {
+    await fc.assert(
       fc.property(fc.array(arbEvent, { maxLength: 40 }), fc.integer(), (events, seed) => {
         expect(deriveVisits(seededShuffle(events, seed >>> 0))).toEqual(deriveVisits(events));
       })
     );
   });
 
-  it("PROPERTY: retracting an event removes it from every visit", () => {
-    fc.assert(
+  it("PROPERTY: retracting an event removes it from every visit", async () => {
+    await fc.assert(
       fc.property(fc.array(arbEvent, { minLength: 1, maxLength: 30 }), fc.nat(), (events, pick) => {
         const target = events[pick % events.length];
         if (target === undefined) return;

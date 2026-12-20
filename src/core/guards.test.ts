@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { PERIODS, isPeriod } from "./rollup";
 import type { Period } from "./rollup";
 import { CADENCE_KINDS, isCadenceKind } from "./types";
@@ -26,16 +26,16 @@ describe("the guards that replace form/DOM casts", () => {
     expect([...PERIODS].sort()).toEqual(Object.keys(EVERY_PERIOD).sort());
   });
 
-  it("PROPERTY: isCadenceKind accepts exactly the listed kinds, case and spacing included", () => {
-    fc.assert(
+  it("PROPERTY: isCadenceKind accepts exactly the listed kinds, case and spacing included", async () => {
+    await fc.assert(
       fc.property(candidate, (s) => {
         expect(isCadenceKind(s)).toBe(Object.hasOwn(EVERY_CADENCE_KIND, s));
       })
     );
   });
 
-  it("PROPERTY: isPeriod accepts exactly the listed periods", () => {
-    fc.assert(
+  it("PROPERTY: isPeriod accepts exactly the listed periods", async () => {
+    await fc.assert(
       fc.property(candidate, (s) => {
         expect(isPeriod(s)).toBe(Object.hasOwn(EVERY_PERIOD, s));
       })

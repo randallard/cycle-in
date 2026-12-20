@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import {
   defaultSpine,
   parseBvConfig,
@@ -143,8 +143,8 @@ describe("defaultSpine", () => {
     expect(defaultSpine(show)).toEqual(["a", "b"]);
   });
 
-  it("PROPERTY: a linear default-choice chain is the whole spine, in order", () => {
-    fc.assert(
+  it("PROPERTY: a linear default-choice chain is the whole spine, in order", async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 1, max: 25 }), (n) => {
         const nodes = Array.from({ length: n }, (_, i) => ({
           id: `n${String(i)}`,

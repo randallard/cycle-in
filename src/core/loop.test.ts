@@ -1,6 +1,6 @@
 // Story C2 (ADR-0023): a time-option that opens one step of its show already looping.
 import { describe, expect, it } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import type { CycleEvent } from "./events";
 import { loopLink, startLink } from "./loop";
 import { reduce } from "./reduce";
@@ -10,8 +10,8 @@ const webUrl = fc.webUrl({ validSchemes: ["http", "https"], withQueryParameters:
 const nodeId = fc.stringMatching(/^[a-z0-9][a-z0-9-]{0,20}$/);
 
 describe("loopLink", () => {
-  it("keeps the player page and its query, sets loop=1 once, and makes the step the hash", () => {
-    fc.assert(
+  it("keeps the player page and its query, sets loop=1 once, and makes the step the hash", async () => {
+    await fc.assert(
       fc.property(webUrl, nodeId, (player, node) => {
         const link = loopLink(player, node);
         expect(link).toBeDefined();
@@ -27,16 +27,16 @@ describe("loopLink", () => {
     );
   });
 
-  it("aims an existing loop link at another step without stacking anything", () => {
-    fc.assert(
+  it("aims an existing loop link at another step without stacking anything", async () => {
+    await fc.assert(
       fc.property(webUrl, nodeId, nodeId, (player, a, b) => {
         expect(loopLink(loopLink(player, a) ?? "", b)).toBe(loopLink(player, b));
       })
     );
   });
 
-  it("refuses a player link that isn't a web address, and an empty step", () => {
-    fc.assert(
+  it("refuses a player link that isn't a web address, and an empty step", async () => {
+    await fc.assert(
       fc.property(fc.string(), nodeId, (s, node) => {
         fc.pre(!/^\s*https?:\/\//i.test(s));
         expect(loopLink(s, node)).toBeUndefined();
@@ -88,8 +88,8 @@ describe("loop-step-set and loop-step-cleared", () => {
     }))
   );
 
-  it("is the last valid edit in (at, id) order, whatever order the events arrive in", () => {
-    fc.assert(
+  it("is the last valid edit in (at, id) order, whatever order the events arrive in", async () => {
+    await fc.assert(
       fc.property(edits, (es) => {
         const ordered = [...es].sort((a, b) => (a.at === b.at ? (a.id < b.id ? -1 : 1) : a.at < b.at ? -1 : 1));
         let expected: { nodeId: string; playerUrl: string } | undefined;
@@ -106,8 +106,8 @@ describe("loop-step-set and loop-step-cleared", () => {
     );
   });
 
-  it("only ever loops a step of the item's own show, so starting it always has a link", () => {
-    fc.assert(
+  it("only ever loops a step of the item's own show, so starting it always has a link", async () => {
+    await fc.assert(
       fc.property(edits, (es) => {
         const item = reduce([added, ...es]).items["cello"];
         if (item?.loop === undefined) {

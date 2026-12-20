@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { keyFor, newKeyUrl, parseKey, parseStoredKey, refusal, sameAddress } from "./sitekey";
 
@@ -9,12 +9,12 @@ describe("a pasted key", () => {
   it("is a fine-grained one, with space around it trimmed", () => {
     expect(parseKey(`  ${KEY}\n`)).toEqual({ ok: true, key: KEY });
   });
-  it("is refused when classic, cut short, or empty, and says why", () => {
+  it("is refused when classic, cut short, or empty, and says why", async () => {
     const classic = parseKey(`ghp_${"a".repeat(36)}`);
     expect(classic.ok ? "" : classic.error).toContain("classic");
     expect(parseKey("github_pat_abc")).toMatchObject({ ok: false });
     expect(parseKey(" ")).toEqual({ ok: false, error: "Paste the key first." });
-    fc.assert(fc.property(fc.string(), (s) => {
+    await fc.assert(fc.property(fc.string(), (s) => {
       const r = parseKey(s);
       if (r.ok) expect(r.key.startsWith("github_pat_")).toBe(true);
     }));

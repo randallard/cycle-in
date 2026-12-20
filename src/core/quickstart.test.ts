@@ -1,6 +1,6 @@
 // Stories O1–O3 (ADR-0024): the QuickStart walkthrough's reducer and what its answers add.
 import { describe, expect, it } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import type { CycleEvent } from "./events";
 import { startLink } from "./loop";
 import type { Walk, WalkAction } from "./quickstart";
@@ -109,16 +109,16 @@ const completed: fc.Arbitrary<Walk> = fc
   });
 
 describe("the walkthrough reducer (O1–O3)", () => {
-  it("can always be put away, from anywhere", () => {
-    fc.assert(
+  it("can always be put away, from anywhere", async () => {
+    await fc.assert(
       fc.property(reachable, (w) => {
         expect(finished(walk(w, { type: "close" }))).toBe(true);
       })
     );
   });
 
-  it("once done or put away, nothing moves it", () => {
-    fc.assert(
+  it("once done or put away, nothing moves it", async () => {
+    await fc.assert(
       fc.property(reachable, action, (w, a) => {
         fc.pre(finished(w));
         expect(walk(w, a)).toBe(w);
@@ -126,8 +126,8 @@ describe("the walkthrough reducer (O1–O3)", () => {
     );
   });
 
-  it("going back never changes an answer, and lands on the step before", () => {
-    fc.assert(
+  it("going back never changes an answer, and lands on the step before", async () => {
+    await fc.assert(
       fc.property(reachable, (w) => {
         fc.pre(!finished(w) && w.step !== "backup" && w.back.length > 0);
         const b = walk(w, { type: "back" });
@@ -138,7 +138,7 @@ describe("the walkthrough reducer (O1–O3)", () => {
     );
   });
 
-  it("every step it reaches has a way on: answering it with something valid moves it", () => {
+  it("every step it reaches has a way on: answering it with something valid moves it", async () => {
     const answer: Record<string, WalkAction> = {
       background: { type: "skip" },
       "bg-examples": { type: "bg-chosen", how: "example" },
@@ -163,7 +163,7 @@ describe("the walkthrough reducer (O1–O3)", () => {
       review: { type: "confirm" },
       backup: { type: "backed-up" },
     };
-    fc.assert(
+    await fc.assert(
       fc.property(reachable, (w) => {
         fc.pre(!finished(w));
         const a = answer[w.step];
@@ -173,8 +173,8 @@ describe("the walkthrough reducer (O1–O3)", () => {
     );
   });
 
-  it("O7: the backup step comes only when asked for, can't be gone back from, and either answer finishes", () => {
-    fc.assert(
+  it("O7: the backup step comes only when asked for, can't be gone back from, and either answer finishes", async () => {
+    await fc.assert(
       fc.property(fc.constantFrom("Cello", "Spanish"), fc.constantFrom<WalkAction>({ type: "what", kind: "none" }, { type: "back" }), fc.boolean(), (skill, detour, ask) => {
         const w = run([{ type: "walk" }, { type: "skill", name: skill }, { type: "skip" }, { type: "skip" }, { type: "often", often: "daily" }, detour, ...(detour.type === "back" ? [{ type: "often", often: "daily" } as const, { type: "what", kind: "none" } as const] : [])]);
         expect(w.step).toBe("review");
@@ -240,8 +240,8 @@ describe("choosing a background first (M3)", () => {
     expect(w.step).toBe("closed");
   });
 
-  it("the background adds nothing to the log: the plan is the same however it was chosen", () => {
-    fc.assert(
+  it("the background adds nothing to the log: the plan is the same however it was chosen", async () => {
+    await fc.assert(
       fc.property(completed, fc.constantFrom(undefined, "upload" as const, "example" as const, "search" as const), (w, how) => {
         const a = { ...w.answers };
         if (how === undefined) delete a.background;
@@ -311,8 +311,8 @@ describe("what the answers add", () => {
     expect(cello && startLink(cello)).toBe(`${PLAYER}?v=${ID}&start=90&end=105&title=Cello&loop=1#part`);
   });
 
-  it("any finished walkthrough's plan is accepted by the reducer whole: every item and every loop", () => {
-    fc.assert(
+  it("any finished walkthrough's plan is accepted by the reducer whole: every item and every loop", async () => {
+    await fc.assert(
       fc.property(completed, (w) => {
         expect(w.step).toBe("done");
         const events = eventsOf(w);
@@ -325,8 +325,8 @@ describe("what the answers add", () => {
     );
   });
 
-  it("only the branch last chosen counts: a task never carries a video, and none adds no task", () => {
-    fc.assert(
+  it("only the branch last chosen counts: a task never carries a video, and none adds no task", async () => {
+    await fc.assert(
       fc.property(reachable, (w) => {
         const p = plan(w.answers, PLAYER, () => "x");
         if (w.answers.kind !== "video") expect(p.loops).toHaveLength(0);
@@ -355,12 +355,12 @@ describe("reading what was typed", () => {
     }
   });
 
-  it("reads seconds and m:ss alike", () => {
+  it("reads seconds and m:ss alike", async () => {
     expect(parseTime("90")).toBe(90);
     expect(parseTime("1:30")).toBe(90);
     expect(parseTime("1:30.5")).toBe(90.5);
     for (const bad of ["", "-1", "1:75", "soon"]) expect(parseTime(bad)).toBeUndefined();
-    fc.assert(
+    await fc.assert(
       fc.property(fc.integer({ min: 0, max: 600 }), fc.integer({ min: 0, max: 59 }), (m, s) => {
         expect(parseTime(`${String(m)}:${String(s).padStart(2, "0")}`)).toBe(m * 60 + s);
       })
@@ -405,8 +405,8 @@ describe("starting an effort (O9)", () => {
     const named = effortRun([{ type: "effort", name: "Limber" }]);
     expect(walk(named, { type: "under", categories: ["x".repeat(61)] })).toBe(named);
   });
-  it("the core walkthrough's plan arranges nothing but the skill's own place (UAT finding 28)", () => {
-    fc.assert(
+  it("the core walkthrough's plan arranges nothing but the skill's own place (UAT finding 28)", async () => {
+    await fc.assert(
       fc.property(completed, (w) => {
         const { skill, skillOf } = w.answers;
         expect(plan(w.answers, PLAYER, () => "x").arrange).toEqual(
@@ -438,8 +438,8 @@ describe("what a task is part of (O14, ADR-0048)", () => {
     ]);
   });
 
-  it("no category is ever named after a task: it's the skill, the effort, what was chosen, or General", () => {
-    fc.assert(
+  it("no category is ever named after a task: it's the skill, the effort, what was chosen, or General", async () => {
+    await fc.assert(
       fc.property(reachable, (w) => {
         const a = w.answers;
         const allowed = [a.skill, a.effort, a.partOf, "General"].filter((c) => c !== undefined);

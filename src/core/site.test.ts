@@ -1,6 +1,6 @@
 // Story W1 (ADR-0035): reading a pasted site address, and the site from the log.
 import { describe, expect, it } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import type { CycleEvent } from "./events";
 import { reduce } from "./reduce";
 import { actionsUrl, buildUrl, pagesUrl, parseSite, repoUrl, settingsUrl, siteFrom, templateUrl } from "./site";
@@ -9,8 +9,8 @@ const owner = fc.stringMatching(/^[A-Za-z0-9][A-Za-z0-9-]{0,10}$/);
 const repo = fc.stringMatching(/^[A-Za-z0-9_-][A-Za-z0-9._-]{0,15}$/).filter((r) => r !== "." && r !== "..");
 
 describe("a site address", () => {
-  it("reads the repo back from its GitHub address and its Pages address, however it's pasted", () => {
-    fc.assert(
+  it("reads the repo back from its GitHub address and its Pages address, however it's pasted", async () => {
+    await fc.assert(
       fc.property(owner, repo, fc.constantFrom("", "/", ".git", "/tree/main"), (o, r, tail) => {
         const want = { owner: o, repo: r };
         const gh = parseSite(`  https://github.com/${o}/${r}${tail === ".git" && r.endsWith(".git") ? "" : tail}  `);

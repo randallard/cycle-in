@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { parseDraft, serializeDraft, type SavedDraft } from "./postdraft";
 
@@ -18,11 +18,11 @@ const draft: fc.Arbitrary<SavedDraft> = fc
   .filter((d) => d.itemId !== undefined || d.category !== undefined);
 
 describe("the post being written, kept on this device (ADR-0050)", () => {
-  it("comes back as it was", () => {
-    fc.assert(fc.property(draft, (d) => { expect(parseDraft(serializeDraft(d))).toEqual(d); }));
+  it("comes back as it was", async () => {
+    await fc.assert(fc.property(draft, (d) => { expect(parseDraft(serializeDraft(d))).toEqual(d); }));
   });
-  it("reads anything else as none", () => {
-    fc.assert(fc.property(fc.oneof(fc.string(), fc.json()), (s) => { expect(parseDraft(s)).toBeUndefined(); }));
+  it("reads anything else as none", async () => {
+    await fc.assert(fc.property(fc.oneof(fc.string(), fc.json()), (s) => { expect(parseDraft(s)).toBeUndefined(); }));
     expect(parseDraft(undefined)).toBeUndefined();
     expect(parseDraft(JSON.stringify({ fields: { title: "a", tags: "", video: "", notes: "" }, photos: [] }))).toBeUndefined();
   });
