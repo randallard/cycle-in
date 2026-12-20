@@ -1340,6 +1340,28 @@ what I was thinking.*
 switches to it when it's ready. W9 lands with W4; W8's banners after W4, its ad service once there's
 a custom domain and enough posts.
 
+### W16. A site gets the template's later fixes by itself: Proposed 2026-12-20
+*As someone with a cycle-in site, I want the template's fixes to reach my site without my doing
+anything.*
+- From the phone run (finding 11): copies of `cycle-in-site` never get its later fixes. "Use this
+  template" copies it with no shared history, so Ryan's own site won't get #10.
+- **What a copy holds today:** almost all of it is the template's: the build, its tests, CI, Renovate,
+  Claude's skills, and the template's own ADRs and docs. Only `site.yaml` and `posts/` are the person's.
+- **Chosen** (Ryan, 2026-12-20, of four ways): **the copy keeps only what's theirs.** A new site is
+  `site.yaml`, `posts/` and one short workflow, which runs the builder from `cycle-in-site` at a
+  version tag (`v1`). Fixes reach every site at its next build, and nobody does anything. A change
+  that could break sites gets a new tag (`v2`), so it never arrives unasked.
+- **Not chosen:** a fork with **Sync fork** (each person presses it, edits can conflict, and only
+  one fork per account, so one site, against #16); cycle-in committing the changes with the key (it
+  would need a key that can change workflows, beyond W11's Contents only); a scheduled job opening
+  pull requests (one to read and merge each time).
+- **To work out when it's built** (its own ADR, in `cycle-in-site`):
+  1. How the builder is shared: a reusable workflow, or an action, and what it pins.
+  2. Moving sites that exist, Ryan's included: once, by hand or with a guide, keeping `site.yaml`
+     and `posts/`.
+  3. Where the template's own development lives (tests, docs, ADRs), apart from what a site gets.
+- **Quick starts:** O11's *Make your site's repo* follows, and says the site keeps itself up to date.
+
 ## Epic J: just for me
 
 ### J1. A private place to ponder, behind a PIN: Proposed 2026-12-19, an idea to think through
