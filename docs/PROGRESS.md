@@ -8,14 +8,15 @@ _Last updated: 2026-12-20_
 
 **Where things stand (2026-12-14).** On main: Epic M (photos, #89), Epic K's K1 and K2 (backups, #90), Epic W's W4 (the site, in cycle-in-site, #92), and Epic O's core QuickStart with its backup step (O7, #93) and What next? with start an effort and another device (O8–O10, #94). W1 and O11 (start your public site, #95). W2, publish a post (#96, ADR-0042 accepted). W3, photos in a post (#97). W5, share links, in cycle-in-site (its #5, auto-merge on; its ADR-0013 Proposed). Built but not committed: R1, the research notebook, in a stash (`R1 research notebook + 2026-12-14 docs (uncommitted)`), to be discussed with Ryan. Ryan accepted 0031, 0032 and 0041 on 2026-12-14 (0041 supersedes 0024); 0040 (R1, in the stash) stays Proposed for the R1 discussion. W6's first step, email by category as a Feedrabbit link (cycle-in-site #7, its ADR-0014 accepted); Ryan chose no sending service over Buttondown's $18 a month. O13, publish your first post, a new quick start (#101). Next: a first real post in Ryan's own copy of the site (O13 walks it), R1's discussion, then R2 and O12. The `e2e/backup.e2e.ts` flake is fixed (#105, 2026-12-16): the store's `append` now resolves when its transaction commits, so a reload can't lose the write ([journal](journal/2026-12-16-2-backup-e2e-race.md)). Open question to come back to (Ryan, 2026-12-14): the pasted site address and its path, e.g. a `<owner>.github.io` repo served at the root. Ryan's own posts go in his own copy of the template; `cycle-in-site` stays clean. ADR numbers: this session (work-71) has 0040–0044 (0042 used), 7561 released 0036–0039; journals for 2026-12-14 are numbered from 1.
 
-**Pick up here (2026-12-19).** The latest work is in the worktree `~/Development/cycle-in-wt-filter`. The `~/Development/cycle-in` folder is on an older, merged branch, so its docs are behind. The security policy is merged and live (#134), and Ryan accepted [ADR-0053](adr/0053-cycle-in-moves-to-an-address-of-its-own.md).
+**Pick up here (2026-12-20).** The latest work is in the worktree `~/Development/cycle-in-wt-filter`. The `~/Development/cycle-in` folder is on an older, merged branch, so its docs are behind. The security policy is live (#134) and Ryan's iPhone checks of it passed. [ADR-0053](adr/0053-cycle-in-moves-to-an-address-of-its-own.md) is accepted, the organization is [`rk-cycle-in`](https://github.com/rk-cycle-in), empty, and the move was rehearsed with `Test-site-2` ([journal](journal/2026-12-20-2-the-move-rehearsed.md)): the old address does serve a folder where a project site used to be.
 
-In order:
-1. Ryan opens the live site on their iPhone and checks the background shows. Earlier features were tried on it, but not the policy; if it's wrong, a PR takes the policy out.
-2. Test the old address **before anything moves.** First half passed 2026-12-20 ([journal](journal/2026-12-20-1-a-folder-at-the-old-address.md)): a folder in the `randallard.github.io` repo is served at that path. Still to show: that it's served where a project site **used to be**. Proposed: turn Pages off on the throwaway `Test-site-2` and put a test folder at its path. **Waiting for Ryan's go-ahead.**
-3. Ryan backs up every device, data and photos, and makes the organization. The name is likely their initials and `cycle-in`; the exact one is Ryan's to pick. Then W15: the transfer, the copy at the old address with its notice, and the link and SETUP changes. The transfer needs Ryan's go-ahead.
-4. Ryan moves each device with its two backup files.
-5. W11.
+In order (story W15):
+1. Build what the old address will show: the last build with a notice on top that it has moved, its backups, and the steps. Ryan checks it before anything moves.
+2. Ryan backs up every device, data and photos.
+3. With Ryan's go-ahead, the transfer to `rk-cycle-in`, following the list in the journal, and the `cycle-in/` folder in `randallard.github.io`.
+4. The links and SETUP changes, and the new address offering an import when it's empty.
+5. Ryan moves each device with its two backup files.
+6. W11.
 
 **Now (2026-12-19).**
 - **Merged and deployed 2026-12-19:** posts from anything in History, a history on each focus page, and an unfinished post kept on the device (#131; W12, T8, W13).
