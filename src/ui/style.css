@@ -403,7 +403,7 @@ html[data-bg="frost"] { --ink: #f1f3f5; --ink-2: #dde2e6; --ink-3: #ced5db; --ov
   html[data-bg="frost"] { --ink: #0f141a; --ink-2: #262e37; --ink-3: #323b46; --overdue: #7a3a00; --frost-alpha: 30%; }
 }
 html[data-bg="frost"] :is(.panel, .balance, .card:not(.overdue), .firstrun, .qs-card, .tile, .panelbox, .segctl,
-  .top, .status:not(:empty), footer.page, .filters, .inline-form, .backup-choice, .backup-due, .what-next:not(.qs-card .what-next)) {
+  .top, .status:not(:empty), footer.page, .filters, .inline-form, .backup-choice, .backup-due, .moved, .moved-line, .what-next:not(.qs-card .what-next)) {
   background: color-mix(in srgb, var(--panel) var(--frost-alpha), transparent);
   -webkit-backdrop-filter: blur(3px) var(--frost-shift);
   backdrop-filter: blur(3px) var(--frost-shift);
@@ -551,6 +551,20 @@ button.do.primary { border-color: #1f62b8; background: #1f62b8; color: #fff; }
 .backup-due { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0.6rem 0; padding: 0.5rem 0.9rem;
   background: var(--panel); border: 1px solid var(--line); border-radius: 0.75rem; }
 .backup-due span { margin-right: auto; }
+
+/* Story W15: the notice on the copy left at an old address. */
+.moved { margin: 0.75rem 0; padding: 1rem 1.1rem; background: var(--panel); border: 2px solid #1f62b8; border-radius: 0.75rem; }
+.moved h2 { margin: 0 0 0.4rem; font-size: 1.15rem; }
+.moved p { margin: 0 0 0.6rem; }
+.moved ol { margin: 0 0 0.6rem; padding-left: 1.4rem; }
+.moved li { margin: 0.6rem 0; }
+.moved li.done { color: var(--ink-2); }
+.moved li.done b::before { content: "✓ "; }
+.moved a, .moved-line a { color: var(--ink); overflow-wrap: anywhere; }
+.moved button.do { font-size: 0.9rem; padding: 0.5rem 0.9rem; min-height: 2.5rem; }
+.moved .sub { color: var(--ink-2); font-size: 0.9rem; margin: 0; }
+.moved-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.5rem; }
+.moved-line { margin: 0.75rem 0; padding: 0.6rem 0.9rem; background: var(--panel); border: 2px solid #1f62b8; border-radius: 0.75rem; }
 
 /* Story O8: What next?, on the board and on the QuickStart's last screen. O10's steps. */
 .what-next { margin: 0.75rem 0; padding: 1rem 1.1rem; background: var(--panel); border: 1px solid var(--line); border-radius: 0.75rem; }

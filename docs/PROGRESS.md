@@ -11,7 +11,7 @@ _Last updated: 2026-12-20_
 **Pick up here (2026-12-20).** The latest work is in the worktree `~/Development/cycle-in-wt-filter`. The `~/Development/cycle-in` folder is on an older, merged branch, so its docs are behind. The security policy is live (#134) and Ryan's iPhone checks of it passed. [ADR-0053](adr/0053-cycle-in-moves-to-an-address-of-its-own.md) is accepted, the organization is [`rk-cycle-in`](https://github.com/rk-cycle-in), empty, and the move was rehearsed with `Test-site-2` ([journal](journal/2026-12-20-2-the-move-rehearsed.md)): the old address does serve a folder where a project site used to be.
 
 In order (story W15):
-1. Build what the old address will show: the last build with a notice on top that it has moved, its backups, and the steps. Ryan checks it before anything moves.
+1. **Built, passed by Ryan 2026-12-20, in its PR from `moved-notice` with auto-merge on** ([journal](journal/2026-12-20-3-the-moved-notice.md)): what the old address will show. It's the ordinary build with one tag added, `MOVED_TO=https://rk-cycle-in.github.io/cycle-in/ pnpm build`. On the dev server, open `/cycle-in/?moved`. The same branch fixes peek missing a tap that comes straight after it opens, which was failing CI now and then ([journal](journal/2026-12-20-4-a-tap-straight-after-peek.md)). All checks passed (352 unit, 282 e2e).
 2. Ryan backs up every device, data and photos.
 3. With Ryan's go-ahead, the transfer to `rk-cycle-in`, following the list in the journal, and the `cycle-in/` folder in `randallard.github.io`.
 4. The links and SETUP changes, and the new address offering an import when it's empty.

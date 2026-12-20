@@ -8,6 +8,7 @@ export interface PostPhotoStore {
   remove(ids: readonly string[]): Promise<void>;
 }
 
+export const POST_PHOTOS_DB = "cycle-in-post-photos";
 const STORE = "photos";
 
 const done = <T>(r: IDBRequest<T>): Promise<T> =>
@@ -20,7 +21,7 @@ const done = <T>(r: IDBRequest<T>): Promise<T> =>
     };
   });
 
-export async function openPostPhotoStore(dbName = "cycle-in-post-photos"): Promise<PostPhotoStore> {
+export async function openPostPhotoStore(dbName = POST_PHOTOS_DB): Promise<PostPhotoStore> {
   const open = indexedDB.open(dbName, 1);
   open.onupgradeneeded = () => {
     open.result.createObjectStore(STORE);

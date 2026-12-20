@@ -44,7 +44,7 @@ export function createInMemoryPhotoStore(): PhotoStore {
   };
 }
 
-const DB_NAME = "cycle-in-photos";
+export const PHOTOS_DB = "cycle-in-photos";
 const DB_VERSION = 1;
 const STORE = "photos";
 
@@ -59,7 +59,7 @@ function asPromise<T>(r: IDBRequest<T>): Promise<T> {
   });
 }
 
-export function openIndexedDbPhotoStore(dbName = DB_NAME): Promise<PhotoStore> {
+export function openIndexedDbPhotoStore(dbName = PHOTOS_DB): Promise<PhotoStore> {
   return new Promise((resolve, reject) => {
     const open = indexedDB.open(dbName, DB_VERSION);
     open.onupgradeneeded = () => {
