@@ -1,6 +1,6 @@
 // Story O8: what the What next? card offers, what's ticked, and when it shows on the board.
 import { describe, expect, it } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import type { CycleEvent } from "./events";
 import { reduce } from "./reduce";
 import type { QuickStartId, WhatNextSettings } from "./whatnext";
@@ -21,8 +21,8 @@ const ids = fc.subarray(QUICK_STARTS.map((q) => q.id));
 const settings: fc.Arbitrary<WhatNextSettings> = fc.record({ done: ids, dismissed: fc.boolean() });
 
 describe("What next?", () => {
-  it("offers only the quick starts that are built, in the card's order, ticked by this device's settings", () => {
-    fc.assert(
+  it("offers only the quick starts that are built, in the card's order, ticked by this device's settings", async () => {
+    await fc.assert(
       fc.property(settings, (s) => {
         const entries = whatNext(reduce([added]), s);
         const offered = QUICK_STARTS.filter((q) => q.built && (q.after === undefined || s.done.includes(q.after)));
@@ -47,8 +47,8 @@ describe("What next?", () => {
     expect(quickStartDone("site", reduce([added, set, cleared]), none)).toBe(false);
   });
 
-  it("shows on the board, an empty one too, until it's put away or there's nothing left to do", () => {
-    fc.assert(
+  it("shows on the board, an empty one too, until it's put away or there's nothing left to do", async () => {
+    await fc.assert(
       fc.property(settings, fc.boolean(), fc.boolean(), (s, hasItem, isArchived) => {
         const events = hasItem ? (isArchived ? [added, archived] : [added]) : [];
         const state = reduce(events);
@@ -68,13 +68,13 @@ describe("What next?", () => {
     expect(whatNext(reduce([added, set, post]), none).find((e) => e.id === "post")?.done).toBe(true);
   });
 
-  it("offers for a first post the items in rotation, latest check-in first, then by name, at most max (O13)", () => {
+  it("offers for a first post the items in rotation, latest check-in first, then by name, at most max (O13)", async () => {
     const name = fc.constantFrom("Cello", "Water", "Stretch", "Licence", "Banjo");
     const arbItems = fc.uniqueArray(
       fc.record({ id: fc.constantFrom("a", "b", "c", "d", "e", "f"), name, archived: fc.boolean(), logs: fc.array(fc.integer({ min: 0, max: 5000 }), { maxLength: 3 }) }),
       { selector: (r) => r.id, maxLength: 6 }
     );
-    fc.assert(
+    await fc.assert(
       fc.property(arbItems, fc.integer({ min: 1, max: 8 }), (items, max) => {
         const events: CycleEvent[] = [];
         let n = 0;
@@ -107,8 +107,8 @@ describe("What next?", () => {
     );
   });
 
-  it("reads back what was stored, and nothing that isn't settings", () => {
-    fc.assert(
+  it("reads back what was stored, and nothing that isn't settings", async () => {
+    await fc.assert(
       fc.property(settings, (s) => {
         expect(parseWhatNext(JSON.stringify(s))).toEqual({ done: QUICK_STARTS.map((q) => q.id).filter((id) => s.done.includes(id)), dismissed: s.dismissed });
       })

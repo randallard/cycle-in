@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { moveState, movedAddress, type MoveFacts } from "./moved";
 
@@ -19,8 +19,8 @@ const facts = fc
   .map(({ behind, ...f }): MoveFacts => ({ ...f, notBackedUp: Math.min(behind, f.changes) }));
 
 describe("what's left before clearing", () => {
-  it("never offers to clear while anything here isn't in a backup", () => {
-    fc.assert(
+  it("never offers to clear while anything here isn't in a backup", async () => {
+    await fc.assert(
       fc.property(facts, (f) => {
         if (moveState(f).canClear) {
           expect(f.notBackedUp).toBe(0);

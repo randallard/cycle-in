@@ -1,6 +1,6 @@
 // Story M4: the photos file, the limit of 35, "changed since the last backup", and the style question.
 import { describe, expect, it } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { BACKDROP_STYLES } from "./backdrop";
 import { isWebLink } from "./checkin";
 import type { PhotoRecord } from "./photobundle";
@@ -34,8 +34,8 @@ const record: fc.Arbitrary<PhotoRecord> = fc
 const style = fc.constantFrom(...BACKDROP_STYLES);
 
 describe("the photos file", () => {
-  it("reads back exactly what it wrote, with the style", () => {
-    fc.assert(
+  it("reads back exactly what it wrote, with the style", async () => {
+    await fc.assert(
       fc.property(fc.uniqueArray(record, { selector: (r) => r.id, maxLength: 8 }), style, fc.uniqueArray(fc.record({ id: fc.uuid(), jpeg: b64 }), { selector: (r) => r.id, maxLength: 4 }), (photos, st, postPhotos) => {
         const back = parsePhotos(serializePhotos(photos, st, "2026-12-13T12:00:00.000Z", postPhotos));
         expect(back).toEqual({ style: st, photos, postPhotos, skipped: 0 });
@@ -72,9 +72,9 @@ describe("the photos file", () => {
     expect(back.style).toBeUndefined();
   });
 
-  it("whatever a record holds, what's kept has a picture or a web link, a subject inside the photo, and web links only", () => {
+  it("whatever a record holds, what's kept has a picture or a web link, a subject inside the photo, and web links only", async () => {
     const any = fc.oneof(fc.string(), fc.integer(), fc.double(), fc.constant(null), fc.webUrl(), fc.constant("javascript:x"), b64);
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.record({ id: any, width: any, height: any, jpeg: any, link: any, subject: fc.record({ x: any, y: any }), credit: fc.record({ pageUrl: any, site: any, licence: any, byUrl: any }) }),
         (raw) => {
@@ -94,8 +94,8 @@ describe("the photos file", () => {
 
 describe("importing merges under the limit", () => {
   const ids = fc.array(fc.constantFrom(...Array.from({ length: 60 }, (_, i) => `p${String(i)}`)), { maxLength: 60 });
-  it(`never takes a device past ${String(MAX_PHOTOS)}, never adds one twice, and accounts for every photo`, () => {
-    fc.assert(
+  it(`never takes a device past ${String(MAX_PHOTOS)}, never adds one twice, and accounts for every photo`, async () => {
+    await fc.assert(
       fc.property(fc.uniqueArray(fc.constantFrom(...Array.from({ length: 50 }, (_, i) => `p${String(i)}`)), { maxLength: MAX_PHOTOS }), ids, (here, incomingIds) => {
         const incoming = [...new Set(incomingIds)].map((id) => ({ id }));
         const m = mergePhotos(here, incoming);
@@ -128,8 +128,8 @@ describe("changed since the last backup", () => {
 });
 
 describe("the style question", () => {
-  it("asks only when the file says and this device differs; offers all when this one never chose", () => {
-    fc.assert(
+  it("asks only when the file says and this device differs; offers all when this one never chose", async () => {
+    await fc.assert(
       fc.property(fc.option(style, { nil: undefined }), fc.option(style, { nil: undefined }), (there, here) => {
         const q = styleQuestion(there, here);
         if (there === undefined || there === here) expect(q).toBeUndefined();

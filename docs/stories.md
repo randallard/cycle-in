@@ -745,6 +745,8 @@ post.*
   account"*, with a link to make one.
 - Walks W1: **Use this template** for `cycle-in-site`, turn on Pages (Source: GitHub Actions), and
   paste the site's address back into cycle-in (W1's event). Then W2, a first post.
+- **Last, optional** (W11, 2026-12-20): *Publish from cycle-in in one tap*, adding this device's key.
+  **Not now** finishes it just the same.
 - Each step is saved, so it can be started on a phone and finished on a computer.
 
 ### O12. Quick start: share an effort: Accepted 2026-12-14, after O9 and R2
@@ -763,6 +765,8 @@ people to.*
   recently checked in first, up to 8). Choosing one opens W2's own publish form on that item's
   page; from there it's W2 and W3 unchanged.
 - No new events and no new publishing code.
+- **W11** (2026-12-20): it says which way this device publishes. With a key, Publish puts it on the
+  site. Without one, it's committed on GitHub, and **Add a key…** is offered there.
 
 ### O14. The QuickStart asks what a task is part of: Done 2026-12-18, #125 ([ADR-0048](adr/0048-an-item-with-no-category-chosen-goes-in-general.md), Accepted)
 *As someone new, I want to say what a task is part of, or skip that and sort it out later, so I
@@ -1280,7 +1284,7 @@ to GitHub.*
   Accepted), and W15's move.
 - **Quick starts:** O11 gains an optional last step, *Publish from cycle-in in one tap*, that walks
   making the key and adding it; O13 says which path this device will take, and offers adding a key
-  when there's none.
+  when there's none. **Built 2026-12-20 on `quick-starts-key`, passed by Ryan.**
 
 ### W12. Create a post from anything in History: Built 2026-12-19, passed by Ryan ([ADR-0049](adr/0049-a-post-can-be-about-a-category.md), Accepted)
 *As Ryan, I want to write a post from whatever I just logged, or even from adding something, to say

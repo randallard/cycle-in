@@ -1,6 +1,6 @@
 // Story O14 (ADR-0048): changing an item's category, with or without the time it logged.
 import { describe, expect, it } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { GENERAL, matchCategory } from "./categories";
 import type { CycleEvent } from "./events";
 import { moveItem } from "./move";
@@ -25,8 +25,8 @@ function move(events: CycleEvent[], id: string, to: string, bring: boolean): Cyc
 }
 
 describe("moveItem", () => {
-  it("property: the item moves; its time follows only when brought; nobody else's does, and no minute is lost", () => {
-    fc.assert(
+  it("property: the item moves; its time follows only when brought; nobody else's does, and no minute is lost", async () => {
+    await fc.assert(
       fc.property(fc.array(fc.integer({ min: 1, max: 60 }), { maxLength: 5 }), fc.integer({ min: 1, max: 60 }), fc.boolean(), (mine, other, bring) => {
         const before = [add("puppy", GENERAL), add("sink", GENERAL), ...mine.map((m) => log("puppy", GENERAL, m)), log("sink", GENERAL, other)];
         const after = move(before, "puppy", "farm", bring);

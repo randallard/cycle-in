@@ -161,3 +161,36 @@ test("a key that can't reach the repo isn't kept", async ({ page }) => {
   await expect(pub(page).getByRole("alert")).toContainText("can't change someone/my-cycle-in");
   expect(await page.evaluate(() => localStorage.getItem("cycle-in.site-key"))).toBeNull();
 });
+
+test("the quick starts: O11's last step adds a key, and O13 says which way this device publishes", async ({ page }) => {
+  await github(page);
+  const card = page.locator(".qs-card");
+  await page.getByRole("link", { name: "← board" }).click();
+  await page.locator(".top nav").getByRole("button", { name: "What next?" }).click();
+  await page.getByRole("button", { name: "Start: Publish your first post" }).click();
+  await expect(card).toContainText("nothing is published until you commit it on GitHub");
+  await card.getByRole("button", { name: "Add a key…" }).click();
+  await expect(card.getByRole("link", { name: "Make a key on GitHub" })).toBeFocused();
+  await card.getByRole("button", { name: "Cancel" }).click();
+  await expect(card.getByRole("button", { name: "Add a key…" })).toBeFocused();
+  await page.locator(".quickstart nav").getByRole("button", { name: "Close" }).click();
+
+  await page.locator(".top nav").getByRole("button", { name: "What next?" }).click();
+  await page.getByRole("button", { name: "Again: Start your public site" }).click();
+  await card.getByRole("button", { name: "Done, next" }).click();
+  await card.getByRole("button", { name: "Next" }).click();
+  await expect(card.getByRole("heading").first()).toHaveText("Publish from cycle-in in one tap");
+  await card.getByLabel("The key").fill("github_pat_short");
+  await card.getByRole("button", { name: "Save the key" }).click();
+  await expect(card.getByRole("alert")).toContainText("isn't a whole key");
+  await card.getByLabel("The key").fill(KEY);
+  await card.getByRole("button", { name: "Save the key" }).click();
+  await expect(card).toContainText("This device has a key to someone/my-cycle-in.");
+  await noViolations(page);
+  await card.getByRole("button", { name: "Done" }).click();
+
+  await page.locator(".top nav").getByRole("button", { name: "What next?" }).click();
+  await page.getByRole("button", { name: "Start: Publish your first post" }).click();
+  await expect(card).toContainText("until you press Publish, which puts it on your site in one commit");
+  await expect(card.getByRole("button", { name: "Add a key…" })).toHaveCount(0);
+});

@@ -46,6 +46,7 @@ import { canShareFiles, shareFiles } from "../shell/share";
 import { keyFor, parseKey, parseStoredKey, refusal, repoName, sameAddress, type SiteKey } from "../core/sitekey";
 import { GitHubRefused, checkKey, commitFiles } from "../shell/github";
 import type { PublishWays } from "./publish";
+import type { KeyOpts } from "./sitekey";
 import { backupChoiceHtml, backupDueHtml } from "./backup";
 import { moveState, movedAddress, type MoveFacts } from "../core/moved";
 import { eraseCycleIn } from "../shell/erase";
@@ -835,12 +836,14 @@ export async function startApp(
     }
     if (ui.guide !== undefined) {
       const g = ui.guide;
+      const key = keyOpts();
       const opts = {
         address: new URL(import.meta.env.BASE_URL, location.href).href,
         hasPlan: backup !== undefined,
         error: g.error,
         site: state.site,
         candidates: g.id === "post" ? postCandidates(state) : [],
+        ...(key !== undefined ? { key } : {}),
       };
       root.innerHTML =
         g.id === "site"
@@ -1517,6 +1520,15 @@ export async function startApp(
     const about = postAbout(p);
     const onItem = p.itemId !== undefined && itemRoute() === p.itemId;
     return publishHtml(p, state.site, onItem && p.entryId !== undefined ? "this check-in" : about !== undefined ? `“${about.name}”` : "this", publishWays());
+  }
+
+  /** Story W11: this device's key for the site, for the quick starts. */
+  function keyOpts(): KeyOpts | undefined {
+    const site = state.site;
+    if (site === undefined) return undefined;
+    const same = sameAddress(location.href, site);
+    const has = same ? undefined : keyFor(siteKey, site);
+    return { same, ...(has !== undefined ? { has: repoName(site) } : {}), ...(ui.keyForm !== undefined ? { form: ui.keyForm } : {}) };
   }
 
   /** Story W11: whether this device has a key for the site, and may keep one. */
@@ -2777,7 +2789,7 @@ export async function startApp(
       case "key-open":
         ui.keyForm = { error: "", busy: false };
         render();
-        root.querySelector<HTMLElement>(".pub-keyform a")?.focus();
+        root.querySelector<HTMLElement>(".pub-keyform a")?.focus(); // W11: on a post, or O13
         break;
       case "key-cancel":
         delete ui.keyForm;
@@ -2824,6 +2836,7 @@ export async function startApp(
         const step = target.dataset["step"];
         if (d === undefined) break;
         const what = d.id === "site" ? "Your public site" : d.id === "post" ? "Your first post" : "Another device";
+        if (step !== "backup" && step !== "photos") delete ui.keyForm; // W11: a key half added isn't kept
         if (step === "close") {
           delete ui.guide;
           say(`${what}: stopped. It's under What next? whenever you want it.`);
@@ -3004,8 +3017,8 @@ export async function startApp(
     if (kind === "sitekey") {
       // Story W11 (ADR-0046): checked with GitHub before it's kept, and kept on this device only.
       const site = state.site;
-      const f = ui.keyForm;
-      if (site === undefined || f === undefined || f.busy || sameAddress(location.href, site)) return;
+      // Open under a post's preview, or always on O11's last step.
+      if (site === undefined || ui.keyForm?.busy === true || sameAddress(location.href, site)) return;
       const k = parseKey(str("key"));
       if (!k.ok) {
         ui.keyForm = { error: k.error, busy: false };

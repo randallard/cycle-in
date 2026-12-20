@@ -1,6 +1,6 @@
 // Story B3 (ADR-0026, ADR-0027): a one-off's due date, and where it puts the item on the board.
 import { describe, expect, it } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { cadenceFrom, dueDate, leadDays } from "./cadence";
 import { dueStatus } from "./due";
 import type { CycleEvent } from "./events";
@@ -39,8 +39,8 @@ describe("time: day keys", () => {
     expect(isDayKey("2026-2-3")).toBe(false);
     expect(isDayKey("soon")).toBe(false);
   });
-  it("PROPERTY: daysBetween counts whole calendar days, across DST changes", () => {
-    fc.assert(
+  it("PROPERTY: daysBetween counts whole calendar days, across DST changes", async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: -400, max: 400 }), (n) => {
         expect(daysBetween(TODAY, day(n))).toBe(n);
       })
@@ -77,8 +77,8 @@ describe("dueDate and cadenceFrom (ADR-0026)", () => {
     expect(leadDays({ kind: "one-off", leadDays: 5 })).toBeUndefined(); // no due date
     expect(leadDays({ kind: "one-off", due: "2026-12-20", leadDays: -2 })).toBeUndefined(); // merged in, not valid
   });
-  it("PROPERTY: whatever cadenceFrom accepts, dueDate reads back", () => {
-    fc.assert(
+  it("PROPERTY: whatever cadenceFrom accepts, dueDate reads back", async () => {
+    await fc.assert(
       fc.property(
         fc.constantFrom<Cadence["kind"]>("daily", "weekly", "monthly", "one-off"),
         fc.oneof(fc.constant(""), fc.integer({ min: -60, max: 60 }).map(day), fc.string({ maxLength: 12 })),
@@ -150,8 +150,8 @@ describe("selectOptions with due dates (ADR-0027)", () => {
     expect(selectOptions(s, NOON, { dueSoonDays: 7 }).find((e) => e.item.id === "in-five")?.reason).toBe("due-soon");
   });
 
-  it("PROPERTY: overdue before due-soon (by each item's own lead time, else the default) before the rest, each by date; done and archived never show", () => {
-    fc.assert(
+  it("PROPERTY: overdue before due-soon (by each item's own lead time, else the default) before the rest, each by date; done and archived never show", async () => {
+    await fc.assert(
       fc.property(
         fc.array(
           fc.record({

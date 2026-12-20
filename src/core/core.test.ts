@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import type { CycleEvent } from "./events";
 import { reduce } from "./reduce";
 import { doneThisPeriod, isDue, isOverdueForTime, isUpcoming } from "./cadence";
@@ -309,8 +309,8 @@ describe("reduce", () => {
     expect(s.unknownEventKinds).toEqual(["from-the-future"]);
   });
 
-  it("PROPERTY: any permutation of the event set reduces to the same state", () => {
-    fc.assert(
+  it("PROPERTY: any permutation of the event set reduces to the same state", async () => {
+    await fc.assert(
       fc.property(fc.integer(), fc.integer({ min: 0, max: 200 }), (seed, extra) => {
         const b = builder();
         b.addItem("a", "music", { kind: "daily" });
@@ -330,8 +330,8 @@ describe("reduce", () => {
     );
   });
 
-  it("PROPERTY: union with itself (sync echo) changes nothing", () => {
-    fc.assert(
+  it("PROPERTY: union with itself (sync echo) changes nothing", async () => {
+    await fc.assert(
       fc.property(fc.integer(), (seed) => {
         const b = builder();
         b.addItem("a", "music");
@@ -373,8 +373,8 @@ describe("cadence", () => {
     expect(isDue(doneMonday, new Date(2026, 6, 12, 23, 0))).toBe(false); // Sunday, same week
   });
 
-  it("PROPERTY: weekKey starts weeks on the configured day, within 6 days back", () => {
-    fc.assert(
+  it("PROPERTY: weekKey starts weeks on the configured day, within 6 days back", async () => {
+    await fc.assert(
       fc.property(
         fc.date({
           min: new Date(2000, 0, 1),
@@ -464,8 +464,8 @@ function fleet(opts: {
 }
 
 describe("selectOptions", () => {
-  it("PROPERTY: never exceeds maxOptions; archived and dismissed never appear", () => {
-    fc.assert(
+  it("PROPERTY: never exceeds maxOptions; archived and dismissed never appear", async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1, max: 12 }),
         fc.integer({ min: 2, max: 4 }),
@@ -514,8 +514,8 @@ describe("selectOptions", () => {
     expect(counts.get("b")).toBe(5);
   });
 
-  it("PROPERTY: logging more time in a category never gains it slots", () => {
-    fc.assert(
+  it("PROPERTY: logging more time in a category never gains it slots", async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 1, max: 180 }), (minutes) => {
         const base = fleet({ categories: ["a", "b", "c"], perCategory: 10 });
         const logged = fleet({
@@ -532,8 +532,8 @@ describe("selectOptions", () => {
     );
   });
 
-  it("PROPERTY: deterministic for a given day — repeated calls agree", () => {
-    fc.assert(
+  it("PROPERTY: deterministic for a given day — repeated calls agree", async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 1, max: 10 }), (maxOptions) => {
         const s = fleet({ categories: ["a", "b", "c"], perCategory: 8 });
         const one = selectOptions(s, NOON, { maxOptions });
@@ -578,8 +578,8 @@ describe("selectOptions", () => {
 // --- rollups -------------------------------------------------------------------
 
 describe("rollups", () => {
-  it("PROPERTY: category totals sum to the grand total (day period)", () => {
-    fc.assert(
+  it("PROPERTY: category totals sum to the grand total (day period)", async () => {
+    await fc.assert(
       fc.property(
         fc.array(
           fc.record({
@@ -628,9 +628,9 @@ describe("rollups", () => {
     expect(tags).toEqual({ "farm work": 180, outdoors: 210 });
   });
 
-  it("PROPERTY: series buckets partition the in-range total, any period", () => {
+  it("PROPERTY: series buckets partition the in-range total, any period", async () => {
     const periods: Period[] = ["day", "week", "month", "year"];
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.constantFrom(...periods),
         fc.integer({ min: 1, max: 24 }),
@@ -668,9 +668,9 @@ describe("rollups", () => {
     );
   });
 
-  it("PROPERTY: periodStarts are each their own period's start, oldest first", () => {
+  it("PROPERTY: periodStarts are each their own period's start, oldest first", async () => {
     const periods: Period[] = ["day", "week", "month", "year"];
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.constantFrom(...periods),
         fc.integer({ min: 1, max: 24 }),

@@ -1,6 +1,6 @@
 // Story K1: what counts as a change, when each plan asks, and reading the settings back.
 import { describe, expect, it } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import type { CycleEvent } from "./events";
 import type { BackupPlan, BackupSettings } from "./backup";
 import {
@@ -24,8 +24,8 @@ const ev = (kind: "impression-shown" | "item-done", i: number): CycleEvent =>
     : { id: `e${String(i)}`, at: "2026-12-13T12:00:00Z", v: 1, kind, itemId: "a" };
 
 describe("changes", () => {
-  it("are every event but the board's own record of what it showed", () => {
-    fc.assert(
+  it("are every event but the board's own record of what it showed", async () => {
+    await fc.assert(
       fc.property(fc.array(fc.boolean(), { maxLength: 30 }), (shown) => {
         const events = shown.map((s, i) => ev(s ? "impression-shown" : "item-done", i));
         expect(changeCount(events)).toBe(shown.filter((s) => !s).length);
@@ -43,23 +43,23 @@ describe("changes", () => {
 describe("when each plan asks", () => {
   const plan = fc.constantFrom(...BACKUP_PLANS);
   const when = fc.date({ min: new Date("2026-01-01T00:00:00"), max: new Date("2027-01-01T00:00:00"), noInvalidDate: true });
-  it("never when nothing has changed, whatever the plan and the time", () => {
-    fc.assert(
+  it("never when nothing has changed, whatever the plan and the time", async () => {
+    await fc.assert(
       fc.property(plan, when, when, fc.integer({ min: 0, max: 50 }), (p, last, now, count) => {
         expect(backupDue({ how: "email", plan: p, last: { at: last.toISOString(), count } }, count, now)).toBe(false);
       })
     );
   });
-  it("never straight after a backup, whatever the plan", () => {
-    fc.assert(
+  it("never straight after a backup, whatever the plan", async () => {
+    await fc.assert(
       fc.property(plan, when, fc.integer({ min: 0, max: 50 }), (p, now, count) => {
         const s = backedUp({ how: "folder", plan: p }, count, now);
         expect(backupDue(s, count, now)).toBe(false);
       })
     );
   });
-  it("always when something changed and there has never been a backup", () => {
-    fc.assert(
+  it("always when something changed and there has never been a backup", async () => {
+    await fc.assert(
       fc.property(plan, when, fc.integer({ min: 1, max: 50 }), (p, now, count) => {
         expect(backupDue({ how: "email", plan: p }, count, now)).toBe(true);
       })
@@ -108,8 +108,8 @@ describe("names and stored settings", () => {
     expect(backupSubject(at("2026-12-13T10:00:00"))).toBe("cycle-in backup 2026-12-13");
     expect(backupFileName(at("2026-12-13T10:00:00"))).toBe("cycle-in-backup-2026-12-13.json");
   });
-  it("read back what was written, and nothing that isn't settings", () => {
-    fc.assert(
+  it("read back what was written, and nothing that isn't settings", async () => {
+    await fc.assert(
       fc.property(
         fc.constantFrom("email" as const, "folder" as const),
         fc.constantFrom(...BACKUP_PLANS),

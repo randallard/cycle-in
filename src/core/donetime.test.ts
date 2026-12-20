@@ -1,6 +1,6 @@
 // Story T1 (ADR-0028): how much time a Done logs.
 import { describe, expect, it } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { DONE_AMOUNTS, doneChoices, doneOnDay, minutesLogged, plainDoneMinutes, sinceStartMinutes, undoDone } from "./donetime";
 import type { CycleEvent } from "./events";
 import { reduce } from "./reduce";
@@ -46,8 +46,8 @@ describe("plainDoneMinutes", () => {
     expect(plainDoneMinutes(reduce([added, logged(-300, 20)]).logEntries, "plants", TODAY, 5, 35)).toBe(35);
     expect(plainDoneMinutes(reduce([added]).logEntries, "plants", TODAY, 0, 1)).toBe(1);
   });
-  it("PROPERTY: it's the default exactly when nothing is logged against the item that day", () => {
-    fc.assert(
+  it("PROPERTY: it's the default exactly when nothing is logged against the item that day", async () => {
+    await fc.assert(
       fc.property(fc.array(fc.integer({ min: 0, max: 90 }), { maxLength: 4 }), fc.integer({ min: 1, max: 30 }), (logs, d) => {
         const entries = reduce([added, ...logs.map((m, i) => logged(-100 + i, m))]).logEntries;
         const got = plainDoneMinutes(entries, "plants", TODAY, d);
@@ -76,8 +76,8 @@ describe("sinceStartMinutes", () => {
     expect(since([added, started(-180)])).toBe(180);
     expect(since([added, started(-13 * 60)])).toBeUndefined(); // 11 pm yesterday
   });
-  it("PROPERTY: when offered, it's between 1 and the cap", () => {
-    fc.assert(
+  it("PROPERTY: when offered, it's between 1 and the cap", async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: -700, max: 0 }), fc.integer({ min: 1, max: 300 }), (m, cap) => {
         const got = since([added, started(m)], cap);
         if (got !== undefined) {
@@ -101,8 +101,8 @@ describe("a Done's log (ADR-0028)", () => {
     const s = reduce([added, done(-1), logged(-1, 5, "done")]);
     expect(minutesByCategory(s.logEntries, "day", NOON)["home"]).toBe(5);
   });
-  it("PROPERTY: isn't a visit of its own; visits are the same with or without it", () => {
-    fc.assert(
+  it("PROPERTY: isn't a visit of its own; visits are the same with or without it", async () => {
+    await fc.assert(
       fc.property(
         fc.array(fc.record({ m: fc.integer({ min: -600, max: 0 }), kind: fc.constantFrom("start", "done", "log") }), { maxLength: 8 }),
         (steps) => {
@@ -142,14 +142,14 @@ describe("undoDone (story T3, ADR-0030)", () => {
     expect(sinceStartMinutes(after, "plants", NOON, 180)).toBe(sinceStartMinutes(before, "plants", NOON, 180));
   });
 
-  it("property: a Done then its Undo folds to the same items, sums and visits as no Done", () => {
+  it("property: a Done then its Undo folds to the same items, sums and visits as no Done", async () => {
     const step = fc.oneof(
       fc.record({ k: fc.constant("start" as const) }),
       fc.record({ k: fc.constant("open" as const) }),
       fc.record({ k: fc.constant("log" as const), min: fc.integer({ min: 1, max: 120 }) }),
       fc.record({ k: fc.constant("done" as const) })
     );
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(step, { maxLength: 8 }), fc.option(fc.integer({ min: 1, max: 60 }), { nil: undefined }), (steps, minutes) => {
         let m = -300;
         const before: CycleEvent[] = [added];

@@ -1,5 +1,5 @@
 // Story W10 (ADR-0051): saved posts, folded from the log.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { CycleEvent } from "./events";
 import { reduce } from "./reduce";
@@ -32,9 +32,9 @@ describe("saved posts", () => {
     expect(s.droppedPostPhotos).toEqual(["x", "z"]);
   });
 
-  it("every photo ever saved is either in a saved post or dropped, never both, whatever the order of events", () => {
+  it("every photo ever saved is either in a saved post or dropped, never both, whatever the order of events", async () => {
     const step = fc.tuple(fc.constantFrom("save", "delete", "publish"), fc.constantFrom("p", "q"), fc.uniqueArray(fc.constantFrom("x", "y", "z"), { maxLength: 3 }));
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(step, { maxLength: 12 }), (steps) => {
         const events = steps.map(([k, id, ph], n) => (k === "save" ? save(n, id, "t", ph) : k === "delete" ? gone(n, id) : published(n, id)));
         const s = reduce(events);
@@ -47,9 +47,9 @@ describe("saved posts", () => {
     );
   });
 
-  it("a malformed one from a bundle is left out, never a crash", () => {
+  it("a malformed one from a bundle is left out, never a crash", async () => {
     const junk = fc.record({ postId: fc.jsonValue(), itemId: fc.jsonValue(), title: fc.jsonValue(), tags: fc.jsonValue(), notes: fc.jsonValue(), photos: fc.jsonValue() }, { requiredKeys: [] });
-    fc.assert(
+    await fc.assert(
       fc.property(junk, (j) => {
         const bad: CycleEvent = Object.assign(save(1, "p", "t"), { postId: undefined, title: undefined }, j);
         for (const p of reduce([bad]).savedPosts) {
