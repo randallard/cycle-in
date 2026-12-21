@@ -2,7 +2,7 @@
 // address is a fact in your own log (`site-set`), never a constant in the code. Pure.
 
 /** The template every public site starts from. A fork's owner starts from the same one. */
-export const SITE_TEMPLATE = { owner: "randallard", repo: "cycle-in-site" } as const;
+export const SITE_TEMPLATE = { owner: "rk-cycle-in", repo: "cycle-in-site" } as const;
 
 export interface Site {
   owner: string;

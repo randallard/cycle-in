@@ -37,7 +37,7 @@ describe("a site address", () => {
   });
   it("gives the template, settings and Pages links", () => {
     const s = { owner: "Randallard", repo: "my-site" };
-    expect(templateUrl()).toBe("https://github.com/new?template_owner=randallard&template_name=cycle-in-site");
+    expect(templateUrl()).toBe("https://github.com/new?template_owner=rk-cycle-in&template_name=cycle-in-site");
     expect(settingsUrl(s)).toBe("https://github.com/Randallard/my-site/edit/main/site.yaml");
     expect(actionsUrl(s)).toBe("https://github.com/Randallard/my-site/actions");
     expect(buildUrl(s)).toBe("https://github.com/Randallard/my-site/actions/workflows/ci.yml");
