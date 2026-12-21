@@ -1390,6 +1390,41 @@ anything.*
   the address): that page is where **Watch it build** goes, and it's enough. The panel doesn't
   repeat its steps.
 
+### W18. Share your site with a partner: Proposed 2026-12-20
+*As Ryan, I want to keep one site with my partner, each of us posting to it from our own cycle-in.*
+- From the phone run (finding 16). Ryan, 2026-12-17: *"say i want to work on a site with my wife or
+  partner that could be another QuickStart"*.
+- **What works today:** each person with their own cycle-in and own site. A shared site half works:
+  add the partner as a collaborator and they paste the same address, but they can't make a key for it.
+  GitHub's fine-grained keys reach only your own repos, or an organization's you belong to, never
+  another person's. So they'd publish by hand.
+- **The way that works for both** (since W16 a site is just settings and posts): the site lives in a
+  free GitHub organization both people belong to. Each makes their own key for it, as W11 has it.
+- **A quick start, *Share your site*** (like O11): make a free organization, start a new site in it
+  from the starter, invite your partner; then on their side, paste the site's address and add their key. **New shared
+  sites only** (Ryan, 2026-12-20): your own site stays where it is, and the quick start doesn't move
+  it, so no address changes.
+- **Needs W19** so posts say who wrote them.
+
+### W19. Each post says who wrote it: Proposed 2026-12-20
+*As someone sharing a site, I want each post to carry its own author.*
+- Today every page is signed with `site.yaml`'s one `author`.
+- **Your name in cycle-in**, kept in your log so every device knows it, goes into each post as
+  `author`. The site shows it on the post, in its feeds, and on a page per author, and falls back to
+  `site.yaml`'s for posts without one.
+- **Changes the post format** (cycle-in-site's ADR-0012: a versioned header), so it needs its own ADR
+  there. With W16, every site on `v1` gets it at once, and must still build older posts.
+
+### W20. More than one site in one cycle-in: Proposed 2026-12-20
+*As someone with a site of my own and one shared, I want to publish to either from one cycle-in.*
+- Today there's one site (`site-set`, the last one wins).
+- **Each site is named** in the log, with its own address, and each device's key is per site (W11
+  already keeps a key with the repo it was saved for). The publish form asks which site, defaulting to
+  the last one used for that item.
+- Posts already record their folder. They'd record their site too, so W17's details and each item's
+  *on your site* list know where each one lives.
+- **Order:** W19, then W20, then W18's quick start, which uses both.
+
 ## Epic J: just for me
 
 ### J1. A private place to ponder, behind a PIN: Proposed 2026-12-19, an idea to think through
