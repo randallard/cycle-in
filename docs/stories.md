@@ -1343,7 +1343,7 @@ what I was thinking.*
 switches to it when it's ready. W9 lands with W4; W8's banners after W4, its ad service once there's
 a custom domain and enough posts.
 
-### W16. A site gets the template's later fixes by itself: Accepted 2026-12-20 (cycle-in-site's [ADR-0015](https://github.com/rk-cycle-in/cycle-in-site/blob/main/docs/adr/0015-a-site-builds-with-this-repos-action-at-a-major-tag.md), Accepted)
+### W16. A site gets the template's later fixes by itself: Done 2026-12-20 (cycle-in-site's [ADR-0015](https://github.com/rk-cycle-in/cycle-in-site/blob/main/docs/adr/0015-a-site-builds-with-this-repos-action-at-a-major-tag.md), Accepted)
 *As someone with a cycle-in site, I want the template's fixes to reach my site without my doing
 anything.*
 - From the phone run (finding 11): copies of `cycle-in-site` never get its later fixes. "Use this
@@ -1370,8 +1370,9 @@ anything.*
   sites. **Moved the same day:** `rk-cycle-in/cycle-in-site`, and cycle-in's template link follows.
 - **Built 2026-12-20:** the action (cycle-in-site #14), `v1` released with a tag rule (admins only),
   and `rk-cycle-in/cycle-in-site-starter`, proved live with its own Pages. O11 makes new sites from
-  the starter and says the site keeps itself up to date (passed by Ryan,
-  on `o11-starter`). **Next:** Ryan's site moves over.
+  the starter and says the site keeps itself up to date (#150). **Ryan's site moved over** the same
+  day (`RKhetlyr-Quests` #1): it holds only `site.yaml` and `posts/`, and builds on `@v1`. Later, if
+  wanted: a guide for anyone else's older site.
 
 ### W17. A published post's details: its build, and the post: Built 2026-12-20 on `post-details`, passed by Ryan
 *As someone who has just published, I want to see that it's on its way, and get to it once it's up.*
