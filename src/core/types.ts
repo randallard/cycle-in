@@ -154,6 +154,8 @@ export interface State {
   categories: Categories;
   /** Story W1 (ADR-0035): your public site's repo, if you've started one. */
   site?: Site;
+  /** Story W19 (ADR-0054): your name, to sign your posts with; none signs them with the site's. */
+  postAuthor?: string;
   /** Story W2 (ADR-0042): posts published, oldest first. */
   posts: PublishedPost[];
   /** Story W10 (ADR-0051): posts saved and neither published nor deleted since, oldest save first. */

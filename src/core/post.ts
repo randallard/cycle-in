@@ -5,6 +5,8 @@ import type { Site } from "./site";
 import { repoUrl } from "./site";
 
 export const POST_FORMAT = 1;
+/** cycle-in-site's ADR-0016: format 1 plus the post's own author. */
+export const POST_FORMAT_AUTHOR = 2;
 export const MAX_TITLE = 120;
 export const MAX_TAGS = 10;
 export const MAX_TAG = 40;
@@ -123,11 +125,13 @@ export function checkDraft(d: PostDraft): { ok: true; draft: PostDraft } | { ok:
  * and nothing in a title or tag can be read as YAML syntax. */
 const q = (s: string): string => JSON.stringify(s);
 
-/** The post's `index.md`, header and notes, exactly as it will be committed. */
-export function postMarkdown(d: PostDraft, date: string): string {
+/** The post's `index.md`, header and notes, exactly as it will be committed. With your name
+ * (ADR-0054), it's format 2 and signed with it; without, format 1 as before. */
+export function postMarkdown(d: PostDraft, date: string, author?: string): string {
   const lines = [
     "---",
-    `format: ${String(POST_FORMAT)}`,
+    `format: ${String(author !== undefined ? POST_FORMAT_AUTHOR : POST_FORMAT)}`,
+    ...(author !== undefined ? [`author: ${q(author)}`] : []),
     `title: ${q(d.title)}`,
     `date: ${q(date)}`,
     `item: ${q(d.item)}`,

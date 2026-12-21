@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import * as fc from "fast-check";
 import type { CycleEvent } from "./events";
 import { reduce } from "./reduce";
-import { actionsUrl, buildUrl, pagesUrl, parseSite, repoUrl, settingsUrl, siteFrom, templateUrl } from "./site";
+import { MAX_AUTHOR, actionsUrl, authorFrom, buildUrl, pagesUrl, parseSite, repoUrl, settingsUrl, siteFrom, templateUrl } from "./site";
 
 const owner = fc.stringMatching(/^[A-Za-z0-9][A-Za-z0-9-]{0,10}$/);
 const repo = fc.stringMatching(/^[A-Za-z0-9_-][A-Za-z0-9._-]{0,15}$/).filter((r) => r !== "." && r !== "..");
@@ -51,6 +51,19 @@ describe("the site in the log", () => {
     expect(siteFrom(["https://github.com/a/one", "https://github.com/a/two"])).toEqual({ owner: "a", repo: "two" });
     expect(siteFrom(["https://github.com/a/one", "nonsense"])).toEqual({ owner: "a", repo: "one" });
     expect(siteFrom(["https://github.com/a/one", undefined])).toBeUndefined();
+  });
+  it("keeps your name for posts from the site-set that set the site (ADR-0054)", () => {
+    const set = (repo: string | undefined, author?: unknown) => ({ repo, author });
+    const one = "https://github.com/a/one";
+    expect(authorFrom([])).toBeUndefined();
+    expect(authorFrom([set(one, "  Sam   Partner ")])).toBe("Sam Partner");
+    expect(authorFrom([set(one, "Sam"), set(one)])).toBeUndefined();
+    expect(authorFrom([set(one, "Sam"), set("nonsense", "Other")])).toBe("Sam");
+    expect(authorFrom([set(one, "Sam"), set(undefined)])).toBeUndefined();
+    expect(authorFrom([set(one, "x".repeat(MAX_AUTHOR + 1))])).toBeUndefined();
+    expect(authorFrom([set(one, 7)])).toBeUndefined();
+    const e: CycleEvent = { id: "a", at: "2026-12-20T10:00:00Z", v: 1, kind: "site-set", repo: one, author: "Sam" };
+    expect(reduce([e]).postAuthor).toBe("Sam");
   });
   it("comes through the reducer, in event order whatever order they arrive in", () => {
     const ev = (id: string, at: string, repo?: string): CycleEvent => ({ id, at, v: 1, kind: "site-set", ...(repo !== undefined ? { repo } : {}) });

@@ -5,12 +5,13 @@ import type { CycleEvent } from "./events";
 import type { PostDraft } from "./post";
 import { MAX_LINK, checkDraft, fitsInLink, itemSlugFor, localIso, newFileUrl, postDir, postMarkdown, slugify, uploadUrl } from "./post";
 import { reduce } from "./reduce";
+import { cleanAuthor } from "./site";
 
 // cycle-in-site's own patterns (src/core/post.ts and text.ts there).
 const POST_DIR = /^\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
-const KNOWN = ["format", "title", "date", "item", "item_name", "category", "tags", "video", "images"];
+const KNOWN = ["format", "title", "date", "item", "item_name", "category", "tags", "video", "images", "author"];
 const IMAGE_FILE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.(?:jpe?g|png|webp|gif|avif)$/i;
 
 const anyText = fc.string({ maxLength: 40 });
@@ -24,6 +25,8 @@ const draft: fc.Arbitrary<PostDraft> = fc.record({
   notes: fc.oneof(anyText, fc.constantFrom("line one\r\nline two", "<script>x</script>", "---\nnot a header")),
   images: fc.option(fc.array(fc.record({ file: anyText, alt: fc.oneof(anyText, fc.constantFrom('a "b": c', "#x, [y]")) }), { maxLength: 7 }), { nil: undefined }),
 });
+// Your name for posts (ADR-0054), as the reducer keeps it: tidied, or none.
+const author = fc.option(fc.oneof(anyText, fc.constantFrom("Sam Partner", 'Ry "the" K: #1', "---")), { nil: undefined }).map((a) => cleanAuthor(a));
 const when = fc.date({ min: new Date("2020-01-01"), max: new Date("2030-01-01"), noInvalidDate: true });
 
 /** Read a header the way the site does, for the shapes postMarkdown writes: `key: <JSON>` lines. */
@@ -43,13 +46,15 @@ function readHeader(md: string): Record<string, unknown> {
 describe("a post", () => {
   it("that passes checkDraft has only the site's fields, each in the form it requires", async () => {
     await fc.assert(
-      fc.property(draft, when, (d, at) => {
+      fc.property(draft, when, author, (d, at, a) => {
         const c = checkDraft(d);
         if (!c.ok) return;
-        const md = postMarkdown(c.draft, localIso(at));
+        const md = postMarkdown(c.draft, localIso(at), a);
         const h = readHeader(md);
         for (const k of Object.keys(h)) expect(KNOWN).toContain(k);
-        expect(h["format"]).toBe(1);
+        // cycle-in-site's ADR-0016: format 2 only to carry an author, and format 1 never has one.
+        expect(h["format"]).toBe(a === undefined ? 1 : 2);
+        expect(h["author"]).toBe(a);
         expect(typeof h["title"] === "string" && h["title"].trim() !== "").toBe(true);
         expect(typeof h["date"] === "string" && ISO_DATE.test(h["date"])).toBe(true);
         expect(typeof h["item"] === "string" && SLUG.test(h["item"])).toBe(true);
