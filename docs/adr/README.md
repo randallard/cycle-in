@@ -125,6 +125,7 @@ That's the valuable part, and it's exactly what an in-place edit destroys.
 | [0052](0052-the-page-carries-a-content-security-policy.md) | The page carries a content security policy | Accepted |
 | [0053](0053-cycle-in-moves-to-an-address-of-its-own.md) | cycle-in moves to an address of its own | Accepted |
 | [0054](0054-your-name-for-posts-rides-on-the-site-set-event.md) | Your name for posts rides on the `site-set` event | Accepted |
+| [0055](0055-more-than-one-site-each-in-a-slot-of-the-site-set-event.md) | More than one site, each in a slot of the `site-set` event | Accepted |
 | [1000](1000-template-standards-adrs-are-inherited.md) | Template standards ADRs are inherited, numbered 1000 and up | Accepted |
 | [1001](1001-project-conventions-is-the-canonical-standard.md) | project-conventions is the canonical provable-code standard | Accepted |
 | [1002](1002-provable-is-a-four-rung-ladder.md) | "Provable" means a four-rung ladder, and a project claims only the rungs CI enforces | Accepted |

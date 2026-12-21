@@ -70,24 +70,50 @@ export function cleanAuthor(a: unknown): string | undefined {
   return t === "" || t.length > MAX_AUTHOR ? undefined : t;
 }
 
-/** Your name for posts (ADR-0054), from the same `site-set` events in order: the one that set the
- * site, so a bad address is skipped and clearing the site clears it. */
-export function authorFrom(sets: readonly { readonly repo: string | undefined; readonly author?: unknown }[]): string | undefined {
-  let author: string | undefined;
-  for (const s of sets) {
-    if (s.repo === undefined) author = undefined;
-    else if (parseSite(s.repo) !== undefined) author = cleanAuthor(s.author);
-  }
-  return author;
+/** Story W20 (ADR-0055): the slot of a `site-set` with none, your first site. */
+export const FIRST_SLOT = "first";
+const SLOT = /^[a-z0-9-]{1,40}$/;
+
+/** One of your sites, with your name for posts on it (ADR-0054). */
+export interface SiteEntry {
+  readonly slot: string;
+  readonly site: Site;
+  readonly author?: string;
 }
 
-/** The site from its events, already in `(at, id)` order: the last good `site-set` wins, and one with
- * no repo clears it. A bad address is skipped. */
-export function siteFrom(repos: readonly (string | undefined)[]): Site | undefined {
-  let site: Site | undefined;
-  for (const r of repos) {
-    if (r === undefined) site = undefined;
-    else site = parseSite(r) ?? site;
+/** Your sites from their `site-set` events, in `(at, id)` order (ADR-0055): per slot, the last good
+ * one wins and one with no address removes it; a bad address or slot is skipped. Listed in the order
+ * they were first added. */
+export function sitesFrom(sets: readonly { readonly repo: unknown; readonly author?: unknown; readonly slot?: unknown }[]): SiteEntry[] {
+  const bySlot = new Map<string, SiteEntry>();
+  for (const s of sets) {
+    const slot = s.slot === undefined ? FIRST_SLOT : typeof s.slot === "string" && SLOT.test(s.slot) ? s.slot : undefined;
+    if (slot === undefined) continue;
+    if (s.repo === undefined) {
+      bySlot.delete(slot);
+      continue;
+    }
+    const site = typeof s.repo === "string" ? parseSite(s.repo) : undefined;
+    if (site === undefined) continue;
+    const author = cleanAuthor(s.author);
+    // A Map keeps first-insertion order, so changing a site's address keeps its place.
+    bySlot.set(slot, { slot, site, ...(author !== undefined ? { author } : {}) });
   }
-  return site;
+  return [...bySlot.values()];
+}
+
+/** The same repo, whatever the letter case GitHub was given. */
+export const sameSite = (a: Site, b: Site): boolean =>
+  a.owner.toLowerCase() === b.owner.toLowerCase() && a.repo.toLowerCase() === b.repo.toLowerCase();
+
+/** The site a post went to (ADR-0055): the one it recorded, else your first. */
+export function siteOfPost(post: { readonly site?: string }, sites: readonly SiteEntry[]): SiteEntry | undefined {
+  const recorded = post.site !== undefined ? parseSite(post.site) : undefined;
+  if (recorded === undefined) return sites[0];
+  return sites.find((s) => sameSite(s.site, recorded)) ?? { slot: "", site: recorded };
+}
+
+/** A slot no site has, for adding another. */
+export function newSlot(sites: readonly SiteEntry[]): string {
+  for (let n = 2; ; n++) if (!sites.some((s) => s.slot === `site-${String(n)}`)) return `site-${String(n)}`;
 }

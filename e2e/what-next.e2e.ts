@@ -264,6 +264,10 @@ test("start your public site: the template, Pages, the address into the log, sit
   await page.locator(".top nav").getByRole("button", { name: "What next?" }).click();
   await expect(board(page).locator("li.done b")).toHaveText(["Use it on another device", "Start your public site"]);
   await board(page).getByRole("button", { name: "Again: Start your public site" }).click();
+  // W20: with a site, it asks whether to change it or add another.
+  await expect(heading(page)).toHaveText("Your public site");
+  await noViolations(page);
+  await choose(page, "Change my-cycle-in");
   await expect(heading(page)).toHaveText("Name your site");
   await page.locator(".quickstart nav").getByRole("button", { name: "← Back" }).click();
   await expect(card(page).getByLabel("Repo address")).toHaveValue("https://github.com/someone/my-cycle-in");

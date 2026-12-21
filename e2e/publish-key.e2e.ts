@@ -180,6 +180,7 @@ test("the quick starts: O11's last step adds a key, and O13 says which way this 
 
   await page.locator(".top nav").getByRole("button", { name: "What next?" }).click();
   await page.getByRole("button", { name: "Again: Start your public site" }).click();
+  await card.getByRole("button", { name: /^Change / }).click(); // W20: change it, or add another
   await card.getByRole("button", { name: "Done, next" }).click();
   await card.getByRole("button", { name: "Next" }).click();
   await expect(card.getByRole("heading").first()).toHaveText("Publish from cycle-in in one tap");

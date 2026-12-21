@@ -17,12 +17,12 @@ import type { Visit } from "../core/visits";
 import { deriveVisits, visitedToday } from "../core/visits";
 import type { Period } from "../core/rollup";
 import { dayKey, fromDayKey, isDayKey } from "../core/time";
-import type { BvStep, Cadence, ItemState, LogEntryState, SavedPost, State } from "../core/types";
+import type { BvStep, Cadence, ItemState, LogEntryState, PublishedPost, SavedPost, State } from "../core/types";
 import { CADENCE_KINDS, isCadenceKind } from "../core/types";
 import { newId } from "../shell/ids";
 import type { Guide, QuickStartId, WhatNextSettings } from "../core/whatnext";
 import { DEVICE_STEPS, POST_STEPS, QUICK_STARTS, SITE_STEPS, parseWhatNext, postCandidates, showWhatNext, whatNext } from "../core/whatnext";
-import { MAX_AUTHOR, cleanAuthor, parseSite, pagesUrl, postUrl } from "../core/site";
+import { FIRST_SLOT, MAX_AUTHOR, cleanAuthor, newSlot, parseSite, pagesUrl, postUrl, repoUrl, sameSite, siteOfPost, type Site, type SiteEntry } from "../core/site";
 import { guideHtml, whatNextHtml, type WhatNextPlace } from "./whatnext";
 import { buildHtml, oneAtATimeHtml, photosKey, postDetailHtml, postsHtml, publishHtml, savedHtml, touched, unfinishedHtml, type PublishPhoto, type PublishUi } from "./publish";
 import { parseDraft, serializeDraft } from "../core/postdraft";
@@ -43,7 +43,7 @@ import type { BackupSettings } from "../core/backup";
 import { BACKUP_HOWS, BACKUP_PLANS, askForPlan, backedUp, backupDue, changeCount, changesSince, parsePending, parseSettings } from "../core/backup";
 import { sendBackup } from "../shell/backup";
 import { canShareFiles, shareFiles } from "../shell/share";
-import { keyFor, parseKey, parseStoredKey, refusal, repoName, sameAddress, type SiteKey } from "../core/sitekey";
+import { keyFor, parseKey, parseStoredKeys, refusal, repoName, sameAddress, withKey, type SiteKey } from "../core/sitekey";
 import { GitHubRefused, checkKey, commitFiles, findBuild } from "../shell/github";
 import type { Build } from "../core/postbuild";
 import type { PublishWays } from "./publish";
@@ -152,7 +152,8 @@ interface UiState {
   movedAsking?: boolean;
   /** Stories O10 and O11: a quick start that's a few screens of steps, while it's open: which one,
    * its steps, and where it is. */
-  guide?: Guide & { at: number; error: string };
+  /** W20 (ADR-0055): `slot` is the site O11 is changing or adding; `choose` asks which first. */
+  guide?: Guide & { at: number; error: string; slot?: string; choose?: boolean };
   /** Story W2: publishing an item or one of its check-ins, while it's open. */
   publish?: PublishUi;
 }
@@ -311,7 +312,7 @@ export async function startApp(
   let backup: BackupSettings | undefined = parseSettings(readKey(BACKUP_KEY));
   let backupPending = parsePending(readKey(BACKUP_PENDING_KEY));
   let whatNextSettings: WhatNextSettings = parseWhatNext(readKey(WHAT_NEXT_KEY));
-  let siteKey: SiteKey | undefined = parseStoredKey(readKey(SITE_KEY));
+  let siteKeys: SiteKey[] = parseStoredKeys(readKey(SITE_KEY));
   const saveWhatNext = (next: WhatNextSettings): void => {
     whatNextSettings = next;
     writeKey(WHAT_NEXT_KEY, JSON.stringify(next));
@@ -371,8 +372,8 @@ export async function startApp(
   /** A published post's details, under the status line on any page. */
   function postDetailBlock(): string {
     const d = ui.postDetail;
-    const site = state.site;
     const p = d !== undefined ? state.posts.find((x) => x.dir === d.dir) : undefined;
+    const site = p !== undefined ? siteOfPost(p, state.sites)?.site : undefined;
     return d !== undefined && site !== undefined && p !== undefined ? postDetailHtml(p, site, d.build) : "";
   }
 
@@ -380,7 +381,7 @@ export async function startApp(
    * new commit may have no run for a few seconds, so not finding one is tried again, for a while. */
   function followBuild(dir: string): void {
     const p = state.posts.find((x) => x.dir === dir);
-    const site = state.site;
+    const site = p !== undefined ? siteOfPost(p, state.sites)?.site : undefined;
     if (p?.commit === undefined || site === undefined) return;
     void findBuild(site, p.commit).then((b) => {
       const d = ui.postDetail;
@@ -791,7 +792,7 @@ export async function startApp(
     const model = histWith(historyModel(state, cats, "year", "all", now, 1, deriveVisits(events), ui.histAll === true, ui.histKind, itemHistory(events, state), within));
     model.of = cat;
     const saved = state.savedPosts.filter((p) => p.itemId === undefined && p.category !== undefined && within.has(currentName(state.categories, p.category)));
-    return `${fromSaved() ? publishPanel() : ""}${savedHtml(saved)}${entriesHtml(model)}${postsHtml(posts, state.site)}`;
+    return `${fromSaved() ? publishPanel() : ""}${savedHtml(saved)}${entriesHtml(model)}${postsHtml(posts, postSite, state.sites.length > 1)}`;
   }
 
   /** The gear's choices, on whichever list is showing. */
@@ -879,8 +880,9 @@ export async function startApp(
         address: new URL(import.meta.env.BASE_URL, location.href).href,
         hasPlan: backup !== undefined,
         error: g.error,
-        site: state.site,
-        author: state.postAuthor,
+        site: g.id === "site" ? guideEntry()?.site : state.site,
+        author: g.id === "site" ? guideEntry()?.author : state.postAuthor,
+        ...(g.id === "site" && g.choose === true ? { choose: state.sites } : {}),
         candidates: g.id === "post" ? postCandidates(state) : [],
         ...(key !== undefined ? { key } : {}),
       };
@@ -1044,8 +1046,9 @@ export async function startApp(
     }
     if (id === "site") {
       // Story O11: once the address is in the log (from any device), it picks up at naming the site.
+      // W20 (ADR-0055): with a site already, it asks first whether to change one or add another.
       const steps = [...SITE_STEPS];
-      ui.guide = { id: "site", steps, at: state.site !== undefined ? steps.indexOf("settings") : 0, error: "" };
+      ui.guide = { id: "site", steps, at: 0, error: "", ...(state.sites.length > 0 ? { choose: true } : {}) };
       render();
       return;
     }
@@ -1497,7 +1500,7 @@ export async function startApp(
         </section>
         ${publishPanel()}
         ${savedHtml(state.savedPosts.filter((p) => p.itemId === item.id))}
-        ${postsHtml(state.posts.filter((p) => p.itemId === item.id), state.site)}
+        ${postsHtml(state.posts.filter((p) => p.itemId === item.id), postSite, state.sites.length > 1)}
         ${stepsPanel(item)}
         <section class="panel">
           <header>
@@ -1565,7 +1568,7 @@ export async function startApp(
   function publishForm(p: PublishUi): string {
     // ADR-0054: the preview is exactly what will be committed, so a name changed since it was
     // written (here or on another device) is written in afresh, keeping its folder and date.
-    if (p.stage === "preview" && p.preview !== undefined && p.preview.author !== state.postAuthor) {
+    if (p.stage === "preview" && p.preview !== undefined && p.preview.author !== publishEntry(p)?.author) {
       const fresh = makePreview(p, { dir: p.preview.dir, date: p.preview.date });
       if (typeof fresh === "object") {
         dropFiles(p);
@@ -1574,23 +1577,51 @@ export async function startApp(
     }
     const about = postAbout(p);
     const onItem = p.itemId !== undefined && itemRoute() === p.itemId;
-    return publishHtml(p, state.site, onItem && p.entryId !== undefined ? "this check-in" : about !== undefined ? `“${about.name}”` : "this", publishWays());
+    const sites = state.sites.length > 1 ? { all: state.sites, slot: publishEntry(p)?.slot ?? FIRST_SLOT } : undefined;
+    return publishHtml(p, publishEntry(p)?.site, onItem && p.entryId !== undefined ? "this check-in" : about !== undefined ? `“${about.name}”` : "this", publishWays(), sites);
+  }
+
+  /** Story W20 (ADR-0055): the site a post being written goes to: the one picked, else the site that
+   * item's last post went to, else the first. */
+  function publishEntry(p: PublishUi | undefined): SiteEntry | undefined {
+    const sites = state.sites;
+    const picked = p?.slot !== undefined ? sites.find((s) => s.slot === p.slot) : undefined;
+    if (picked !== undefined) return picked;
+    const last = p?.itemId !== undefined ? [...state.posts].reverse().find((x) => x.itemId === p.itemId) : undefined;
+    const went = last !== undefined ? siteOfPost(last, sites) : undefined;
+    return (went !== undefined && sites.includes(went) ? went : undefined) ?? sites[0];
+  }
+
+  /** The site O11 is on: the one it's changing, none while adding one, else the first. */
+  function guideEntry(): SiteEntry | undefined {
+    const g = ui.guide;
+    return g?.id === "site" && g.slot !== undefined ? state.sites.find((s) => s.slot === g.slot) : state.sites[0];
+  }
+
+  /** The site a key is about: the post's being written, else O11's. */
+  function workingEntry(): SiteEntry | undefined {
+    return ui.publish !== undefined ? publishEntry(ui.publish) : guideEntry();
+  }
+
+  /** Where a published post lives, for its link and details. */
+  function postSite(p: PublishedPost): Site | undefined {
+    return siteOfPost(p, state.sites)?.site;
   }
 
   /** Story W11: this device's key for the site, for the quick starts. */
   function keyOpts(): KeyOpts | undefined {
-    const site = state.site;
+    const site = workingEntry()?.site;
     if (site === undefined) return undefined;
     const same = sameAddress(location.href, site);
-    const has = same ? undefined : keyFor(siteKey, site);
+    const has = same ? undefined : keyFor(siteKeys, site);
     return { same, ...(has !== undefined ? { has: repoName(site) } : {}), ...(ui.keyForm !== undefined ? { form: ui.keyForm } : {}) };
   }
 
   /** Story W11: whether this device has a key for the site, and may keep one. */
   function publishWays(): PublishWays {
-    const site = state.site;
+    const site = workingEntry()?.site;
     const same = site !== undefined && sameAddress(location.href, site);
-    const key = same ? undefined : keyFor(siteKey, site);
+    const key = same ? undefined : keyFor(siteKeys, site);
     return {
       ...(key !== undefined && site !== undefined ? { key: repoName(site) } : {}),
       ...(ui.publishing === true ? { busy: true } : {}),
@@ -1602,6 +1633,7 @@ export async function startApp(
   /** Story W2: the post is on the site, so it goes in the log. W11: with the commit cycle-in made. */
   function recordPublished(p: PublishUi, v: NonNullable<PublishUi["preview"]>, said: string, commit?: string): void {
     const about = postAbout(p);
+    const went = publishEntry(p);
     dropPublish();
     ui.status = said;
     ui.statusError = false;
@@ -1615,6 +1647,7 @@ export async function startApp(
       ...(p.entryId !== undefined ? { entryId: p.entryId } : {}),
       ...(p.postId !== undefined ? { postId: p.postId } : {}),
       ...(commit !== undefined ? { commit } : {}),
+      ...(went !== undefined ? { site: repoUrl(went.site) } : {}),
     }).then(tidyPostPhotos);
   }
 
@@ -1622,8 +1655,8 @@ export async function startApp(
   async function publishWithKey(): Promise<void> {
     const p = ui.publish;
     const v = p?.preview;
-    const site = state.site;
-    const key = site !== undefined && !sameAddress(location.href, site) ? keyFor(siteKey, site) : undefined;
+    const site = publishEntry(p)?.site;
+    const key = site !== undefined && !sameAddress(location.href, site) ? keyFor(siteKeys, site) : undefined;
     if (p === undefined || v === undefined || site === undefined || key === undefined || ui.publishing === true) return;
     const photos = p.photos.map((ph) => ph.blob);
     if (photos.some((b) => b === undefined)) return;
@@ -1683,7 +1716,7 @@ export async function startApp(
   /** Story W2: what will be committed, or what's wrong with it. `as`: the folder and date of a preview
    * brought back (story W13), which may already be on GitHub. */
   function makePreview(p: PublishUi, as?: { dir: string; date: string }): NonNullable<PublishUi["preview"]> | string | undefined {
-    const site = state.site;
+    const site = publishEntry(p)?.site; // W20: the site this post goes to
     const about = postAbout(p);
     if (site === undefined || about === undefined) return undefined;
     if (p.photos.some((ph) => ph.blob === undefined)) return "Some of this post's photos aren't on this device. Import them, or remove them from the post.";
@@ -1701,14 +1734,15 @@ export async function startApp(
     const now = new Date();
     const date = as?.date ?? localIso(now);
     const dir = as?.dir ?? postDir(now, c.draft.title, new Set(state.posts.map((x) => x.dir)));
-    const markdown = postMarkdown(c.draft, date, state.postAuthor);
+    const author = publishEntry(p)?.author;
+    const markdown = postMarkdown(c.draft, date, author);
     const fits = fitsInLink(site, dir, markdown);
     const photos = c.draft.images ?? [];
     return {
       dir,
       date,
       markdown,
-      ...(state.postAuthor !== undefined ? { author: state.postAuthor } : {}),
+      ...(author !== undefined ? { author } : {}),
       url: newFileUrl(site, dir, markdown, fits),
       fits,
       title: c.draft.title,
@@ -1956,6 +1990,8 @@ export async function startApp(
       return typeof v === "string" ? v : "";
     };
     p.fields = { title: val("title"), tags: val("tags"), video: val("video"), notes: val("notes") };
+    // W20: the site picked, when there's a choice.
+    if (state.sites.some((s) => s.slot === val("site"))) p.slot = val("site");
     // By photo, not by place: one may have just been removed.
     for (const el of form.querySelectorAll<HTMLInputElement>("input[data-photo]")) {
       const ph = p.photos.find((x) => x.id === el.dataset["photo"]);
@@ -2861,7 +2897,7 @@ export async function startApp(
       case "publish-done": {
         const p = ui.publish;
         const v = p?.preview;
-        const site = state.site;
+        const site = publishEntry(p)?.site;
         if (p === undefined || v === undefined || site === undefined) break;
         recordPublished(p, v, `Recorded. Your post will be at ${postUrl(site, v.dir)} in a minute or two.`);
         break;
@@ -2896,8 +2932,12 @@ export async function startApp(
         root.querySelector<HTMLElement>('[data-action="key-open"]')?.focus();
         break;
       case "key-forget":
-        dropKey(SITE_KEY);
-        siteKey = undefined;
+        {
+          const site = workingEntry()?.site;
+          if (site !== undefined) siteKeys = withKey(siteKeys, site);
+          if (siteKeys.length > 0) writeKey(SITE_KEY, JSON.stringify(siteKeys));
+          else dropKey(SITE_KEY);
+        }
         if (ui.publish !== undefined) ui.publish.error = ""; // what was said about the key no longer applies
         say("This device's key is forgotten. Delete it on GitHub too, if you won't use it elsewhere.");
         break;
@@ -2942,6 +2982,11 @@ export async function startApp(
         } else if (step === "back") {
           ui.guide = { ...d, at: Math.max(0, d.at - 1), error: "" };
           render();
+        } else if (d.id === "site" && (step === "change" || step === "add")) {
+          // W20 (ADR-0055): changing a site picks up at naming it; adding one starts from the top.
+          const slot = step === "add" ? newSlot(state.sites) : (target.dataset["slot"] ?? FIRST_SLOT);
+          ui.guide = { ...d, choose: false, slot, at: step === "add" ? 0 : d.steps.indexOf("settings"), error: "" };
+          render();
         } else if (step === "next") {
           ui.guide = { ...d, at: Math.min(d.steps.length - 1, d.at + 1), error: "" };
           render();
@@ -2951,8 +2996,9 @@ export async function startApp(
           backdrop?.open();
         } else if (step === "finish" && d.id === "site") {
           // Story O11: done is the address in the log (W1), so there's nothing to store here.
+          const done = guideEntry();
           delete ui.guide;
-          say(state.site !== undefined ? `Your public site: done. It's at ${pagesUrl(state.site)}` : "Your public site: done.");
+          say(done !== undefined ? `Your public site: done. It's at ${pagesUrl(done.site)}` : "Your public site: done.");
         } else if (step === "finish") {
           delete ui.guide;
           saveWhatNext({ ...whatNextSettings, done: [...new Set([...whatNextSettings.done, "device" as const])] });
@@ -3115,7 +3161,7 @@ export async function startApp(
 
     if (kind === "sitekey") {
       // Story W11 (ADR-0046): checked with GitHub before it's kept, and kept on this device only.
-      const site = state.site;
+      const site = workingEntry()?.site;
       // Open under a post's preview, or always on O11's last step.
       if (site === undefined || ui.keyForm?.busy === true || sameAddress(location.href, site)) return;
       const k = parseKey(str("key"));
@@ -3128,8 +3174,8 @@ export async function startApp(
       render();
       void checkKey(site, k.key).then(
         (name) => {
-          siteKey = { repo: repoName(site), key: k.key };
-          writeKey(SITE_KEY, JSON.stringify(siteKey));
+          siteKeys = withKey(siteKeys, site, k.key);
+          writeKey(SITE_KEY, JSON.stringify(siteKeys));
           delete ui.keyForm;
           say(`Key saved. It reaches ${name}, and Publish is one tap on this device now.`);
         },
@@ -3158,11 +3204,23 @@ export async function startApp(
         render();
         return;
       }
-      ui.guide = { ...g, at: g.steps.indexOf("settings"), error: "" };
+      // W20 (ADR-0055): the slot being changed or added; the first site's events keep their old shape.
+      const slot = g.slot ?? FIRST_SLOT;
+      if (state.sites.some((s) => s.slot !== slot && sameSite(s.site, site))) {
+        ui.guide = { ...g, error: "That's already one of your sites." };
+        render();
+        return;
+      }
+      ui.guide = { ...g, slot, at: g.steps.indexOf("settings"), error: "" };
       ui.status = `Your site's repo is ${site.owner}/${site.repo}.${author !== undefined ? ` Your posts are signed ${author}.` : ""}`;
       ui.statusError = false;
       // ADR-0054: your name rides on the same event as the address.
-      void dispatch({ kind: "site-set", repo: `https://github.com/${site.owner}/${site.repo}`, ...(author !== undefined ? { author } : {}) });
+      void dispatch({
+        kind: "site-set",
+        repo: `https://github.com/${site.owner}/${site.repo}`,
+        ...(author !== undefined ? { author } : {}),
+        ...(slot !== FIRST_SLOT ? { slot } : {}),
+      });
       return;
     }
 

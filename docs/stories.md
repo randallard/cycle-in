@@ -1421,7 +1421,7 @@ anything.*
   ([ADR-0054](adr/0054-your-name-for-posts-rides-on-the-site-set-event.md)). It shows in the
   **byline and feed entries**; a page per author waits for a later story.
 
-### W20. More than one site in one cycle-in: Proposed 2026-12-20
+### W20. More than one site in one cycle-in: Built 2026-12-20
 *As someone with a site of my own and one shared, I want to publish to either from one cycle-in.*
 - Today there's one site (`site-set`, the last one wins).
 - **Each site is named** in the log, with its own address, and each device's key is per site (W11
@@ -1430,6 +1430,13 @@ anything.*
 - Posts already record their folder. They'd record their site too, so W17's details and each item's
   *on your site* list know where each one lives.
 - **Order:** W19, then W20, then W18's quick start, which uses both.
+- **Shaped 2026-12-20,** Ryan's choices from menus: add one by running **Start your public site
+  again**; a **choice in the publish form**, starting on the site the item last went to; each site
+  is called by **its repo's name**. The log's shape is
+  [ADR-0055](adr/0055-more-than-one-site-each-in-a-slot-of-the-site-set-event.md).
+- **Built 2026-12-20** (journal 14): Start your public site, with a site, asks *Change …* or *Add
+  another site*; the publish form's **Site** choice shows only with two or more; each post records
+  its site, and lists say which; this device keeps a key per site.
 
 ## Epic J: just for me
 
