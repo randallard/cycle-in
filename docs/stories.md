@@ -803,6 +803,28 @@ don't end up with a category for every task.*
 - **Quick starts:** the core QuickStart (O2, O3) and start an effort (O9), whose first task goes in
   the effort itself.
 
+### O15. A page that says where your things are kept: Proposed 2026-12-20
+*As someone new, I want to know that what I put in cycle-in stays mine, before I trust it with my
+days.*
+- Ryan, 2026-12-20: *"making sure it's clear to people that none of the general tasks go into the
+  cloud at all only on their browser storage and into the backup files that they have complete
+  control over - maybe that deserves its own page that opens from a link in the quick start and
+  from the footer"*.
+- **A page of its own**, opened from a link in the QuickStart's welcome and from every page's footer.
+- **What it says, plainly:** your items, check-ins, times and notes are kept only in this browser,
+  and in the backup files you make, which go where you send them. There's no cycle-in server and no
+  account (ADR-0043).
+- **And, just as plainly, what does leave**, each only when you ask, so the page is honest:
+  - a post you publish goes to your public site, which anyone can read (W2);
+  - with a key, this device talks to GitHub directly to publish, and asks GitHub how a post's build
+    went (W11, W17);
+  - a background photo search asks Openverse, and a photo from a web address is fetched from there
+    (M-stories);
+  - a backup by email goes through your own mail app.
+- **To check while building:** every place cycle-in reaches the network
+  (`src/shell/github.ts`, `openverse.ts`, `images.ts`), so the page lists exactly those. A test could
+  keep the two in step: a new kind of fetch fails it until the page says so.
+
 ## Epic P: work through a piece over weeks, section by section (cello)
 Ryan, 2026-12-13: *"a flow where i find a video i want to start either in an existing skill or a new
 skill and i can start a branching video for it and go back and forth as i progress through the
@@ -1531,6 +1553,20 @@ see what's been done.*
   3. **The sitter's side.** They may not have a cycle-in. They'd need a way in that's as short as a
      link: the chores, Done, and nothing else.
   4. **Afterwards.** When the stay ends, what you keep: their check-ins in your log, under their name.
+
+### S2. Share chores or items with your partner, privately: Proposed 2026-12-20, an idea to shape
+*As Ryan, I want my partner and me to share some chores or items in cycle-in, without posting them on
+a public site.*
+- Ryan, 2026-12-20: *"S2 maybe is sharing chores or items with my partner without having to post them
+  on a public website"*.
+- **Unlike W18's shared site,** nothing is public. Unlike S1, it's ongoing between two people who
+  both use cycle-in, not a hand-over to a sitter.
+- **Shares S1's questions**, so they may be shaped together: what's shared (a category or chosen
+  items, never the rest), how each side hears of the other's check-ins (a file sent back and forth,
+  or a private repo in an organization both belong to with a key each, as W18 set up, or live sync,
+  which is Epic H), and whose name is on each check-in.
+- **Must keep O15's promise:** whatever leaves the device for a partner is only what was chosen to
+  share, and the page says where it goes.
 
 ## Epic H: beyond a static site, hosted or an app
 Ryan, 2026-12-16: *"maybe add 'reminders that push when phone is locked' to future iteration - maybe a
