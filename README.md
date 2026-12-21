@@ -51,7 +51,7 @@ The list items are called **time-options**. Most of this is built; what isn't sa
   stays readable, a different one each day. *(built)*
 - **Fix and undo:** a logged entry can be corrected or removed, and the last Done undone. *(built)*
 - **Your public site:** a site of your own on GitHub Pages, from the
-  [cycle-in-site](https://github.com/randallard/cycle-in-site) template, its address kept in your
+  [cycle-in-site](https://github.com/rk-cycle-in/cycle-in-site) template, its address kept in your
   log; cycle-in holds no password or key for it. *(built)* Publishing posts to it comes next.
 - Time-options can come from three places: **imported from
   [branching-video](https://github.com/randallard/branching-video)** — pick a video's
@@ -76,7 +76,7 @@ template. An AI research partner works it through with you, peer-reviewed source
 research ends in decisions with skills and tasks to bring back here.
 
 **Start with research-kit's [walkthrough](https://github.com/randallard/research-kit/blob/main/docs/walkthrough.md).** Its section 0 shows how
-cycle-in, your [public site](https://github.com/randallard/cycle-in-site) and research sites fit
+cycle-in, your [public site](https://github.com/rk-cycle-in/cycle-in-site) and research sites fit
 together, and the path between them. research-kit is new and still being verified:
 [issues and pull requests are welcome](https://github.com/randallard/research-kit/blob/main/CONTRIBUTING.md).
 

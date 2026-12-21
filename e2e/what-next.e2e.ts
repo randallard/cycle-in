@@ -204,7 +204,7 @@ test("start your public site: the template, Pages, the address into the log, sit
   await choose(page, "Next");
   await expect(heading(page)).toHaveText("Make your site's repo");
   const template = card(page).getByRole("link", { name: "Open the template on GitHub" });
-  await expect(template).toHaveAttribute("href", "https://github.com/new?template_owner=randallard&template_name=cycle-in-site");
+  await expect(template).toHaveAttribute("href", "https://github.com/new?template_owner=rk-cycle-in&template_name=cycle-in-site");
   await expect(template).toHaveAttribute("target", "_blank");
   await expect(card(page)).toContainText("Any name will do for now");
   await noViolations(page);

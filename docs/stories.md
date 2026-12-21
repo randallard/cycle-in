@@ -1343,7 +1343,7 @@ what I was thinking.*
 switches to it when it's ready. W9 lands with W4; W8's banners after W4, its ad service once there's
 a custom domain and enough posts.
 
-### W16. A site gets the template's later fixes by itself: Proposed 2026-12-20
+### W16. A site gets the template's later fixes by itself: Accepted 2026-12-20 (cycle-in-site's [ADR-0015](https://github.com/rk-cycle-in/cycle-in-site/blob/main/docs/adr/0015-a-site-builds-with-this-repos-action-at-a-major-tag.md), Accepted)
 *As someone with a cycle-in site, I want the template's fixes to reach my site without my doing
 anything.*
 - From the phone run (finding 11): copies of `cycle-in-site` never get its later fixes. "Use this
@@ -1364,6 +1364,10 @@ anything.*
      and `posts/`.
   3. Where the template's own development lives (tests, docs, ADRs), apart from what a site gets.
 - **Quick starts:** O11's *Make your site's repo* follows, and says the site keeps itself up to date.
+- **Decided 2026-12-20** (Ryan, from menus; cycle-in-site's ADR-0015): cycle-in-site is an **action**
+  the site's workflow calls to build, and the site's own workflow deploys; sites use **`@v1`**; and
+  cycle-in-site lives in **`rk-cycle-in`**, with a small `cycle-in-site-starter` template for new
+  sites. **Moved the same day:** `rk-cycle-in/cycle-in-site`, and cycle-in's template link follows.
 
 ### W17. A published post's details: its build, and the post: Built 2026-12-20 on `post-details`, passed by Ryan
 *As someone who has just published, I want to see that it's on its way, and get to it once it's up.*
