@@ -1407,7 +1407,7 @@ anything.*
   it, so no address changes.
 - **Needs W19** so posts say who wrote them.
 
-### W19. Each post says who wrote it: Proposed 2026-12-20
+### W19. Each post says who wrote it: Built 2026-12-20
 *As someone sharing a site, I want each post to carry its own author.*
 - Today every page is signed with `site.yaml`'s one `author`.
 - **Your name in cycle-in**, kept in your log so every device knows it, goes into each post as
@@ -1415,6 +1415,11 @@ anything.*
   `site.yaml`'s for posts without one.
 - **Changes the post format** (cycle-in-site's ADR-0012: a versioned header), so it needs its own ADR
   there. With W16, every site on `v1` gets it at once, and must still build older posts.
+- **Built 2026-12-20,** Ryan's choices from menus: `format: 2` adds an optional `author`
+  (cycle-in-site's ADR-0016, released as `v1.1.0`); cycle-in writes it **only once you've set your
+  name**, which sits **with your site's settings** (O11's address step) and rides on `site-set`
+  ([ADR-0054](adr/0054-your-name-for-posts-rides-on-the-site-set-event.md)). It shows in the
+  **byline and feed entries**; a page per author waits for a later story.
 
 ### W20. More than one site in one cycle-in: Proposed 2026-12-20
 *As someone with a site of my own and one shared, I want to publish to either from one cycle-in.*
