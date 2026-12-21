@@ -61,6 +61,8 @@ export interface PublishUi {
     dir: string;
     date: string;
     markdown: string;
+    /** Story W19 (ADR-0054): the name it was written with, so a change since rewrites it. */
+    author?: string;
     url: string;
     fits: boolean;
     title: string;

@@ -22,7 +22,7 @@ import { CADENCE_KINDS, isCadenceKind } from "../core/types";
 import { newId } from "../shell/ids";
 import type { Guide, QuickStartId, WhatNextSettings } from "../core/whatnext";
 import { DEVICE_STEPS, POST_STEPS, QUICK_STARTS, SITE_STEPS, parseWhatNext, postCandidates, showWhatNext, whatNext } from "../core/whatnext";
-import { parseSite, pagesUrl, postUrl } from "../core/site";
+import { MAX_AUTHOR, cleanAuthor, parseSite, pagesUrl, postUrl } from "../core/site";
 import { guideHtml, whatNextHtml, type WhatNextPlace } from "./whatnext";
 import { buildHtml, oneAtATimeHtml, photosKey, postDetailHtml, postsHtml, publishHtml, savedHtml, touched, unfinishedHtml, type PublishPhoto, type PublishUi } from "./publish";
 import { parseDraft, serializeDraft } from "../core/postdraft";
@@ -880,6 +880,7 @@ export async function startApp(
         hasPlan: backup !== undefined,
         error: g.error,
         site: state.site,
+        author: state.postAuthor,
         candidates: g.id === "post" ? postCandidates(state) : [],
         ...(key !== undefined ? { key } : {}),
       };
@@ -1562,6 +1563,15 @@ export async function startApp(
   }
 
   function publishForm(p: PublishUi): string {
+    // ADR-0054: the preview is exactly what will be committed, so a name changed since it was
+    // written (here or on another device) is written in afresh, keeping its folder and date.
+    if (p.stage === "preview" && p.preview !== undefined && p.preview.author !== state.postAuthor) {
+      const fresh = makePreview(p, { dir: p.preview.dir, date: p.preview.date });
+      if (typeof fresh === "object") {
+        dropFiles(p);
+        p.preview = fresh;
+      }
+    }
     const about = postAbout(p);
     const onItem = p.itemId !== undefined && itemRoute() === p.itemId;
     return publishHtml(p, state.site, onItem && p.entryId !== undefined ? "this check-in" : about !== undefined ? `“${about.name}”` : "this", publishWays());
@@ -1691,13 +1701,14 @@ export async function startApp(
     const now = new Date();
     const date = as?.date ?? localIso(now);
     const dir = as?.dir ?? postDir(now, c.draft.title, new Set(state.posts.map((x) => x.dir)));
-    const markdown = postMarkdown(c.draft, date);
+    const markdown = postMarkdown(c.draft, date, state.postAuthor);
     const fits = fitsInLink(site, dir, markdown);
     const photos = c.draft.images ?? [];
     return {
       dir,
       date,
       markdown,
+      ...(state.postAuthor !== undefined ? { author: state.postAuthor } : {}),
       url: newFileUrl(site, dir, markdown, fits),
       fits,
       title: c.draft.title,
@@ -3140,10 +3151,18 @@ export async function startApp(
         render();
         return;
       }
+      const authorText = str("author").trim();
+      const author = cleanAuthor(authorText);
+      if (authorText !== "" && author === undefined) {
+        ui.guide = { ...g, error: `Your name on posts is at most ${String(MAX_AUTHOR)} characters.` };
+        render();
+        return;
+      }
       ui.guide = { ...g, at: g.steps.indexOf("settings"), error: "" };
-      ui.status = `Your site's repo is ${site.owner}/${site.repo}.`;
+      ui.status = `Your site's repo is ${site.owner}/${site.repo}.${author !== undefined ? ` Your posts are signed ${author}.` : ""}`;
       ui.statusError = false;
-      void dispatch({ kind: "site-set", repo: `https://github.com/${site.owner}/${site.repo}` });
+      // ADR-0054: your name rides on the same event as the address.
+      void dispatch({ kind: "site-set", repo: `https://github.com/${site.owner}/${site.repo}`, ...(author !== undefined ? { author } : {}) });
       return;
     }
 

@@ -7,7 +7,7 @@ import { emptyState } from "./types";
 import { dayKey } from "./time";
 import { isWebLink } from "./checkin";
 import { buildCategories, currentName, type CategoryEvent } from "./categories";
-import { siteFrom } from "./site";
+import { authorFrom, siteFrom } from "./site";
 
 /** Fold an event *set* into state (ADR-0003). Deduplicates by event id, sorts
  * by (at, id), applies retractions, then folds — so the result depends only on
@@ -51,7 +51,7 @@ export function reduce(events: readonly CycleEvent[]): State {
   const removed = new Set<string>();
   const unknownKinds = new Set<string>();
   const categoryEvents: CategoryEvent[] = [];
-  const siteRepos: (string | undefined)[] = [];
+  const siteSets: { repo: string | undefined; author?: unknown }[] = [];
 
   for (const e of ordered) {
     switch (e.kind) {
@@ -283,7 +283,7 @@ export function reduce(events: readonly CycleEvent[]): State {
         break; // folded together below (ADR-0051)
       case "site-set": {
         const repo: unknown = e.repo;
-        if (repo === undefined || typeof repo === "string") siteRepos.push(repo);
+        if (repo === undefined || typeof repo === "string") siteSets.push({ repo, author: e.author });
         break;
       }
       case "event-retracted":
@@ -307,8 +307,10 @@ export function reduce(events: readonly CycleEvent[]): State {
   const { savedPosts, droppedPostPhotos } = foldSavedPosts(ordered);
   state.savedPosts = savedPosts;
   state.droppedPostPhotos = droppedPostPhotos;
-  const site = siteFrom(siteRepos);
+  const site = siteFrom(siteSets.map((x) => x.repo));
   if (site !== undefined) state.site = site;
+  const postAuthor = authorFrom(siteSets);
+  if (postAuthor !== undefined) state.postAuthor = postAuthor;
   if (Object.keys(state.categories.alias).length > 0) {
     for (const it of Object.values(state.items)) it.category = currentName(state.categories, it.category);
     for (const l of [...state.logEntries, ...state.removedEntries]) l.category = currentName(state.categories, l.category);

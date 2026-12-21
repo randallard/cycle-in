@@ -1,6 +1,6 @@
 // Story O8's What next? card, and story O10's quick start for moving to another device (pure HTML).
 import type { Site } from "../core/site";
-import { actionsUrl, buildUrl, pagesUrl, repoUrl, settingsUrl, templateUrl } from "../core/site";
+import { MAX_AUTHOR, actionsUrl, buildUrl, pagesUrl, repoUrl, settingsUrl, templateUrl } from "../core/site";
 import type { ItemState } from "../core/types";
 import type { DeviceStep, PostStep, SiteStep, WhatNextEntry } from "../core/whatnext";
 import { SAME_ADDRESS, keyFormHtml, type KeyOpts } from "./sitekey";
@@ -47,6 +47,8 @@ export interface DeviceOpts {
   readonly error: string;
   /** Story O11: the site already in the log (W1). */
   readonly site?: Site | undefined;
+  /** Story W19 (ADR-0054): your name for posts, already in the log. */
+  readonly author?: string | undefined;
   /** Story O13: the items offered for a first post. */
   readonly candidates?: readonly ItemState[];
   /** Story W11: this device's key, for O11's last step and O13. */
@@ -93,6 +95,8 @@ function siteInner(step: SiteStep, opts: DeviceOpts): string {
         <p>From your browser's address bar on GitHub, like <b>https://github.com/you/my-cycle-in</b>. It's kept in your cycle-in, so every device you use knows it.</p>
         <form data-form="site" class="qs-form">
           <label>Repo address <input type="url" name="repo" value="${esc(s !== undefined ? repoUrl(s) : "")}" placeholder="e.g. https://github.com/you/my-cycle-in" autocomplete="off" /></label>
+          <label>Your name on posts <small>(optional)</small> <input type="text" name="author" value="${esc(opts.author ?? "")}" maxlength="${String(MAX_AUTHOR)}" autocomplete="name" /></label>
+          <p class="qs-hint">For a site you share: each post you publish is signed with it. Leave it empty and your posts are signed with the name in your site's settings.</p>
           <p class="qs-actions"><button class="do primary" type="submit">Save</button></p>
         </form>`;
     case "settings":

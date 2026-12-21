@@ -22,7 +22,7 @@ async function addItem(page: Page): Promise<void> {
 }
 
 /** W1's address, through O11's address step. */
-async function setSite(page: Page): Promise<void> {
+async function setSite(page: Page, author = ""): Promise<void> {
   await page.locator(".top nav").getByRole("button", { name: "What next?" }).click();
   await page.getByRole("button", { name: /Start your public site/ }).click();
   const card = page.locator(".qs-card");
@@ -30,6 +30,7 @@ async function setSite(page: Page): Promise<void> {
   await card.getByRole("button", { name: "Done, next" }).click();
   await card.getByRole("button", { name: "Done, next" }).click();
   await card.getByLabel("Repo address").fill("https://github.com/someone/my-cycle-in");
+  if (author !== "") await card.getByLabel("Your name on posts").fill(author);
   await card.getByRole("button", { name: "Save" }).click();
   await page.locator(".quickstart nav").getByRole("button", { name: "Close" }).click();
 }
@@ -53,6 +54,36 @@ test("with no site yet, a post can be saved, and the form offers to start one", 
   await noViolations(page);
   await pub(page).getByRole("button", { name: "Start your public site" }).click();
   await expect(page.locator(".qs-card").getByRole("heading").first()).toHaveText("Start your public site");
+});
+
+test("with your name beside the site's address, a post is format 2 and signed with it (W19)", async ({ page }) => {
+  await setSite(page, "  Sam   Partner ");
+  await page.getByRole("link", { name: "Cello" }).click();
+  await page.getByRole("button", { name: "Create a post…" }).click();
+  await pub(page).getByRole("button", { name: "Preview" }).click();
+  const file = await pub(page).locator(".pub-file pre").textContent();
+  expect(file).toMatch(/^---\nformat: 2\nauthor: "Sam Partner"\ntitle: "Cello"\n/);
+  // It's kept: the address step shows it again, and an empty field takes it off.
+  await page.getByRole("link", { name: "← board" }).click();
+  await page.locator(".top nav").getByRole("button", { name: "What next?" }).click();
+  // Left at naming the site, it picks up there; Back is the address step.
+  await page.getByRole("button", { name: /Start your public site/ }).click();
+  const card = page.locator(".qs-card");
+  await expect(card.getByRole("heading").first()).toHaveText("Name your site");
+  await page.locator(".quickstart nav").getByRole("button", { name: "← Back" }).click();
+  await expect(card.getByLabel("Your name on posts")).toHaveValue("Sam Partner");
+  await noViolations(page);
+  await card.getByLabel("Your name on posts").fill("x".repeat(81));
+  await expect(card.getByLabel("Your name on posts")).toHaveValue("x".repeat(80));
+  await card.getByLabel("Your name on posts").fill("");
+  await card.getByRole("button", { name: "Save" }).click();
+  await page.locator(".quickstart nav").getByRole("button", { name: "Close" }).click();
+  await page.getByRole("link", { name: "Cello" }).click();
+  await page.getByRole("button", { name: "Create a post…" }).click();
+  // The unfinished post opens at its preview, written afresh: no name now, so format 1.
+  await page.getByRole("button", { name: "Continue that one" }).click();
+  await expect(pub(page).getByRole("heading")).toHaveText("This is what will be public");
+  expect(await pub(page).locator(".pub-file pre").textContent()).toMatch(/^---\nformat: 1\ntitle: "Cello"\n/);
 });
 
 test("publish an item: the preview, GitHub's editor holding that file, and the post recorded once committed", async ({ page }) => {

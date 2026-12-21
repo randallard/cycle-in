@@ -60,6 +60,27 @@ export const buildUrl = (s: Site): string => `${repoUrl(s)}/actions/workflows/ci
 export const templateUrl = (): string =>
   `https://github.com/new?template_owner=${SITE_TEMPLATE.owner}&template_name=${SITE_TEMPLATE.repo}`;
 
+/** Story W19 (ADR-0054): the longest name a post is signed with. */
+export const MAX_AUTHOR = 80;
+
+/** A name to sign posts with, tidied; undefined when there's none, or it's too long. */
+export function cleanAuthor(a: unknown): string | undefined {
+  if (typeof a !== "string") return undefined;
+  const t = a.trim().replace(/\s+/g, " ");
+  return t === "" || t.length > MAX_AUTHOR ? undefined : t;
+}
+
+/** Your name for posts (ADR-0054), from the same `site-set` events in order: the one that set the
+ * site, so a bad address is skipped and clearing the site clears it. */
+export function authorFrom(sets: readonly { readonly repo: string | undefined; readonly author?: unknown }[]): string | undefined {
+  let author: string | undefined;
+  for (const s of sets) {
+    if (s.repo === undefined) author = undefined;
+    else if (parseSite(s.repo) !== undefined) author = cleanAuthor(s.author);
+  }
+  return author;
+}
+
 /** The site from its events, already in `(at, id)` order: the last good `site-set` wins, and one with
  * no repo clears it. A bad address is skipped. */
 export function siteFrom(repos: readonly (string | undefined)[]): Site | undefined {
