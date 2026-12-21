@@ -49,6 +49,8 @@ export interface DeviceOpts {
   readonly site?: Site | undefined;
   /** Story W19 (ADR-0054): your name for posts, already in the log. */
   readonly author?: string | undefined;
+  /** Story W20 (ADR-0055): your sites, when O11 asks whether to change one or add another. */
+  readonly choose?: readonly { readonly slot: string; readonly site: Site }[];
   /** Story O13: the items offered for a first post. */
   readonly candidates?: readonly ItemState[];
   /** Story W11: this device's key, for O11's last step and O13. */
@@ -183,13 +185,24 @@ function postKeyOffer(opts: DeviceOpts): string {
   return `<div class="pub-keyform" role="group" aria-label="Add a key">${keyFormHtml(s, k.form, `<button type="button" class="do" data-action="key-cancel">Cancel</button>`)}</div>`;
 }
 
+/** Story W20 (ADR-0055): O11 again, with a site already: change one, or add another. */
+function chooseSiteHtml(sites: readonly { readonly slot: string; readonly site: Site }[]): string {
+  const change = sites
+    .map((s) => `<button type="button" class="do" data-action="guide" data-step="change" data-slot="${esc(s.slot)}">Change ${esc(s.site.repo)}</button>`)
+    .join("");
+  return `
+        <h2>Your public ${sites.length === 1 ? "site" : "sites"}</h2>
+        <p>Change ${sites.length === 1 ? "your site's" : "a site's"} address or your name on its posts, or add another site, such as one you share.</p>
+        <p class="qs-actions">${change}${qbtn("add", "Add another site", true)}</p>`;
+}
+
 /** One step of a guided quick start (O10, O11, O13), in the QuickStart's frame. */
 export function guideHtml(
   g: { id: "device"; step: DeviceStep } | { id: "site"; step: SiteStep } | { id: "post"; step: PostStep },
   first: boolean,
   opts: DeviceOpts
 ): string {
-  const inner = g.id === "site" ? siteInner(g.step, opts) : g.id === "post" ? postInner(g.step, opts) : deviceInner(g.step, opts);
+  const inner = g.id === "site" && opts.choose !== undefined ? chooseSiteHtml(opts.choose) : g.id === "site" ? siteInner(g.step, opts) : g.id === "post" ? postInner(g.step, opts) : deviceInner(g.step, opts);
   const err = opts.error !== "" ? `<p class="status error" role="alert">${esc(opts.error)}</p>` : "";
   const back = first ? "" : qbtn("back", "← Back");
   return `

@@ -97,7 +97,8 @@ export type CycleEvent = EventBase &
     | { kind: "category-renamed"; from: string; to: string }
     /** Story W1 (ADR-0035): your public site's repo, by its GitHub address. Left out, there's no
      * site. The last one wins. */
-    | { kind: "site-set"; repo?: string; author?: string }
+    | /** ADR-0055: `slot` names one of your sites; without it, the first. */
+      { kind: "site-set"; repo?: string; author?: string; slot?: string }
     /** Story W2 (ADR-0042): a post on the public site, recorded once the person says it's committed.
      * `dir` is its folder under `posts/`, `item` its item slug on the site; `entryId` is the check-in
      * it was made from, if any. */
@@ -106,7 +107,9 @@ export type CycleEvent = EventBase &
         /** The saved post it was (ADR-0051), which publishing ends. */
         postId?: string;
         /** Story W11 (ADR-0046): the commit cycle-in made with this device's key. */
-        commit?: string }
+        commit?: string;
+        /** Story W20 (ADR-0055): the site's repo address; without it, the first site. */
+        site?: string }
     /** Story W10 (ADR-0051): a post kept for later, or never published. Saved again, it has the same
      * `postId`, and the latest is the post. Photos are ids: the pictures are never in the log. */
     | {

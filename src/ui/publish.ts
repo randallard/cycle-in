@@ -2,7 +2,7 @@
 // a preview of exactly what goes public, then GitHub's editor holding the post; cycle-in records it
 // once you say it's committed. Pure HTML.
 import type { PublishedPost, SavedPost } from "../core/types";
-import type { Site } from "../core/site";
+import type { Site, SiteEntry } from "../core/site";
 import { actionsUrl, postUrl } from "../core/site";
 import { commitUrl, type Build } from "../core/postbuild";
 import { SAME_ADDRESS, keyFormHtml } from "./sitekey";
@@ -46,6 +46,8 @@ export interface PublishUi {
   /** Story W10: asking "Delete this saved post?", or saving it now. */
   askDelete?: boolean;
   saving?: boolean;
+  /** Story W20 (ADR-0055): the site picked in the form; without one, the item's last or the first. */
+  slot?: string;
   /** What it's about: an item, or (ADR-0049) a category. */
   itemId?: string;
   category?: string;
@@ -149,7 +151,19 @@ export interface PublishWays {
   keyForm?: { error: string; busy: boolean };
 }
 
-export function publishHtml(p: PublishUi, site: Site | undefined, what: string, ways: PublishWays = { addKey: "can" }): string {
+/** Story W20 (ADR-0055): the choice of site, shown only with more than one. */
+export interface SiteChoice {
+  readonly all: readonly SiteEntry[];
+  readonly slot: string;
+}
+
+function siteChoiceHtml(c: SiteChoice | undefined): string {
+  if (c === undefined) return "";
+  const opts = c.all.map((s) => `<option value="${esc(s.slot)}"${s.slot === c.slot ? " selected" : ""}>${esc(s.site.repo)}</option>`).join("");
+  return `<label>Site <select name="site">${opts}</select></label>`;
+}
+
+export function publishHtml(p: PublishUi, site: Site | undefined, what: string, ways: PublishWays = { addKey: "can" }, sites?: SiteChoice): string {
   const err = p.error !== "" ? `<p class="status error" role="alert">${esc(p.error)}</p>` : "";
   if (site === undefined || p.stage === "edit" || p.preview === undefined) {
     const f = p.fields;
@@ -174,6 +188,7 @@ export function publishHtml(p: PublishUi, site: Site | undefined, what: string, 
         <header><h2 id="pub-title">Post about ${esc(what)}</h2></header>
         <p class="sub">${hint}</p>
         <form data-form="publish" data-key="${esc(p.key)}" class="pub-form">
+          ${siteChoiceHtml(sites)}
           <label>Title <input type="text" name="title" maxlength="${String(MAX_TITLE)}" value="${esc(f.title)}" required /></label>
           <label>Tags <input type="text" name="tags" value="${esc(f.tags)}" placeholder="comma, separated (optional)" /></label>
           <label>Video <input type="url" name="video" value="${esc(f.video)}" placeholder="https://… (optional)" /></label>
@@ -349,15 +364,18 @@ export function savedHtml(posts: readonly SavedPost[], aboutOf?: (p: SavedPost) 
 }
 
 /** The item's posts, newest first, each linking to its page on the site. */
-export function postsHtml(posts: readonly PublishedPost[], site: Site | undefined): string {
+/** Each post's link and details go to the site it went to (W20); with more than one, it's named. */
+export function postsHtml(posts: readonly PublishedPost[], siteOf: (p: PublishedPost) => Site | undefined, named = false): string {
   if (posts.length === 0) return "";
   const rows = [...posts]
     .reverse()
     .map((p) => {
       const when = p.at.slice(0, 10);
+      const site = siteOf(p);
       const title = site !== undefined ? `<a href="${esc(postUrl(site, p.dir))}" target="_blank" rel="noopener noreferrer">${esc(p.title)}</a>` : esc(p.title);
       const more = site !== undefined ? ` <button type="button" class="do small" data-action="post-detail" data-dir="${esc(p.dir)}" aria-label="Details of ${esc(p.title)}, ${esc(when)}">Details</button>` : "";
-      return `<li><span class="when mono">${esc(when)}</span> ${title}${more}</li>`;
+      const on = named && site !== undefined ? ` <small class="sub">on ${esc(site.repo)}</small>` : "";
+      return `<li><span class="when mono">${esc(when)}</span> ${title}${on}${more}</li>`;
     })
     .join("");
   return `

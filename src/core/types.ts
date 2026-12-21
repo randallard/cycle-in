@@ -1,5 +1,5 @@
 import { emptyCategories, type Categories } from "./categories";
-import type { Site } from "./site";
+import type { Site, SiteEntry } from "./site";
 
 /** Story W2: a post on the public site, from its `post-published` event. */
 export interface PublishedPost {
@@ -14,6 +14,8 @@ export interface PublishedPost {
   at: string;
   /** Story W11: the commit cycle-in made with this device's key, for the post's build. */
   commit?: string;
+  /** Story W20 (ADR-0055): the site's repo address; absent, the first site. */
+  site?: string;
 }
 /** Story W10 (ADR-0051): a post saved, not published, from its latest `post-saved` event. */
 export interface SavedPost {
@@ -154,6 +156,8 @@ export interface State {
   categories: Categories;
   /** Story W1 (ADR-0035): your public site's repo, if you've started one. */
   site?: Site;
+  /** Story W20 (ADR-0055): all your sites, the first being `site`. */
+  sites: SiteEntry[];
   /** Story W19 (ADR-0054): your name, to sign your posts with; none signs them with the site's. */
   postAuthor?: string;
   /** Story W2 (ADR-0042): posts published, oldest first. */
@@ -175,6 +179,7 @@ export function emptyState(): State {
     bumps: [],
     dismissals: [],
     categories: emptyCategories(),
+    sites: [],
     posts: [],
     savedPosts: [],
     droppedPostPhotos: [],

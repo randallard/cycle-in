@@ -23,22 +23,37 @@ export function parseKey(text: string): { ok: true; key: string } | { ok: false;
   return { ok: true, key };
 }
 
-export function parseStoredKey(text: string | undefined): SiteKey | undefined {
-  if (text === undefined) return undefined;
+function oneKey(v: unknown): SiteKey | undefined {
+  if (typeof v !== "object" || v === null) return undefined;
+  const repo: unknown = Reflect.get(v, "repo");
+  const key: unknown = Reflect.get(v, "key");
+  return typeof repo === "string" && typeof key === "string" && FINE.test(key) ? { repo, key } : undefined;
+}
+
+/** This device's keys, one per site (W20, ADR-0055). One stored before W20, as a single key, reads as
+ * a list of one. */
+export function parseStoredKeys(text: string | undefined): SiteKey[] {
+  if (text === undefined) return [];
   try {
     const v: unknown = JSON.parse(text);
-    if (typeof v !== "object" || v === null) return undefined;
-    const repo: unknown = Reflect.get(v, "repo");
-    const key: unknown = Reflect.get(v, "key");
-    return typeof repo === "string" && typeof key === "string" && FINE.test(key) ? { repo, key } : undefined;
+    const all: unknown[] = Array.isArray(v) ? v : [v];
+    return all.flatMap((x) => oneKey(x) ?? []);
   } catch {
-    return undefined;
+    return [];
   }
 }
 
-/** The key for this site, if the one stored was saved for it. */
-export function keyFor(stored: SiteKey | undefined, site: Site | undefined): string | undefined {
-  return stored !== undefined && site !== undefined && stored.repo.toLowerCase() === repoName(site).toLowerCase() ? stored.key : undefined;
+const sameRepo = (k: SiteKey, site: Site): boolean => k.repo.toLowerCase() === repoName(site).toLowerCase();
+
+/** The key for this site, if one was saved for it. */
+export function keyFor(stored: readonly SiteKey[], site: Site | undefined): string | undefined {
+  return site !== undefined ? stored.find((k) => sameRepo(k, site))?.key : undefined;
+}
+
+/** The keys with this site's set to `key`, or taken off without one. */
+export function withKey(stored: readonly SiteKey[], site: Site, key?: string): SiteKey[] {
+  const rest = stored.filter((k) => !sameRepo(k, site));
+  return key !== undefined ? [...rest, { repo: repoName(site), key }] : rest;
 }
 
 /** Whether cycle-in runs at the same address as the site's pages, where they'd share its storage and

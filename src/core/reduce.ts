@@ -7,7 +7,7 @@ import { emptyState } from "./types";
 import { dayKey } from "./time";
 import { isWebLink } from "./checkin";
 import { buildCategories, currentName, type CategoryEvent } from "./categories";
-import { authorFrom, siteFrom } from "./site";
+import { parseSite, sitesFrom } from "./site";
 
 /** Fold an event *set* into state (ADR-0003). Deduplicates by event id, sorts
  * by (at, id), applies retractions, then folds — so the result depends only on
@@ -51,7 +51,7 @@ export function reduce(events: readonly CycleEvent[]): State {
   const removed = new Set<string>();
   const unknownKinds = new Set<string>();
   const categoryEvents: CategoryEvent[] = [];
-  const siteSets: { repo: string | undefined; author?: unknown }[] = [];
+  const siteSets: { repo: unknown; author?: unknown; slot?: unknown }[] = [];
 
   for (const e of ordered) {
     switch (e.kind) {
@@ -274,6 +274,7 @@ export function reduce(events: readonly CycleEvent[]): State {
             at: e.at,
             ...(typeof entryId === "string" ? { entryId } : {}),
             ...(isCommit(commit) ? { commit } : {}),
+            ...(typeof e.site === "string" && parseSite(e.site) !== undefined ? { site: e.site } : {}),
           });
         }
         break;
@@ -283,7 +284,7 @@ export function reduce(events: readonly CycleEvent[]): State {
         break; // folded together below (ADR-0051)
       case "site-set": {
         const repo: unknown = e.repo;
-        if (repo === undefined || typeof repo === "string") siteSets.push({ repo, author: e.author });
+        siteSets.push({ repo, author: e.author, slot: e.slot });
         break;
       }
       case "event-retracted":
@@ -307,10 +308,11 @@ export function reduce(events: readonly CycleEvent[]): State {
   const { savedPosts, droppedPostPhotos } = foldSavedPosts(ordered);
   state.savedPosts = savedPosts;
   state.droppedPostPhotos = droppedPostPhotos;
-  const site = siteFrom(siteSets.map((x) => x.repo));
-  if (site !== undefined) state.site = site;
-  const postAuthor = authorFrom(siteSets);
-  if (postAuthor !== undefined) state.postAuthor = postAuthor;
+  // ADR-0055: your sites; `site` and `postAuthor` are the first's, for what has only one.
+  state.sites = sitesFrom(siteSets);
+  const first = state.sites[0];
+  if (first !== undefined) state.site = first.site;
+  if (first?.author !== undefined) state.postAuthor = first.author;
   if (Object.keys(state.categories.alias).length > 0) {
     for (const it of Object.values(state.items)) it.category = currentName(state.categories, it.category);
     for (const l of [...state.logEntries, ...state.removedEntries]) l.category = currentName(state.categories, l.category);

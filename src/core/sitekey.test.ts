@@ -1,6 +1,6 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { keyFor, newKeyUrl, parseKey, parseStoredKey, refusal, sameAddress } from "./sitekey";
+import { keyFor, newKeyUrl, parseKey, parseStoredKeys, refusal, sameAddress, withKey } from "./sitekey";
 
 const site = { owner: "someone", repo: "my-site" };
 const KEY = `github_pat_${"A1b2".repeat(20)}`;
@@ -21,14 +21,28 @@ describe("a pasted key", () => {
   });
 });
 
-describe("the stored key", () => {
-  it("is used only for the site it was saved for", () => {
-    const stored = parseStoredKey(JSON.stringify({ repo: "Someone/My-Site", key: KEY }));
+describe("the stored keys", () => {
+  it("are used only for the site each was saved for; one stored before W20 is a list of one", () => {
+    const stored = parseStoredKeys(JSON.stringify({ repo: "Someone/My-Site", key: KEY }));
     expect(keyFor(stored, site)).toBe(KEY);
     expect(keyFor(stored, { owner: "someone", repo: "other" })).toBeUndefined();
     expect(keyFor(stored, undefined)).toBeUndefined();
-    expect(parseStoredKey("{")).toBeUndefined();
-    expect(parseStoredKey(JSON.stringify({ repo: "a/b", key: "ghp_x" }))).toBeUndefined();
+    expect(parseStoredKeys("{")).toEqual([]);
+    expect(parseStoredKeys(undefined)).toEqual([]);
+    expect(parseStoredKeys(JSON.stringify({ repo: "a/b", key: "ghp_x" }))).toEqual([]);
+  });
+
+  it("keep one per site (W20): saving replaces that site's, and forgetting takes only it off", () => {
+    const other = { owner: "us", repo: "ours" };
+    const OTHER = `${KEY}x`;
+    let keys = withKey(withKey([], site, KEY), other, OTHER);
+    expect(parseStoredKeys(JSON.stringify(keys))).toEqual(keys);
+    expect([keyFor(keys, site), keyFor(keys, other)]).toEqual([KEY, OTHER]);
+    keys = withKey(keys, { owner: "SOMEONE", repo: "my-site" }, OTHER);
+    expect(keys.length).toBe(2);
+    expect(keyFor(keys, site)).toBe(OTHER);
+    keys = withKey(keys, site);
+    expect([keyFor(keys, site), keyFor(keys, other)]).toEqual([undefined, OTHER]);
   });
 });
 

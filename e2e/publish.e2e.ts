@@ -66,9 +66,10 @@ test("with your name beside the site's address, a post is format 2 and signed wi
   // It's kept: the address step shows it again, and an empty field takes it off.
   await page.getByRole("link", { name: "← board" }).click();
   await page.locator(".top nav").getByRole("button", { name: "What next?" }).click();
-  // Left at naming the site, it picks up there; Back is the address step.
+  // With a site already, it asks which (W20); changing it picks up at naming it; Back is the address.
   await page.getByRole("button", { name: /Start your public site/ }).click();
   const card = page.locator(".qs-card");
+  await card.getByRole("button", { name: "Change my-cycle-in" }).click();
   await expect(card.getByRole("heading").first()).toHaveText("Name your site");
   await page.locator(".quickstart nav").getByRole("button", { name: "← Back" }).click();
   await expect(card.getByLabel("Your name on posts")).toHaveValue("Sam Partner");
@@ -84,6 +85,48 @@ test("with your name beside the site's address, a post is format 2 and signed wi
   await page.getByRole("button", { name: "Continue that one" }).click();
   await expect(pub(page).getByRole("heading")).toHaveText("This is what will be public");
   expect(await pub(page).locator(".pub-file pre").textContent()).toMatch(/^---\nformat: 1\ntitle: "Cello"\n/);
+});
+
+test("a second site (W20): added from Start your public site again, picked in the form, and remembered for the item", async ({ page }) => {
+  await setSite(page);
+  // Again, with a site: add another, with your name on it.
+  await page.locator(".top nav").getByRole("button", { name: "What next?" }).click();
+  await page.getByRole("button", { name: /Start your public site/ }).click();
+  const card = page.locator(".qs-card");
+  await card.getByRole("button", { name: "Add another site" }).click();
+  await card.getByRole("button", { name: "Next" }).click();
+  await card.getByRole("button", { name: "Done, next" }).click();
+  await card.getByRole("button", { name: "Done, next" }).click();
+  await expect(card.getByLabel("Repo address")).toHaveValue("");
+  await card.getByLabel("Repo address").fill("https://github.com/someone/my-cycle-in");
+  await card.getByRole("button", { name: "Save" }).click();
+  await expect(card.getByRole("alert")).toHaveText("That's already one of your sites.");
+  await card.getByLabel("Repo address").fill("https://github.com/us/ours");
+  await card.getByLabel("Your name on posts").fill("Sam");
+  await card.getByRole("button", { name: "Save" }).click();
+  await page.locator(".quickstart nav").getByRole("button", { name: "Close" }).click();
+
+  // The form offers both, starting on the first; the second is picked.
+  await page.getByRole("link", { name: "Cello" }).click();
+  await page.getByRole("button", { name: "Create a post…" }).click();
+  await expect(pub(page).getByLabel("Site").locator("option")).toHaveText(["my-cycle-in", "ours"]);
+  await expect(pub(page).getByLabel("Site")).toHaveValue("first");
+  await noViolations(page);
+  await pub(page).getByLabel("Site").selectOption({ label: "ours" });
+  await pub(page).getByRole("button", { name: "Preview" }).click();
+  expect(await pub(page).locator(".pub-file pre").textContent()).toMatch(/^---\nformat: 2\nauthor: "Sam"\n/);
+  const href = await pub(page).getByRole("link", { name: "Open GitHub to commit" }).getAttribute("href");
+  expect(href).toMatch(/^https:\/\/github\.com\/us\/ours\/new\/main\?/);
+  await pub(page).getByRole("button", { name: "I've committed it" }).click();
+  await expect(status(page)).toContainText("https://us.github.io/ours/posts/2026-12-14-cello/");
+  // The post is listed with the site it went to.
+  const posts = page.locator("ul.posts li");
+  await expect(posts).toContainText(["on ours"]);
+  await expect(posts.getByRole("link", { name: "Cello" })).toHaveAttribute("href", "https://us.github.io/ours/posts/2026-12-14-cello/");
+
+  // The item's next post starts on the site its last one went to.
+  await page.getByRole("button", { name: "Create a post…" }).click();
+  await expect(pub(page).getByLabel("Site")).toHaveValue("site-2");
 });
 
 test("publish an item: the preview, GitHub's editor holding that file, and the post recorded once committed", async ({ page }) => {
