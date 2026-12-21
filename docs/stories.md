@@ -1391,7 +1391,7 @@ anything.*
   the address): that page is where **Watch it build** goes, and it's enough. The panel doesn't
   repeat its steps.
 
-### W18. Share your site with a partner: Proposed 2026-12-20
+### W18. Share your site with a partner: Accepted 2026-12-20
 *As Ryan, I want to keep one site with my partner, each of us posting to it from our own cycle-in.*
 - From the phone run (finding 16). Ryan, 2026-12-17: *"say i want to work on a site with my wife or
   partner that could be another QuickStart"*.
@@ -1401,10 +1401,30 @@ anything.*
   another person's. So they'd publish by hand.
 - **The way that works for both** (since W16 a site is just settings and posts): the site lives in a
   free GitHub organization both people belong to. Each makes their own key for it, as W11 has it.
-- **A quick start, *Share your site*** (like O11): make a free organization, start a new site in it
-  from the starter, invite your partner; then on their side, paste the site's address and add their key. **New shared
-  sites only** (Ryan, 2026-12-20): your own site stays where it is, and the quick start doesn't move
-  it, so no address changes.
+- **Organization only** (Ryan, 2026-12-20, after trying one in his own account): a partner can be a
+  collaborator on a site in your account, but can't make a key for it, so they could never publish in
+  one tap. New shared sites only; your own site stays where it is.
+- **The plan, agreed 2026-12-20**
+  ([ADR-0056](adr/0056-a-shared-site-lives-in-an-organization.md),
+  [ADR-0057](adr/0057-a-partner-joins-a-shared-site-from-a-link.md)):
+  - **Your side, *Share a site with someone*,** a quick start of its own in What next?:
+    1. What it is: a new site in a free GitHub organization you both belong to. Each of you publishes in
+       one tap with your own key, and each post is signed with its writer's name (W19).
+    2. Make a free organization (GitHub's page), and type its name into cycle-in. It's in the address:
+       `<org>.github.io/<site>`.
+    3. Make the site from the starter, with GitHub's page opening on the organization as owner.
+    4. Turn on Pages, then paste the repo's address and your name. It's added as another site (W20).
+    5. Name it and start its first build, as O11 does.
+    6. Your key for it, as O11's last step. If GitHub says it's waiting, the step says where to approve
+       it: the organization's *Settings → Personal access tokens → Pending requests*.
+    7. Invite your partner: the organization's People page, where an invite can go to an email
+       address. Then **a ready-made message** with the links filled in, sent with **your phone's
+       Share** (on a computer, a Copy button).
+  - **Their side:** the message's link opens cycle-in at ***Join a shared site***, with the site already
+    filled in. Three short steps: make a GitHub account and join the organization (from GitHub's
+    invitation email), your name on posts, and your own key. Nothing about making a site.
+  - **To check while building:** whether GitHub's new-repo page takes the owner from its link, and
+    whether an organization asks its owner to approve their own key.
 - **Needs W19** so posts say who wrote them.
 
 ### W19. Each post says who wrote it: Built 2026-12-20
