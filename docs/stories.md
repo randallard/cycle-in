@@ -1368,6 +1368,10 @@ anything.*
   the site's workflow calls to build, and the site's own workflow deploys; sites use **`@v1`**; and
   cycle-in-site lives in **`rk-cycle-in`**, with a small `cycle-in-site-starter` template for new
   sites. **Moved the same day:** `rk-cycle-in/cycle-in-site`, and cycle-in's template link follows.
+- **Built 2026-12-20:** the action (cycle-in-site #14), `v1` released with a tag rule (admins only),
+  and `rk-cycle-in/cycle-in-site-starter`, proved live with its own Pages. O11 makes new sites from
+  the starter and says the site keeps itself up to date (passed by Ryan,
+  on `o11-starter`). **Next:** Ryan's site moves over.
 
 ### W17. A published post's details: its build, and the post: Built 2026-12-20 on `post-details`, passed by Ryan
 *As someone who has just published, I want to see that it's on its way, and get to it once it's up.*

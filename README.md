@@ -51,8 +51,10 @@ The list items are called **time-options**. Most of this is built; what isn't sa
   stays readable, a different one each day. *(built)*
 - **Fix and undo:** a logged entry can be corrected or removed, and the last Done undone. *(built)*
 - **Your public site:** a site of your own on GitHub Pages, from the
-  [cycle-in-site](https://github.com/rk-cycle-in/cycle-in-site) template, its address kept in your
-  log; cycle-in holds no password or key for it. *(built)* Publishing posts to it comes next.
+  [cycle-in-site-starter](https://github.com/rk-cycle-in/cycle-in-site-starter) template, its
+  address kept in your log. It's built by [cycle-in-site](https://github.com/rk-cycle-in/cycle-in-site)
+  at `v1`, so its fixes reach your site by themselves. Posts go to it in one tap with this device's
+  key, or through GitHub's own pages without one. *(built)*
 - Time-options can come from three places: **imported from
   [branching-video](https://github.com/randallard/branching-video)** — pick a video's
   `config.json`, choose which nodes are steps, and it becomes one time-option you walk step by
