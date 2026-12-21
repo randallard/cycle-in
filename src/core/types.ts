@@ -29,6 +29,8 @@ export interface SavedPost {
   video?: string;
   notes: string;
   photos: { id: string; alt: string }[];
+  /** Story W20 (ADR-0055): the site picked for it, as its repo's address. */
+  site?: string;
   /** When it was last saved. */
   at: string;
 }

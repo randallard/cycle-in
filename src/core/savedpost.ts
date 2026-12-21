@@ -2,6 +2,7 @@
 // the events; photos are only ids here, and a device may have a post without its pictures.
 import type { CycleEvent } from "./events";
 import type { SavedPost } from "./types";
+import { parseSite } from "./site";
 
 const get = (v: unknown, key: string): unknown => (typeof v === "object" && v !== null ? Reflect.get(v, key) : undefined);
 const text = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
@@ -17,6 +18,7 @@ export function savedPostOf(e: CycleEvent): SavedPost | undefined {
   const title = text(get(v, "title"));
   const video = text(get(v, "video"));
   const notes = text(get(v, "notes"));
+  const site = text(get(v, "site"));
   const tags = get(v, "tags");
   const list = get(v, "photos");
   if (id === undefined || id === "" || title === undefined || notes === undefined) return undefined;
@@ -35,6 +37,7 @@ export function savedPostOf(e: CycleEvent): SavedPost | undefined {
     ...(video !== undefined ? { video } : {}),
     notes,
     photos,
+    ...(site !== undefined && parseSite(site) !== undefined ? { site } : {}),
     at: e.at,
   };
 }
@@ -66,6 +69,6 @@ export function foldSavedPosts(events: readonly CycleEvent[]): { savedPosts: Sav
 /** Whether saving would change nothing. */
 export function samePost(a: Omit<SavedPost, "id" | "at">, b: Omit<SavedPost, "id" | "at">): boolean {
   const key = (p: Omit<SavedPost, "id" | "at">): string =>
-    JSON.stringify([p.itemId, p.category, p.entryId, p.title, p.tags, p.video, p.notes, p.photos.map((x) => [x.id, x.alt])]);
+    JSON.stringify([p.itemId, p.category, p.entryId, p.title, p.tags, p.video, p.notes, p.photos.map((x) => [x.id, x.alt]), p.site]);
   return key(a) === key(b);
 }

@@ -1628,6 +1628,18 @@ export async function startApp(
     return (went !== undefined && sites.includes(went) ? went : undefined) ?? sites[0];
   }
 
+  /** Story W20: the site picked for a post, to keep with it when it's saved; none if it wasn't picked. */
+  function pickedSite(p: PublishUi): { site?: string } {
+    const s = p.slot !== undefined ? state.sites.find((x) => x.slot === p.slot) : undefined;
+    return s !== undefined ? { site: repoUrl(s.site) } : {};
+  }
+
+  /** The slot of a site kept with a post, if it's still one of yours. */
+  function slotOf(site: string | undefined): string | undefined {
+    const s = site !== undefined ? parseSite(site) : undefined;
+    return s !== undefined ? state.sites.find((x) => sameSite(x.site, s))?.slot : undefined;
+  }
+
   /** The site O11 is on: the one it's changing, none while adding one, else the first. */
   function guideEntry(): SiteEntry | undefined {
     const g = ui.guide;
@@ -1883,12 +1895,14 @@ export async function startApp(
         return;
       }
       const fields = { title: s.title, tags: s.tags.join(", "), video: s.video ?? "", notes: s.notes };
+      const savedSlot = slotOf(s.site); // W20: the site picked for it, if still yours
       ui.publish = {
         key: newId(),
         place,
         postId: s.id,
         ...(item !== undefined ? { itemId: item.id } : { category: category ?? "" }),
         ...(s.entryId !== undefined ? { entryId: s.entryId } : {}),
+        ...(savedSlot !== undefined ? { slot: savedSlot } : {}),
         stage: "edit",
         fields,
         start: fields,
@@ -1934,6 +1948,7 @@ export async function startApp(
       ...(video !== "" ? { video } : {}),
       notes: p.fields.notes.replace(/\r\n/g, "\n"),
       photos: p.photos.map((ph) => ({ id: ph.id, alt: ph.alt.trim() })),
+      ...pickedSite(p),
     };
     if (was === undefined || !samePost(was, post)) {
       p.saving = true;
@@ -1973,6 +1988,7 @@ export async function startApp(
         fields: p.fields,
         photos: p.photos.map((ph) => ({ id: ph.id, alt: ph.alt })),
         ...(v !== undefined ? { previewed: { dir: v.dir, date: v.date } } : {}),
+        ...pickedSite(p),
       })
     );
     // Brought back at the top of the page, so a reload shouldn't scroll past it.
@@ -1988,11 +2004,13 @@ export async function startApp(
     if (d === undefined || (d.itemId !== undefined && state.items[d.itemId] === undefined)) return;
     if (d.previewed !== undefined && state.posts.some((x) => x.dir === d.previewed?.dir)) return; // recorded since
     postKept = true;
-    const { photos: kept, previewed, postId, ...rest } = d;
+    const { photos: kept, previewed, postId, site: picked, ...rest } = d;
     // Published or deleted on another device since, what's being written here is a post of its own.
     const still = postId !== undefined && state.savedPosts.some((x) => x.id === postId);
     const p: PublishUi = { ...rest, key: newId(), place: location.hash, atTop: true, stage: "edit", photos: [], error: "" };
     if (still) p.postId = postId;
+    const slot = slotOf(picked);
+    if (slot !== undefined) p.slot = slot;
     // A saved post's missing photo may be on another device, so it keeps its place.
     p.photos = (await readPostPhotos(kept)).filter((ph) => still || ph.blob !== undefined);
     if (p.photos.length < kept.length) p.error = "Some of this post's photos couldn't be brought back. Add them again.";
