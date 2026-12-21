@@ -4,7 +4,7 @@ import * as fc from "fast-check";
 import type { CycleEvent } from "./events";
 import { reduce } from "./reduce";
 import type { QuickStartId, WhatNextSettings } from "./whatnext";
-import { QUICK_STARTS, parseWhatNext, postCandidates, quickStartDone, showWhatNext, whatNext } from "./whatnext";
+import { DEVICE_STEPS, JOIN_STEPS, POST_STEPS, QUICK_STARTS, SHARE_STEPS, SITE_STEPS, parseGuide, parseWhatNext, postCandidates, quickStartDone, showWhatNext, whatNext } from "./whatnext";
 
 const at = "2026-12-14T10:00:00Z";
 const added: CycleEvent = {
@@ -118,5 +118,31 @@ describe("What next?", () => {
     }
     const odd: QuickStartId[] = parseWhatNext('{"done":["device","pigeon"],"dismissed":"yes"}').done;
     expect(odd).toEqual(["device"]);
+  });
+});
+
+describe("a quick start kept in this browser (W18)", () => {
+  it("reads back as it was kept, for every guide and step", async () => {
+    const lists = [
+      { id: "device" as const, steps: [...DEVICE_STEPS] },
+      { id: "post" as const, steps: [...POST_STEPS] },
+      { id: "site" as const, steps: [...SITE_STEPS] },
+      { id: "site" as const, mode: "share" as const, steps: [...SHARE_STEPS], org: "our-farm" },
+      { id: "site" as const, mode: "join" as const, steps: [...JOIN_STEPS], prefill: { owner: "our-farm", repo: "meadow" } },
+    ];
+    await fc.assert(
+      fc.property(fc.constantFrom(...lists), fc.nat(20), fc.option(fc.constantFrom("first", "site-2"), { nil: undefined }), (g, n, slot) => {
+        const kept = { ...g, at: n % g.steps.length, ...(slot !== undefined ? { slot } : {}) };
+        expect(parseGuide(JSON.stringify({ ...kept, error: "x", note: "y" }))).toEqual(kept);
+      }),
+    );
+  });
+  it("is no guide when it isn't one of the known lists, or its step is out of range", () => {
+    expect(parseGuide(undefined)).toBeUndefined();
+    expect(parseGuide("{")).toBeUndefined();
+    expect(parseGuide(JSON.stringify({ id: "site", steps: [...SITE_STEPS], at: SITE_STEPS.length }))).toBeUndefined();
+    expect(parseGuide(JSON.stringify({ id: "site", steps: ["intro", "evil"], at: 0 }))).toBeUndefined();
+    expect(parseGuide(JSON.stringify({ id: "site", mode: "share", steps: [...SITE_STEPS], at: 0 }))).toBeUndefined();
+    expect(parseGuide(JSON.stringify({ id: "site", steps: [...SITE_STEPS], at: 1, org: "<x>", slot: "Bad!" }))).toEqual({ id: "site", steps: [...SITE_STEPS], at: 1 });
   });
 });

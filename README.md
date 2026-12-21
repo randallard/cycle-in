@@ -27,7 +27,8 @@ The list items are called **time-options**. Most of this is built; what isn't sa
 - **A QuickStart** for someone new: pick a background photo, name a skill, add a task (in timed
   parts if you like) or loop part of a YouTube video, then choose a backup plan. It ends on
   **What next?**, short quick starts to take whenever you like: start an effort, use it on another
-  device, and start your public site. *(built)*
+  device, start your public site, publish your first post, share a site with someone, and join a
+  site someone shared with you. *(built)*
 
 - The main page shows the **next 5–10 things** to do right now, factoring in each time-option's
   cadence (daily / weekly / monthly / a specific time of day / one-off) — those whose

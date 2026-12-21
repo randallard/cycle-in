@@ -2,7 +2,7 @@
 // which ones to offer, which are done, and when the card shows on the board.
 import type { ItemState, State } from "./types";
 
-export type QuickStartId = "effort" | "device" | "site" | "post" | "share";
+export type QuickStartId = "effort" | "device" | "site" | "post" | "shared-site" | "join" | "share";
 
 export interface QuickStartInfo {
   id: QuickStartId;
@@ -43,6 +43,22 @@ export const QUICK_STARTS: readonly QuickStartInfo[] = [
     minutes: 5,
     built: true,
     after: "site",
+  },
+  {
+    id: "shared-site",
+    title: "Share a site with someone",
+    blurb: "A site you both post to, each from your own cycle-in, each post signed by whoever wrote it.",
+    minutes: 20,
+    needs: "Best on a computer; needs a free GitHub account.",
+    built: true,
+  },
+  {
+    id: "join",
+    title: "Join a shared site",
+    blurb: "Someone shared a site with you: post to it from here.",
+    minutes: 5,
+    needs: "Needs a free GitHub account, and their invitation.",
+    built: true,
   },
   { id: "share", title: "Share an effort", blurb: "Put an effort's research where you can send people.", minutes: 10, built: false },
 ];
@@ -111,7 +127,11 @@ export type DeviceStep = (typeof DEVICE_STEPS)[number];
 /** Story O11: starting your public site (W1), step by step. */
 /** W11: the last, optional, gives this device a key so Publish is one tap. */
 export const SITE_STEPS = ["intro", "template", "pages", "address", "settings", "ready", "key"] as const;
-export type SiteStep = (typeof SITE_STEPS)[number];
+/** Story W18 (ADR-0056): sharing a site is O11 in a free organization, then inviting your partner. */
+export const SHARE_STEPS = ["share-intro", "org", "template", "pages", "address", "settings", "ready", "key", "invite"] as const;
+/** Story W18 (ADR-0057): joining one is saying which site, your name, and your key. */
+export const JOIN_STEPS = ["join-intro", "address", "key"] as const;
+export type SiteStep = (typeof SITE_STEPS)[number] | (typeof SHARE_STEPS)[number] | (typeof JOIN_STEPS)[number];
 
 /** Story O13: publishing a first post is one screen, choosing what to publish; W2's own publish
  * form takes it from there. */
@@ -139,4 +159,60 @@ export function postCandidates(state: State, max = 8): ItemState[] {
       return a.name.localeCompare(b.name) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
     })
     .slice(0, max);
+}
+
+/** A guided quick start in progress, as kept in this browser so a phone that drops the page while
+ * you're on GitHub picks up on the same step (W18). What was said on screen isn't kept. */
+export type KeptGuide = Guide & { at: number; slot?: string; choose?: boolean; mode?: "share" | "join"; org?: string; prefill?: { owner: string; repo: string } };
+
+const STEP_LISTS: readonly { id: Guide["id"]; mode?: "share" | "join"; steps: readonly string[] }[] = [
+  { id: "device", steps: DEVICE_STEPS },
+  { id: "site", steps: SITE_STEPS },
+  { id: "site", mode: "share", steps: SHARE_STEPS },
+  { id: "site", mode: "join", steps: JOIN_STEPS },
+  { id: "post", steps: POST_STEPS },
+];
+
+const NAMEISH = /^[A-Za-z0-9._-]{1,100}$/;
+
+/** A kept guide read back: exactly one of the known step lists, a step within it, and the rest
+ * well formed; anything else is no guide. */
+export function parseGuide(text: string | null | undefined): KeptGuide | undefined {
+  if (text === null || text === undefined) return undefined;
+  let v: unknown;
+  try {
+    v = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  if (typeof v !== "object" || v === null) return undefined;
+  const get = (k: string): unknown => Reflect.get(v, k);
+  const id = get("id");
+  const mode = get("mode");
+  const steps = get("steps");
+  const at = get("at");
+  const list = STEP_LISTS.find((l) => l.id === id && l.mode === mode);
+  if (list === undefined || !Array.isArray(steps) || steps.length !== list.steps.length || steps.some((x, i) => x !== list.steps[i])) return undefined;
+  if (typeof at !== "number" || !Number.isInteger(at) || at < 0 || at >= steps.length) return undefined;
+  const slot = get("slot");
+  const org = get("org");
+  const prefill = get("prefill");
+  const owner: unknown = typeof prefill === "object" && prefill !== null ? Reflect.get(prefill, "owner") : undefined;
+  const repo: unknown = typeof prefill === "object" && prefill !== null ? Reflect.get(prefill, "repo") : undefined;
+  // Rebuilt from the known list it matched, so nothing stored reaches the steps themselves.
+  const guide: Guide =
+    list.id === "device"
+      ? { id: "device", steps: [...DEVICE_STEPS] }
+      : list.id === "post"
+        ? { id: "post", steps: [...POST_STEPS] }
+        : { id: "site", steps: list.mode === "share" ? [...SHARE_STEPS] : list.mode === "join" ? [...JOIN_STEPS] : [...SITE_STEPS] };
+  return {
+    ...guide,
+    at,
+    ...(list.mode !== undefined ? { mode: list.mode } : {}),
+    ...(typeof slot === "string" && /^[a-z0-9-]{1,40}$/.test(slot) ? { slot } : {}),
+    ...(get("choose") === true ? { choose: true } : {}),
+    ...(typeof org === "string" && NAMEISH.test(org) ? { org } : {}),
+    ...(typeof owner === "string" && typeof repo === "string" && NAMEISH.test(owner) && NAMEISH.test(repo) ? { prefill: { owner, repo } } : {}),
+  };
 }

@@ -1391,7 +1391,7 @@ anything.*
   the address): that page is where **Watch it build** goes, and it's enough. The panel doesn't
   repeat its steps.
 
-### W18. Share your site with a partner: Accepted 2026-12-20
+### W18. Share your site with a partner: Built 2026-12-20
 *As Ryan, I want to keep one site with my partner, each of us posting to it from our own cycle-in.*
 - From the phone run (finding 16). Ryan, 2026-12-17: *"say i want to work on a site with my wife or
   partner that could be another QuickStart"*.
@@ -1425,6 +1425,9 @@ anything.*
     invitation email), your name on posts, and your own key. Nothing about making a site.
   - **To check while building:** whether GitHub's new-repo page takes the owner from its link, and
     whether an organization asks its owner to approve their own key.
+- **Built 2026-12-20** (journal 15). GitHub's docs say the new-repo page takes `owner` with the
+  template's two fields, and the template step says what to pick if it doesn't. Whether an owner's own
+  key needs approving is still to see on the first real one: the invite step says where to approve.
 - **Needs W19** so posts say who wrote them.
 
 ### W19. Each post says who wrote it: Built 2026-12-20

@@ -1,6 +1,6 @@
 // Story O8's What next? card, and story O10's quick start for moving to another device (pure HTML).
 import type { Site } from "../core/site";
-import { MAX_AUTHOR, actionsUrl, buildUrl, pagesUrl, repoUrl, settingsUrl, templateUrl } from "../core/site";
+import { MAX_AUTHOR, NEW_ORG_URL, actionsUrl, buildUrl, inviteMessage, pagesUrl, peopleUrl, repoUrl, settingsUrl, templateUrl } from "../core/site";
 import type { ItemState } from "../core/types";
 import type { DeviceStep, PostStep, SiteStep, WhatNextEntry } from "../core/whatnext";
 import { SAME_ADDRESS, keyFormHtml, type KeyOpts } from "./sitekey";
@@ -49,6 +49,15 @@ export interface DeviceOpts {
   readonly site?: Site | undefined;
   /** Story W19 (ADR-0054): your name for posts, already in the log. */
   readonly author?: string | undefined;
+  /** Story W18: sharing a site (ADR-0056) or joining one (ADR-0057), and the organization typed. */
+  readonly mode?: "share" | "join";
+  readonly org?: string | undefined;
+  /** W18: the site a join link named, before it's saved. */
+  readonly prefill?: Site | undefined;
+  /** W18: Share is offered, rather than only Copy. */
+  readonly canShare?: boolean;
+  /** A word on the card about what was just done, such as the message copied. */
+  readonly note?: string;
   /** Story W20 (ADR-0055): your sites, when O11 asks whether to change one or add another. */
   readonly choose?: readonly { readonly slot: string; readonly site: Site }[];
   /** Story O13: the items offered for a first post. */
@@ -66,7 +75,51 @@ const ghLink = (href: string, label: string): string =>
 
 function siteInner(step: SiteStep, opts: DeviceOpts): string {
   const s = opts.site;
+  const shareMode = opts.mode === "share";
   switch (step) {
+    case "share-intro":
+      return `
+        <h2>Share a site with someone</h2>
+        <p>A new site you both post to, each from your own cycle-in. Each of you publishes in one tap with your own key, and every post is signed with the name of whoever wrote it.</p>
+        <p>It lives in a free GitHub <b>organization</b> you both belong to, because GitHub only lets a key reach your own repos or an organization's. Your own site, if you have one, stays as it is.</p>
+        <p class="qs-hint">Best on a computer. It needs a free GitHub account (<a href="https://github.com/signup" target="_blank" rel="noopener noreferrer">make one</a>). At the end, cycle-in writes a message for you to send your partner.</p>
+        <p class="qs-actions">${qbtn("next", "Next", true)}</p>`;
+    case "org":
+      return `
+        <h2>Make a free organization</h2>
+        <ol class="qs-steps">
+          <li>On GitHub, choose the <b>Free</b> plan, give the organization a name, and say it belongs to your personal account.</li>
+          <li>Its name is in your shared site's address, like <b>our-farm.github.io</b>, so pick one you're both happy with.</li>
+          <li>GitHub may offer to invite people now. Skip that: it comes at the end.</li>
+        </ol>
+        <p class="qs-actions">${ghLink(NEW_ORG_URL, "Make an organization on GitHub")}</p>
+        <form data-form="org" class="qs-form">
+          <label>The organization's name <input type="text" name="org" value="${esc(opts.org ?? "")}" placeholder="e.g. our-farm" autocomplete="off" autocapitalize="none" /></label>
+          <p class="qs-actions"><button class="do primary" type="submit">Next</button></p>
+        </form>`;
+    case "join-intro":
+      return `
+        <h2>Join a shared site</h2>
+        <p>${opts.prefill !== undefined ? `<b>${esc(opts.prefill.owner)}</b> shared <b>${esc(opts.prefill.repo)}</b> with you.` : "Someone shared a site with you."} To post to it from here, you need to be in their GitHub organization.</p>
+        <ol class="qs-steps">
+          <li>Open GitHub's email inviting you to join, and press <b>Join</b>. If you don't have a GitHub account, it helps you make one (free).</li>
+          <li>Then come back here.</li>
+        </ol>
+        <p class="qs-actions">${qbtn("next", "I've joined", true)}</p>`;
+    case "invite": {
+      const org = s?.owner ?? opts.org ?? "";
+      const msg = s !== undefined ? inviteMessage(opts.address, s) : "";
+      return `
+        <h2>Invite your partner</h2>
+        <ol class="qs-steps">
+          <li>On your organization's <b>People</b> page, press <b>Invite member</b> and type their email address (or their GitHub name), then <b>Invite</b>.</li>
+          <li>Send them this message. Its link opens cycle-in at <b>Join a shared site</b>, with this site filled in.</li>
+        </ol>
+        ${org !== "" ? `<p class="qs-actions">${ghLink(peopleUrl(org), "Open People on GitHub")}</p>` : ""}
+        <pre class="qs-message">${esc(msg)}</pre>
+        <p class="qs-actions">${opts.canShare === true ? `<button type="button" class="do primary" data-action="invite-share">Share the message</button>` : ""}<button type="button" class="do${opts.canShare === true ? "" : " primary"}" data-action="invite-copy">Copy the message</button>${qbtn("finish", "Done")}</p>
+        <p class="qs-hint">If their key says it's waiting for approval, approve it on GitHub in the organization's <b>Settings → Personal access tokens → Pending requests</b>.</p>`;
+    }
     case "intro":
       return `
         <h2>Start your public site</h2>
@@ -81,7 +134,8 @@ function siteInner(step: SiteStep, opts: DeviceOpts): string {
         <p>If you fill in <b>Description</b>, it becomes the line about your site.</p>
         <p class="qs-hint">Your copy holds only your settings and posts. The part that builds it is shared, so its fixes reach your site by themselves: it keeps itself up to date.</p>
         <p class="qs-hint">Any name will do for now. Your site's title can be changed whenever you like. You can rename the repo too, but that changes your site's address, so it's easiest before you share it.</p>
-        <p class="qs-actions">${ghLink(templateUrl(), "Open the template on GitHub")}${qbtn("next", "Done, next")}</p>`;
+        ${shareMode && opts.org !== undefined ? `<p class="qs-hint">It opens with <b>${esc(opts.org)}</b> as the owner. If it shows your own name instead, choose <b>${esc(opts.org)}</b> under <b>Owner</b>.</p>` : ""}
+        <p class="qs-actions">${ghLink(templateUrl(shareMode ? opts.org : undefined), "Open the template on GitHub")}${qbtn("next", "Done, next")}</p>`;
     case "pages":
       return `
         <h2>Turn on Pages</h2>
@@ -93,10 +147,15 @@ function siteInner(step: SiteStep, opts: DeviceOpts): string {
         <p class="qs-actions">${qbtn("next", "Done, next", true)}</p>`;
     case "address":
       return `
-        <h2>Paste your repo's address</h2>
-        <p>From your browser's address bar on GitHub, like <b>https://github.com/you/my-cycle-in</b>. It's kept in your cycle-in, so every device you use knows it.</p>
+        ${
+          opts.mode === "join"
+            ? `<h2>The shared site, and your name</h2>
+        <p>${opts.prefill !== undefined ? "The site's address is filled in from your link." : "Paste the site's address from GitHub, like <b>https://github.com/our-farm/our-site</b>."} Put in the name to sign your posts with. It's kept in your cycle-in, so every device you use knows it.</p>`
+            : `<h2>Paste your repo's address</h2>
+        <p>From your browser's address bar on GitHub, like <b>https://github.com/you/my-cycle-in</b>. It's kept in your cycle-in, so every device you use knows it.</p>`
+        }
         <form data-form="site" class="qs-form">
-          <label>Repo address <input type="url" name="repo" value="${esc(s !== undefined ? repoUrl(s) : "")}" placeholder="e.g. https://github.com/you/my-cycle-in" autocomplete="off" /></label>
+          <label>Repo address <input type="url" name="repo" value="${esc(s !== undefined ? repoUrl(s) : opts.prefill !== undefined ? repoUrl(opts.prefill) : "")}" placeholder="e.g. https://github.com/you/my-cycle-in" autocomplete="off" /></label>
           <label>Your name on posts <small>(optional)</small> <input type="text" name="author" value="${esc(opts.author ?? "")}" maxlength="${String(MAX_AUTHOR)}" autocomplete="name" /></label>
           <p class="qs-hint">For a site you share: each post you publish is signed with it. Leave it empty and your posts are signed with the name in your site's settings.</p>
           <p class="qs-actions"><button class="do primary" type="submit">Save</button></p>
@@ -127,25 +186,25 @@ function siteInner(step: SiteStep, opts: DeviceOpts): string {
         <p class="qs-hint">After that, each item's page has <b>Create a post…</b> to put one on it. This quick start stays on <b>What next?</b> with <b>Again</b>, to come back to naming your site later.</p>
         <p class="qs-actions">${qbtn("next", "Next", true)}</p>`;
     case "key":
-      return keyStep(opts);
+      return keyStep(opts, shareMode ? "next" : "finish");
   }
 }
 
 /** Story O11's last step (W11): optional, a key so this device's Publish is one tap. */
-function keyStep(opts: DeviceOpts): string {
+function keyStep(opts: DeviceOpts, done: "next" | "finish" = "finish"): string {
   const s = opts.site;
   const k = opts.key;
   const head = `<h2>Publish from cycle-in in one tap</h2>`;
-  if (s === undefined || k === undefined) return `${head}<p class="qs-actions">${qbtn("finish", "Done", true)}</p>`;
-  if (k.same) return `${head}<p>${esc(SAME_ADDRESS)}</p><p class="qs-actions">${qbtn("finish", "Done", true)}</p>`;
+  if (s === undefined || k === undefined) return `${head}<p class="qs-actions">${qbtn(done, "Done", true)}</p>`;
+  if (k.same) return `${head}<p>${esc(SAME_ADDRESS)}</p><p class="qs-actions">${qbtn(done, "Done", true)}</p>`;
   if (k.has !== undefined)
-    return `${head}<p>This device has a key to <b>${esc(k.has)}</b>. On a post's preview, <b>Publish</b> puts it on your site in one commit.</p><p class="qs-actions">${qbtn("finish", "Done", true)}</p>`;
+    return `${head}<p>This device has a key to <b>${esc(k.has)}</b>. On a post's preview, <b>Publish</b> puts it on your site in one commit.</p><p class="qs-actions">${qbtn(done, "Done", true)}</p>`;
   return `
     ${head}
     <p>Optional. Without a key, publishing gives you the post's files and GitHub's page to commit them, and that works on any device. With a key, <b>Publish</b> does it all from this device in one tap.</p>
     <p class="qs-hint">The key is made on GitHub and can only change your site's repo. Each device you publish from gets its own. Best done on that device.</p>
     <div class="pub-keyform" role="group" aria-label="Add a key">${keyFormHtml(s, k.form ?? { error: "", busy: false }, "")}</div>
-    <p class="qs-actions">${qbtn("finish", "Not now")}</p>`;
+    <p class="qs-actions">${qbtn(done, "Not now")}</p>`;
 }
 
 /** Story O13: choose what your first post is about; W2's publish form, on that item's page, does
@@ -196,18 +255,35 @@ function chooseSiteHtml(sites: readonly { readonly slot: string; readonly site: 
         <p class="qs-actions">${change}${qbtn("add", "Add another site", true)}</p>`;
 }
 
+/** Story W18: Share a site again, with a site already: invite someone to one, or share a new one. */
+function chooseInviteHtml(sites: readonly { readonly slot: string; readonly site: Site }[]): string {
+  const invite = sites
+    .map((s) => `<button type="button" class="do" data-action="guide" data-step="invite-to" data-slot="${esc(s.slot)}">Invite someone to ${esc(s.site.repo)}</button>`)
+    .join("");
+  return `
+        <h2>Share a site with someone</h2>
+        <p>Get the message for your partner again, with the link to join, or share a new site.</p>
+        <p class="qs-hint">Someone can only post to a site in an organization they belong to, so invite them on the organization's People page first; the message's step has the link.</p>
+        <p class="qs-actions">${invite}${qbtn("add", "Share a new site", sites.length === 0)}</p>`;
+}
+
 /** One step of a guided quick start (O10, O11, O13), in the QuickStart's frame. */
 export function guideHtml(
   g: { id: "device"; step: DeviceStep } | { id: "site"; step: SiteStep } | { id: "post"; step: PostStep },
   first: boolean,
   opts: DeviceOpts
 ): string {
-  const inner = g.id === "site" && opts.choose !== undefined ? chooseSiteHtml(opts.choose) : g.id === "site" ? siteInner(g.step, opts) : g.id === "post" ? postInner(g.step, opts) : deviceInner(g.step, opts);
-  const err = opts.error !== "" ? `<p class="status error" role="alert">${esc(opts.error)}</p>` : "";
+  const inner = g.id === "site" && opts.choose !== undefined ? (opts.mode === "share" ? chooseInviteHtml(opts.choose) : chooseSiteHtml(opts.choose)) : g.id === "site" ? siteInner(g.step, opts) : g.id === "post" ? postInner(g.step, opts) : deviceInner(g.step, opts);
+  const err =
+    opts.error !== ""
+      ? `<p class="status error" role="alert">${esc(opts.error)}</p>`
+      : opts.note !== undefined && opts.note !== ""
+        ? `<p class="status" role="status">${esc(opts.note)}</p>`
+        : "";
   const back = first ? "" : qbtn("back", "← Back");
   return `
     <div class="board quickstart">
-      <div class="top"><h1>cycle-in</h1><span class="date">${g.id === "site" ? "Your public site" : g.id === "post" ? "Your first post" : "Another device"}</span><nav>${back}${qbtn("close", "Close")}</nav></div>
+      <div class="top"><h1>cycle-in</h1><span class="date">${g.id === "site" ? (opts.mode === "share" ? "Share a site" : opts.mode === "join" ? "Join a shared site" : "Your public site") : g.id === "post" ? "Your first post" : "Another device"}</span><nav>${back}${qbtn("close", "Close")}</nav></div>
       <section class="qs-card" aria-live="polite">${inner}${err}</section>
     </div>`;
 }

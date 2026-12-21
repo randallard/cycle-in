@@ -42,6 +42,10 @@ test("the quick starts, from the welcome and from an empty board", async ({ page
   await list.getByRole("button", { name: "Start: Start your public site" }).click();
   await expect(heading(page)).toHaveText("Start your public site");
 
+  // A reload (a phone dropping the page) picks up on the same step (W18); closed, it stays closed.
+  await page.reload();
+  await expect(heading(page)).toHaveText("Start your public site");
+  await page.locator(".quickstart nav").getByRole("button", { name: "Close" }).click();
   // Come back later: the empty board keeps the list, under the first-run buttons, until it's put away.
   await page.reload();
   await expect(page.getByText("Nothing in rotation yet")).toBeVisible();

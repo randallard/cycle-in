@@ -708,3 +708,14 @@ button.do.primary { border-color: #1f62b8; background: #1f62b8; color: #fff; }
 .pub-missing { width: 4.5rem; height: 4.5rem; box-sizing: border-box; display: grid; place-items: center; text-align: center; padding: 0.2rem; font-size: 0.7rem; color: var(--ink-2); border: 1px dashed var(--line); border-radius: 0.4rem; grid-row: span 2; }
 .pub-delete p { margin: 0.4rem 0; }
 .saved-posts .about { color: var(--ink-2); display: block; }
+
+/* Story W18: the message for a partner wraps within the card, links and all, on a phone. */
+.qs-message {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  margin: 0.75rem 0;
+  padding: 0.75rem;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.2);
+}
