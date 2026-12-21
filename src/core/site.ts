@@ -1,8 +1,9 @@
 // Story W1 (ADR-0035): your public site is its own repo, made from the cycle-in-site template; its
 // address is a fact in your own log (`site-set`), never a constant in the code. Pure.
 
-/** The template every public site starts from. A fork's owner starts from the same one. */
-export const SITE_TEMPLATE = { owner: "rk-cycle-in", repo: "cycle-in-site" } as const;
+/** The template every public site starts from. A fork's owner starts from the same one. W16
+ * (cycle-in-site's ADR-0015): just a site's own files, built by cycle-in-site's action at v1. */
+export const SITE_TEMPLATE = { owner: "rk-cycle-in", repo: "cycle-in-site-starter" } as const;
 
 export interface Site {
   owner: string;

@@ -73,8 +73,9 @@ function siteInner(step: SiteStep, opts: DeviceOpts): string {
     case "template":
       return `
         <h2>Make your site's repo</h2>
-        <p>GitHub opens a copy of the cycle-in-site template for you to name. A short name works best, like <b>my-cycle-in</b>; it becomes part of your site's address. Leave it public, then press <b>Create repository</b>.</p>
+        <p>GitHub opens a copy of the cycle-in site template for you to name. A short name works best, like <b>my-cycle-in</b>; it becomes part of your site's address. Leave it public, then press <b>Create repository</b>.</p>
         <p>If you fill in <b>Description</b>, it becomes the line about your site.</p>
+        <p class="qs-hint">Your copy holds only your settings and posts. The part that builds it is shared, so its fixes reach your site by themselves: it keeps itself up to date.</p>
         <p class="qs-hint">Any name will do for now. Your site's title can be changed whenever you like. You can rename the repo too, but that changes your site's address, so it's easiest before you share it.</p>
         <p class="qs-actions">${ghLink(templateUrl(), "Open the template on GitHub")}${qbtn("next", "Done, next")}</p>`;
     case "pages":
