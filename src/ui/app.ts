@@ -21,8 +21,8 @@ import type { BvStep, Cadence, ItemState, LogEntryState, PublishedPost, SavedPos
 import { CADENCE_KINDS, isCadenceKind } from "../core/types";
 import { newId } from "../shell/ids";
 import type { Guide, QuickStartId, WhatNextSettings } from "../core/whatnext";
-import { DEVICE_STEPS, POST_STEPS, QUICK_STARTS, SITE_STEPS, parseWhatNext, postCandidates, showWhatNext, whatNext } from "../core/whatnext";
-import { FIRST_SLOT, MAX_AUTHOR, cleanAuthor, newSlot, parseSite, pagesUrl, postUrl, repoUrl, sameSite, siteOfPost, type Site, type SiteEntry } from "../core/site";
+import { DEVICE_STEPS, JOIN_STEPS, POST_STEPS, QUICK_STARTS, SHARE_STEPS, SITE_STEPS, parseGuide, parseWhatNext, postCandidates, showWhatNext, whatNext } from "../core/whatnext";
+import { FIRST_SLOT, MAX_AUTHOR, cleanAuthor, inviteMessage, joinFrom, newSlot, parseOwner, parseSite, pagesUrl, postUrl, repoUrl, sameSite, siteOfPost, type Site, type SiteEntry } from "../core/site";
 import { guideHtml, whatNextHtml, type WhatNextPlace } from "./whatnext";
 import { buildHtml, oneAtATimeHtml, photosKey, postDetailHtml, postsHtml, publishHtml, savedHtml, touched, unfinishedHtml, type PublishPhoto, type PublishUi } from "./publish";
 import { parseDraft, serializeDraft } from "../core/postdraft";
@@ -42,7 +42,7 @@ import { PHOTOS_FORMAT, formatOf } from "../core/photobundle";
 import type { BackupSettings } from "../core/backup";
 import { BACKUP_HOWS, BACKUP_PLANS, askForPlan, backedUp, backupDue, changeCount, changesSince, parsePending, parseSettings } from "../core/backup";
 import { sendBackup } from "../shell/backup";
-import { canShareFiles, shareFiles } from "../shell/share";
+import { canShareFiles, canShareText, copyText, shareFiles, shareText } from "../shell/share";
 import { keyFor, parseKey, parseStoredKeys, refusal, repoName, sameAddress, withKey, type SiteKey } from "../core/sitekey";
 import { GitHubRefused, checkKey, commitFiles, findBuild } from "../shell/github";
 import type { Build } from "../core/postbuild";
@@ -153,7 +153,7 @@ interface UiState {
   /** Stories O10 and O11: a quick start that's a few screens of steps, while it's open: which one,
    * its steps, and where it is. */
   /** W20 (ADR-0055): `slot` is the site O11 is changing or adding; `choose` asks which first. */
-  guide?: Guide & { at: number; error: string; slot?: string; choose?: boolean };
+  guide?: Guide & { at: number; error: string; slot?: string; choose?: boolean; mode?: "share" | "join"; org?: string; prefill?: Site; note?: string };
   /** Story W2: publishing an item or one of its check-ins, while it's open. */
   publish?: PublishUi;
 }
@@ -167,6 +167,8 @@ const BACKUP_KEY = "cycle-in.backup";
 /** Story W13 (ADR-0050): the post being written, on this device. */
 const POST_DRAFT_KEY = "cycle-in.post-draft";
 const WHAT_NEXT_KEY = "cycle-in.what-next";
+/** Story W18: the guided quick start in progress, so it survives the page being dropped. */
+const GUIDE_KEY = "cycle-in.guide";
 /** Story W11 (ADR-0046): this device's key to the site's repo. Never in the log, so never in a backup. */
 const SITE_KEY = "cycle-in.site-key";
 /** How often a post's details ask GitHub about a build that's still going. */
@@ -864,6 +866,7 @@ export async function startApp(
   function render(): void {
     keepPublishForm();
     savePublish();
+    saveGuide();
     const now = new Date();
     if (ui.picker !== undefined) {
       renderPicker(ui.picker);
@@ -883,6 +886,7 @@ export async function startApp(
         site: g.id === "site" ? guideEntry()?.site : state.site,
         author: g.id === "site" ? guideEntry()?.author : state.postAuthor,
         ...(g.id === "site" && g.choose === true ? { choose: state.sites } : {}),
+        ...(g.id === "site" && g.mode !== undefined ? { mode: g.mode, org: g.org, prefill: g.prefill, canShare: canShareText(), note: g.note ?? "" } : {}),
         candidates: g.id === "post" ? postCandidates(state) : [],
         ...(key !== undefined ? { key } : {}),
       };
@@ -1028,6 +1032,27 @@ export async function startApp(
 
   /** Story O10: open moving to another device, at its first step. The photos step only shows when
    * this device has photos. */
+  /** Story W18: the open quick start, kept in this browser, without what was said on screen. */
+  function saveGuide(): void {
+    const g = ui.guide;
+    if (g === undefined) {
+      dropKey(GUIDE_KEY);
+      return;
+    }
+    writeKey(GUIDE_KEY, JSON.stringify({ ...g, error: undefined, note: undefined }));
+  }
+
+  /** Story W18 (ADR-0057): Join a shared site, with the site from a partner's link. One that's
+   * already yours goes straight to your name and key; nothing is added twice. */
+  function startJoin(site: Site): void {
+    startQuickStart("join");
+    const g = ui.guide;
+    if (g?.id !== "site") return;
+    const mine = state.sites.find((s) => sameSite(s.site, site));
+    ui.guide = mine !== undefined ? { ...g, slot: mine.slot, prefill: site, at: g.steps.indexOf("address") } : { ...g, prefill: site };
+    render();
+  }
+
   function startQuickStart(id: QuickStartId): void {
     if (id === "share") return; // not built yet, and not on the card
     closeForms();
@@ -1041,6 +1066,17 @@ export async function startApp(
       ui.quick = startEffort;
       ui.quickRows = 1;
       ui.quickError = "";
+      render();
+      return;
+    }
+    if (id === "shared-site" || id === "join") {
+      // Story W18 (ADR-0056, ADR-0057): O11's steps for a site you share, or one shared with you,
+      // always another site (W20) when you have one already.
+      const slot = state.sites.length > 0 ? newSlot(state.sites) : FIRST_SLOT;
+      ui.guide =
+        id === "shared-site"
+          ? { id: "site", mode: "share", steps: [...SHARE_STEPS], at: 0, error: "", slot, ...(state.sites.length > 0 ? { choose: true } : {}) }
+          : { id: "site", mode: "join", steps: [...JOIN_STEPS], at: 0, error: "", slot };
       render();
       return;
     }
@@ -2965,6 +3001,32 @@ export async function startApp(
         openPublish({ item }, undefined, undefined);
         break;
       }
+      case "invite-share":
+      case "invite-copy": {
+        // Story W18: the message to a partner, by the phone's Share or the clipboard.
+        const site = guideEntry()?.site;
+        if (site === undefined) break;
+        const text = inviteMessage(new URL(import.meta.env.BASE_URL, location.href).href, site);
+        // Said on the card, which has no status line of its own.
+        const tell = (note: string, error = false): void => {
+          const g = ui.guide;
+          if (g === undefined) return;
+          ui.guide = error ? { ...g, error: note, note: "" } : { ...g, error: "", note };
+          render();
+        };
+        if (action === "invite-share") {
+          void shareText({ title: "Our shared site", text }).then((r) => {
+            if (r === "shared") tell("Message shared.");
+            else if (r !== "cancelled") tell("Couldn't open Share here. Use Copy the message instead.", true);
+          });
+        } else {
+          void copyText(text).then((ok) => {
+            if (ok) tell("Message copied. Paste it into an email or a text to your partner.");
+            else tell("Couldn't copy here. Select the message and copy it.", true);
+          });
+        }
+        break;
+      }
       case "whatnext-start": {
         const id = QUICK_STARTS.find((q) => q.id === target.dataset["qsid"])?.id;
         if (id !== undefined) startQuickStart(id);
@@ -2974,6 +3036,7 @@ export async function startApp(
         const d = ui.guide;
         const step = target.dataset["step"];
         if (d === undefined) break;
+        delete d.note; // W18: what was just said belongs to the step it was said on
         const what = d.id === "site" ? "Your public site" : d.id === "post" ? "Your first post" : "Another device";
         if (step !== "backup" && step !== "photos") delete ui.keyForm; // W11: a key half added isn't kept
         if (step === "close") {
@@ -2981,6 +3044,10 @@ export async function startApp(
           say(`${what}: stopped. It's under What next? whenever you want it.`);
         } else if (step === "back") {
           ui.guide = { ...d, at: Math.max(0, d.at - 1), error: "" };
+          render();
+        } else if (d.id === "site" && step === "invite-to") {
+          // W18: back to the message for a site you have, its invitation step.
+          ui.guide = { ...d, choose: false, slot: target.dataset["slot"] ?? FIRST_SLOT, at: d.steps.indexOf("invite"), error: "" };
           render();
         } else if (d.id === "site" && (step === "change" || step === "add")) {
           // W20 (ADR-0055): changing a site picks up at naming it; adding one starts from the top.
@@ -2995,9 +3062,16 @@ export async function startApp(
         } else if (step === "photos") {
           backdrop?.open();
         } else if (step === "finish" && d.id === "site") {
-          // Story O11: done is the address in the log (W1), so there's nothing to store here.
+          // Story O11: done is the address in the log (W1), so there's nothing to store here. W18's
+          // two are this device's settings, as O10's is.
           const done = guideEntry();
           delete ui.guide;
+          if (d.mode !== undefined) {
+            const id = d.mode === "share" ? ("shared-site" as const) : ("join" as const);
+            saveWhatNext({ ...whatNextSettings, done: [...new Set([...whatNextSettings.done, id])] });
+            say(done !== undefined ? `${d.mode === "share" ? "Your shared site" : "Joined"}: ${pagesUrl(done.site)}` : "Done.");
+            break;
+          }
           say(done !== undefined ? `Your public site: done. It's at ${pagesUrl(done.site)}` : "Your public site: done.");
         } else if (step === "finish") {
           delete ui.guide;
@@ -3187,6 +3261,16 @@ export async function startApp(
       return;
     }
 
+    if (kind === "org") {
+      // Story W18: the organization the shared site goes in, for GitHub's new-repo page.
+      const g = ui.guide;
+      if (g?.id !== "site") return;
+      const org = parseOwner(str("org"));
+      ui.guide = org === undefined ? { ...g, error: "That isn't an organization's name. It's letters, digits and hyphens, like our-farm." } : { ...g, org, at: g.at + 1, error: "" };
+      render();
+      return;
+    }
+
     if (kind === "site") {
       // Story W1 (ADR-0035): the site's repo, into the log; O11 goes on to naming the site.
       const g = ui.guide;
@@ -3211,7 +3295,7 @@ export async function startApp(
         render();
         return;
       }
-      ui.guide = { ...g, slot, at: g.steps.indexOf("settings"), error: "" };
+      ui.guide = { ...g, slot, at: g.at + 1, error: "" };
       ui.status = `Your site's repo is ${site.owner}/${site.repo}.${author !== undefined ? ` Your posts are signed ${author}.` : ""}`;
       ui.statusError = false;
       // ADR-0054: your name rides on the same event as the address.
@@ -3601,5 +3685,15 @@ export async function startApp(
     },
   });
   await restorePublish();
+  // Story W18: a quick start left open picks up on the same step.
+  const kept = parseGuide(readKey(GUIDE_KEY));
+  if (kept !== undefined && ui.guide === undefined) ui.guide = { ...kept, error: "" };
+  // Story W18 (ADR-0057): a partner's link names the site to join; it's taken off the address.
+  const join = joinFrom(location.search);
+  if (join !== undefined) {
+    history.replaceState(null, "", `${location.pathname}${location.hash}`);
+    startJoin(join);
+    return;
+  }
   render();
 }

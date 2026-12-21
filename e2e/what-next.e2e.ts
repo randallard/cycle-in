@@ -38,7 +38,7 @@ test("the QuickStart ends on What next?; the board keeps it until it's put away;
   await expect(heading(page)).toHaveText("You're set up");
   const inWalk = card(page).locator(".what-next");
   await expect(inWalk.getByRole("heading")).toHaveText("What next?");
-  await expect(inWalk.locator("li b")).toHaveText(["Start an effort", "Use it on another device", "Start your public site"]);
+  await expect(inWalk.locator("li b")).toHaveText(["Start an effort", "Use it on another device", "Start your public site", "Share a site with someone", "Join a shared site"]);
   await noViolations(page);
 
   await choose(page, "Go to my list");
@@ -204,7 +204,7 @@ test("start your public site: the template, Pages, the address into the log, sit
   await choose(page, "Next");
   await expect(heading(page)).toHaveText("Make your site's repo");
   const template = card(page).getByRole("link", { name: "Open the template on GitHub" });
-  await expect(template).toHaveAttribute("href", "https://github.com/new?template_owner=rk-cycle-in&template_name=cycle-in-site-starter");
+  await expect(template).toHaveAttribute("href", "https://github.com/new?template_owner=rk-cycle-in&template_name=cycle-in-site-starter&visibility=public");
   await expect(template).toHaveAttribute("target", "_blank");
   await expect(card(page)).toContainText("Any name will do for now");
   await expect(card(page)).toContainText("keeps itself up to date");

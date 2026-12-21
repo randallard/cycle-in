@@ -4,7 +4,7 @@ import * as fc from "fast-check";
 import type { CycleEvent } from "./events";
 import { reduce } from "./reduce";
 import type { Site, SiteEntry } from "./site";
-import { FIRST_SLOT, MAX_AUTHOR, actionsUrl, buildUrl, newSlot, pagesUrl, parseSite, repoUrl, settingsUrl, siteOfPost, sitesFrom, templateUrl } from "./site";
+import { FIRST_SLOT, MAX_AUTHOR, actionsUrl, buildUrl, inviteMessage, joinFrom, joinUrl, newSlot, pagesUrl, parseOwner, parseSite, repoUrl, settingsUrl, siteOfPost, sitesFrom, templateUrl } from "./site";
 
 const owner = fc.stringMatching(/^[A-Za-z0-9][A-Za-z0-9-]{0,10}$/);
 const repo = fc.stringMatching(/^[A-Za-z0-9_-][A-Za-z0-9._-]{0,15}$/).filter((r) => r !== "." && r !== "..");
@@ -38,7 +38,7 @@ describe("a site address", () => {
   });
   it("gives the template, settings and Pages links", () => {
     const s = { owner: "Randallard", repo: "my-site" };
-    expect(templateUrl()).toBe("https://github.com/new?template_owner=rk-cycle-in&template_name=cycle-in-site-starter");
+    expect(templateUrl()).toBe("https://github.com/new?template_owner=rk-cycle-in&template_name=cycle-in-site-starter&visibility=public");
     expect(settingsUrl(s)).toBe("https://github.com/Randallard/my-site/edit/main/site.yaml");
     expect(actionsUrl(s)).toBe("https://github.com/Randallard/my-site/actions");
     expect(buildUrl(s)).toBe("https://github.com/Randallard/my-site/actions/workflows/ci.yml");
@@ -119,5 +119,36 @@ describe("the site in the log", () => {
     expect(st.site).toEqual({ owner: "me", repo: "mine" });
     expect(st.postAuthor).toBeUndefined();
     expect(st.posts.map((p) => siteOfPost(p, st.sites)?.slot)).toEqual(["site-2", FIRST_SLOT]);
+  });
+});
+
+describe("sharing a site (W18, ADR-0056, ADR-0057)", () => {
+  const app = "https://rk-cycle-in.github.io/cycle-in/";
+  const ours = { owner: "our-farm", repo: "meadow" };
+  it("reads an organization's name, and opens the template with it as owner", () => {
+    expect(parseOwner(" @our-farm ")).toBe("our-farm");
+    expect(parseOwner("our farm")).toBeUndefined();
+    expect(parseOwner("-farm")).toBeUndefined();
+    expect(templateUrl("our-farm")).toBe("https://github.com/new?template_owner=rk-cycle-in&template_name=cycle-in-site-starter&visibility=public&owner=our-farm");
+  });
+  it("makes a join link that reads back as the same site, and nothing else", async () => {
+    await fc.assert(
+      fc.property(owner, repo, fc.constantFrom(app, "https://tenx.example.net/cycle-in/#item/x"), (o, r, base) => {
+        const site = { owner: o, repo: r };
+        const u = new URL(joinUrl(base, site));
+        expect(u.hash).toBe("");
+        expect([...u.searchParams.keys()]).toEqual(["join"]);
+        expect(joinFrom(u.search)).toEqual(site);
+      }),
+    );
+    expect(joinFrom("")).toBeUndefined();
+    expect(joinFrom("?join=../../etc")).toBeUndefined();
+    expect(joinFrom("?join=https://evil.example/x")).toBeUndefined();
+  });
+  it("writes the message with the join link and the site's address", () => {
+    const m = inviteMessage(app, ours);
+    expect(m).toContain("https://rk-cycle-in.github.io/cycle-in/?join=our-farm%2Fmeadow");
+    expect(m).toContain("https://our-farm.github.io/meadow/");
+    expect(m).toContain('join "our-farm"');
   });
 });
