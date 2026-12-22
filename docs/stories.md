@@ -1587,16 +1587,15 @@ a public site.*
 - **To try early in part 2:** one real private repo with two keys, since the tests' GitHub is a
   stand-in and hid W18's write-access gap.
 
-### S3. Share a whole category in one go: Proposed 2026-12-22
+### S3. Share a whole category in one go: Shaped 2026-12-22, ADR Proposed
 *As Ryan, I want to share everything in a category at once, so I don't have to share its items one by
 one.*
 - Ryan, 2026-12-22, after trying S2 with an item in *Get biscuits*: "Yes, add it as a story", from a menu.
 - **What S2 has:** items are shared one by one, and a category's name is never sent (ADR-0059).
-- **To decide before building:**
-  1. **Items added to the category later:** shared by themselves, or asked about each time? ADR-0059 chose
-     item by item so that nothing is shared without a decision. Sharing them by themselves needs a new ADR.
-  2. **The category's name:** whether the other person sees it, as a suggestion for their own.
-  3. **Their side:** one yes for all of it, or one for each item.
+- **Decided 2026-12-22** ([ADR-0060](adr/0060-a-category-can-be-shared-as-a-whole.md), Proposed): items added
+  later are shared, and the form says so; the category's name goes as a suggestion; one yes takes all of it.
+- **To build:** the core with its tests, then Share on a category's page, the warning wherever an item is
+  added or moved, and one card on the Sharing page for the whole category.
 
 ## Epic H: beyond a static site, hosted or an app
 Ryan, 2026-12-16: *"maybe add 'reminders that push when phone is locked' to future iteration - maybe a
