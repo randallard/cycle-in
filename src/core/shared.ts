@@ -3,16 +3,28 @@
 import type { CycleEvent } from "./events";
 import { compareEvents } from "./events";
 import { dayKey } from "./time";
-import { isCadenceKind, type Cadence, type ItemState } from "./types";
+import { isCadenceKind, type Cadence, type ItemState, type State } from "./types";
 
 export interface Person {
   id: string;
   name: string;
 }
 
-/** One thing said about a shared item. Never its category or tags, which stay each person's own. */
+/** Story S3 (ADR-0060): the shared category an item came with. Its name is only a suggestion. */
+export interface SharedGroup {
+  id: string;
+  name: string;
+}
+
+/** A category you share as a whole. */
+export interface SharedCategory {
+  id: string;
+  category: string;
+}
+
+/** One thing said about a shared item. Never its tags, nor its category unless that's shared as a whole (ADR-0060). */
 export type SharedFact =
-  | { kind: "offer"; name: string; cadence: Cadence; lastDoneDay?: string }
+  | { kind: "offer"; name: string; cadence: Cadence; lastDoneDay?: string; group?: SharedGroup }
   | { kind: "stop" }
   | { kind: "done"; day: string }
   | { kind: "log"; entryId: string; day: string; minutes?: number; notes?: string }
@@ -54,6 +66,8 @@ export interface SharedOffer {
   lastDoneDay?: string;
   /** You already have this item, from a backup of theirs or the other way round, but don't share it. */
   have?: true;
+  /** The category it was shared with, when that was shared as a whole. */
+  group?: SharedGroup;
 }
 
 const get = (v: unknown, key: string): unknown => (typeof v === "object" && v !== null ? Reflect.get(v, key) : undefined);
@@ -102,8 +116,10 @@ function parseFact(v: unknown): SharedFact | undefined {
   switch (get(v, "kind")) {
     case "offer": {
       const last = day(get(v, "lastDoneDay"));
+      const gid = text(get(get(v, "group"), "id"));
+      const gname = text(get(get(v, "group"), "name"));
       return name !== undefined && cadence !== undefined
-        ? { kind: "offer", name, cadence, ...(last !== undefined ? { lastDoneDay: last } : {}) }
+        ? { kind: "offer", name, cadence, ...(last !== undefined ? { lastDoneDay: last } : {}), ...(gid !== undefined && gname !== undefined ? { group: { id: gid, name: gname } } : {}) }
         : undefined;
     }
     case "stop":
@@ -171,6 +187,7 @@ export function outgoing(events: readonly CycleEvent[], me: Person): SharedEvent
           name: e.name,
           cadence: e.cadence,
           ...(e.lastDoneDay !== undefined ? { lastDoneDay: e.lastDoneDay } : {}),
+          ...(e.group !== undefined ? { group: e.group } : {}),
         });
         break;
       case "item-unshared":
@@ -244,6 +261,9 @@ export function outgoing(events: readonly CycleEvent[], me: Person): SharedEvent
       case "post-deleted":
       case "share-declined":
       case "shared-received":
+      case "category-shared": // its items each say so, with its name
+      case "category-unshared":
+      case "group-joined":
         break;
       default:
         break; // a kind from a newer version: never sent
@@ -295,8 +315,13 @@ export function foldShared(
       else declined.set(e.itemId, e.at);
       const it = items[e.itemId];
       if (it !== undefined) {
-        if (e.kind === "item-shared") it.shared = true;
-        else delete it.shared;
+        if (e.kind === "item-shared") {
+          it.shared = true;
+          delete it.shareStopped;
+        } else {
+          delete it.shared;
+          it.shareStopped = true;
+        }
       }
     } else if (e.kind === "shared-received") {
       // A backup's payloads aren't checked on import, so it's checked here too.
@@ -328,7 +353,7 @@ export function foldShared(
     switch (fact.kind) {
       case "offer":
         if (by.id !== me && has?.shared !== true)
-          offers.set(itemId, { ...(has !== undefined ? { have: true as const } : {}), itemId, by, at, name: fact.name, cadence: fact.cadence, ...(fact.lastDoneDay !== undefined ? { lastDoneDay: fact.lastDoneDay } : {}) });
+          offers.set(itemId, { ...(has !== undefined ? { have: true as const } : {}), itemId, by, at, name: fact.name, cadence: fact.cadence, ...(fact.group !== undefined ? { group: fact.group } : {}), ...(fact.lastDoneDay !== undefined ? { lastDoneDay: fact.lastDoneDay } : {}) });
         // On an item you share, only when it was last done is news; the name and cadence may be older.
         if (it !== undefined && fact.lastDoneDay !== undefined) did(fact.lastDoneDay);
         break;
@@ -381,4 +406,64 @@ export function foldShared(
       return no === undefined || o.at > no; // or offered again since
     }),
   };
+}
+
+/** Story S3 (ADR-0060): the categories shared as a whole, and those of others joined. `nameNow` reads an
+ * old category name as its current one. */
+export function foldGroups(events: readonly CycleEvent[], nameNow: (category: string) => string): { sharedCategories: SharedCategory[]; joinedGroups: Record<string, string> } {
+  const shared = new Map<string, string>();
+  const joined = new Map<string, string>();
+  for (const e of events) {
+    // A backup's payloads aren't checked on import.
+    const id: unknown = Reflect.get(e, "groupId");
+    if (typeof id !== "string") continue;
+    if (e.kind === "category-unshared") shared.delete(id);
+    else if (e.kind === "category-shared" || e.kind === "group-joined") {
+      const category: unknown = e.category;
+      if (typeof category === "string" && category !== "") (e.kind === "category-shared" ? shared : joined).set(id, category);
+    }
+  }
+  return {
+    sharedCategories: [...shared].map(([id, category]) => ({ id, category: nameNow(category) })),
+    joinedGroups: Object.fromEntries([...joined].map(([id, category]) => [id, nameNow(category)])),
+  };
+}
+
+type ShareInput = { kind: "item-shared"; itemId: string; name: string; cadence: Cadence; lastDoneDay?: string; group?: SharedGroup };
+
+/** What sharing an item puts in the log: how it is now. When it was last done goes only if that was you;
+ * otherwise they already know. */
+export function shareInput(it: ItemState, group?: SharedCategory): ShareInput {
+  return {
+    kind: "item-shared",
+    itemId: it.id,
+    name: it.name,
+    cadence: it.cadence,
+    ...(it.lastDoneDay !== undefined && it.lastDoneBy === undefined ? { lastDoneDay: it.lastDoneDay } : {}),
+    ...(group !== undefined ? { group: { id: group.id, name: group.category } } : {}),
+  };
+}
+
+/** Story S3 (ADR-0060): what should follow from how things are now, however they got that way. An item in a
+ * category you share is shared, unless you stopped it; and an item added to a category you said yes to
+ * joins yours. Applied, there's nothing left to follow. */
+export function shareFollowUps(
+  state: Pick<State, "items" | "sharing" | "sharedOffers" | "sharedCategories" | "joinedGroups">
+): (ShareInput | { kind: "item-added"; item: { id: string; name: string; category: string; cadence: Cadence } })[] {
+  if (state.sharing === undefined) return [];
+  const mine = Object.values(state.items).flatMap((it) => {
+    const group = state.sharedCategories.find((g) => g.category === it.category);
+    return group !== undefined && !it.archived && it.shared !== true && it.shareStopped !== true ? [shareInput(it, group)] : [];
+  });
+  const theirs = state.sharedOffers.flatMap((o) => {
+    const category = o.group !== undefined ? state.joinedGroups[o.group.id] : undefined;
+    // One you already have still asks: saying yes changes its name and how often it's due.
+    if (category === undefined || o.have === true) return [];
+    const { itemId, name, cadence } = o;
+    return [
+      { kind: "item-added" as const, item: { id: itemId, name, category, cadence } },
+      { kind: "item-shared" as const, itemId, name, cadence },
+    ];
+  });
+  return [...mine, ...theirs];
 }

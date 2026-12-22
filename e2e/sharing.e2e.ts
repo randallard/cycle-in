@@ -237,6 +237,102 @@ test("the quick start: set up, invite by a link, share from the item's page, and
   await expect(ryan.getByRole("button", { name: "Share", exact: true })).toBeVisible();
 });
 
+test("a whole category (S3): shared after saying what goes, warned about when adding, one yes, and later items join", async ({ browser }, info) => {
+  const hub = new Hub();
+  const ryan = await person(browser, info, hub, "Ryan");
+  await addKey(ryan);
+  await addItem(ryan, "Dishes");
+  await addItem(ryan, "Bins");
+  await ryan.goto("./#focus/House");
+  await ryan.getByRole("button", { name: "Share this category…" }).click();
+  const ask = ryan.getByRole("group", { name: "Share House" });
+  await expect(ask).toContainText("Now: Dishes, Bins.");
+  expect(hub.puts).toBe(0);
+  await noViolations(ryan);
+  await ask.getByRole("button", { name: "Share it" }).click();
+  await expect(ryan.getByRole("button", { name: "Stop sharing this category" })).toBeVisible();
+  await expect.poll(() => [...hub.files.values()].join("")).toContain("Bins");
+
+  const sam = await person(browser, info, hub, "Sam");
+  await addKey(sam);
+  const card = sam.getByRole("form", { name: "House" });
+  await expect(card).toContainText("Ryan shared all of House, 2 items");
+  await noViolations(sam);
+  await expect(card.getByLabel("Your category for them")).toHaveValue("House");
+  await card.getByLabel("Your category for them").fill("Chores");
+  await card.getByRole("button", { name: "Add them all" }).click();
+  await expect(sam.getByRole("button", { name: "Stop sharing Dishes" })).toBeVisible();
+  await expect(sam.getByRole("button", { name: "Stop sharing Bins" })).toBeVisible();
+
+  // Adding: the warning comes as the category is typed, and goes when it's another.
+  await ryan.goto("./#");
+  await ryan.getByRole("button", { name: "Add item…" }).click();
+  const form = ryan.locator('form[data-form="add"]');
+  await form.locator('input[name="name"]').fill("Sweep");
+  await form.locator('input[name="category"]').fill("house");
+  await expect(form).toContainText("House is shared, so this will be too.");
+  await form.locator('input[name="category"]').fill("Music");
+  await expect(form).not.toContainText("is shared");
+  await form.locator('input[name="category"]').fill("house");
+  await noViolations(ryan);
+  await form.locator('button[type="submit"]').click();
+  await expect(ryan.locator(".shared-too")).toContainText("Sweep");
+  await expect.poll(() => [...hub.files.values()].join("")).toContain("Sweep");
+  await syncNow(sam);
+  await expect(sam.getByRole("button", { name: "Stop sharing Sweep" })).toBeVisible();
+  await sam.goto("./#focus/Chores");
+  await expect(sam.locator("li.item").filter({ hasText: "Sweep" })).toBeVisible();
+
+  await ryan.goto("./#");
+  await ryan.goto("./#focus/House");
+  await ryan.getByRole("button", { name: "Stop sharing this category" }).click();
+  await expect(ryan.getByRole("button", { name: "Share this category…" })).toBeVisible();
+  await expect(ryan.locator("li.item").first()).not.toContainText("shared");
+});
+
+test("putting something in a shared category says so first, from the QuickStart, a change of category and a rename", async ({ browser }, info) => {
+  const hub = new Hub();
+  const page = await person(browser, info, hub, "Ryan");
+  await addKey(page);
+  await addItem(page, "Dishes");
+  await page.goto("./#focus/House");
+  await page.getByRole("button", { name: "Share this category…" }).click();
+  await page.getByRole("button", { name: "Share it", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Stop sharing this category" })).toBeVisible();
+  const said = page.locator(".shared-hint");
+
+  await page.goto("./#");
+  await page.getByRole("button", { name: "Add item…" }).click();
+  await page.locator('form[data-form="add"] input[name="name"]').fill("Rake");
+  await page.locator('form[data-form="add"] input[name="category"]').fill("Yard");
+  await page.locator('form[data-form="add"] button[type="submit"]').click();
+  await page.goto("./#focus/Yard");
+  const arrange = page.locator('form[data-form="arrange"]');
+  await expect(said).toHaveCount(0);
+  await arrange.locator('input[name="name"]').fill("House");
+  await expect(said).toContainText("House is shared");
+  await page.goto("./#");
+  await page.getByRole("link", { name: "Rake", exact: true }).click();
+  await page.getByRole("button", { name: "Change category…" }).click();
+  await page.locator('form[data-form="category"] input[name="category"]').fill("house");
+  await expect(said).toContainText("House is shared");
+  await page.locator('form[data-form="category"] button[type="submit"]').click();
+  await expect(page.locator(".shared-too")).toContainText("Rake");
+  await expect(page.getByRole("button", { name: "Stop sharing" })).toBeVisible();
+
+  // The QuickStart's categories go on at a tap, so it's said before one.
+  await page.goto("./#");
+  await page.getByRole("button", { name: "QuickStart" }).click();
+  const card = page.locator(".qs-card");
+  await card.getByRole("button", { name: "Skip", exact: true }).click();
+  await card.getByRole("button", { name: "Walk me through it" }).click();
+  await card.getByRole("button", { name: "Not right now" }).click();
+  await card.getByRole("button", { name: "A task", exact: true }).click();
+  await card.getByLabel("Task").fill("Sweep");
+  await card.getByRole("button", { name: "Next" }).click();
+  await expect(said).toContainText("Shared, so what you put there is too: House.");
+});
+
 test("a repo that isn't private is refused when it's added, and gets nothing if it's made public later", async ({ browser }, info) => {
   const hub = new Hub();
   hub.isPrivate = false;

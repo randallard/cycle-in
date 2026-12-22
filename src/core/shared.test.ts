@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { CycleEvent } from "./events";
 import { reduce } from "./reduce";
 import { minutesByCategoryTree } from "./rollup";
-import { outgoing, parseShared, receive, type Person } from "./shared";
+import { outgoing, parseShared, receive, shareFollowUps, type Person } from "./shared";
 import type { Cadence } from "./types";
 
 const ryan: Person = { id: "p-ryan", name: "Ryan" };
@@ -209,5 +209,76 @@ describe("two people sharing, whatever they do", () => {
     const ok = outgoing(sams, sam)[0];
     for (const bad of [{ ...ok, at: "yesterday" }, { ...ok, by: {} }, { ...ok, fact: { kind: "done", day: "2026-02-31" } }, { ...ok, fact: { kind: "cadence", cadence: { kind: "hourly" } } }])
       expect(parseShared(bad)).toBeUndefined();
+  });
+});
+
+/** The log once everything that should follow has, as the app does after each change. */
+function settle(log: CycleEvent[], n: number, who: string): CycleEvent[] {
+  return [...log, ...shareFollowUps(reduce(log)).map((x, i): CycleEvent => ({ ...x, id: `${who}-f${String(n)}-${String(i)}`, at: at(n), v: 1 }))];
+}
+const setUp = (who: string, person: Person): CycleEvent => ({ id: `${who}-set`, at: at(0), v: 1, kind: "sharing-set", repo: "https://github.com/our-farm/shared", person: person.id, name: person.name });
+const house: CycleEvent = { id: "r-house", at: at(1), v: 1, kind: "category-shared", category: "House", groupId: "g1" };
+const names = (log: CycleEvent[]): string[] => Object.values(reduce(log).items).filter((i) => i.shared === true).map((i) => i.name).sort();
+
+describe("sharing a whole category (ADR-0060)", () => {
+  it("shares what's in it, what's added, moved or renamed into it, and nothing else", () => {
+    let log = settle([setUp("r", ryan), added(0, "a", "Dishes", "House"), added(0, "b", "Cello", "Music"), added(0, "c", "Bins", "Yard"), house], 2, "r");
+    expect(names(log)).toEqual(["Dishes"]);
+    log = settle([...log, added(3, "d", "Sweep", "House"), { id: "r-mv", at: at(3), v: 1, kind: "item-recategorized", itemId: "c", category: "House" }], 4, "r");
+    expect(names(log)).toEqual(["Bins", "Dishes", "Sweep"]);
+    log = settle([...log, { id: "r-rn", at: at(5), v: 1, kind: "category-renamed", from: "House", to: "Home" }, added(5, "e", "Mop", "Home")], 6, "r");
+    expect(names(log)).toEqual(["Bins", "Dishes", "Mop", "Sweep"]);
+    expect(JSON.stringify(outgoing(log, ryan))).not.toMatch(/Cello|Music|Yard/);
+    expect(shareFollowUps(reduce(log))).toEqual([]);
+  });
+
+  it("an item you stop stays stopped, and once the category is stopped nothing new is shared", () => {
+    let log = settle([setUp("r", ryan), added(0, "a", "Dishes", "House"), house], 2, "r");
+    log = settle([...log, { id: "r-st", at: at(3), v: 1, kind: "item-unshared", itemId: "a" }], 4, "r");
+    expect(names(log)).toEqual([]);
+    log = settle([...log, { id: "r-un", at: at(5), v: 1, kind: "category-unshared", groupId: "g1" }, added(6, "d", "Sweep", "House")], 7, "r");
+    expect(names(log)).toEqual([]);
+  });
+
+  it("one yes takes all of it and what comes later, but an item they already have still asks", () => {
+    const r1 = settle([setUp("r", ryan), added(0, "a", "Dishes", "House"), added(0, "h", "Hens", "House"), house], 2, "r");
+    let s = [setUp("s", sam), added(0, "h", "My hens", "Birds", "s")];
+    s = [...s, ...receive(s, outgoing(r1, ryan))];
+    expect(reduce(s).sharedOffers.map((o) => [o.name, o.group?.name, o.have])).toEqual([["Dishes", "House", undefined], ["Hens", "House", true]]);
+    expect(shareFollowUps(reduce(s))).toEqual([]);
+    s = settle([...s, { id: "s-join", at: at(3), v: 1, kind: "group-joined", groupId: "g1", category: "Chores" }], 4, "s");
+    expect(reduce(s).items["a"]).toMatchObject({ category: "Chores", shared: true });
+    expect(reduce(s).items["h"]).toMatchObject({ name: "My hens", category: "Birds" });
+    const r2 = settle([...r1, added(5, "d", "Sweep", "House")], 6, "r");
+    s = settle([...s, ...receive(s, outgoing(r2, ryan)), added(7, "p", "Private", "Chores", "s")], 8, "s");
+    expect(names(s)).toEqual(["Dishes", "Sweep"]);
+    // One way: what they put in their category isn't sent back.
+    expect(JSON.stringify(outgoing(s, sam))).not.toMatch(/Private|Chores/);
+  });
+
+  it("whatever is put where, only items in a shared category are ever shared, and it always settles at once", async () => {
+    const cats = ["House", "Music", "Yard"] as const;
+    const move = fc.record({ item: fc.constantFrom("a", "b", "c", "d"), to: fc.constantFrom(...cats), stop: fc.boolean() });
+    await fc.assert(
+      fc.property(fc.array(move, { maxLength: 12 }), (moves) => {
+        let log: CycleEvent[] = [setUp("r", ryan), house];
+        const been = new Set<string>();
+        moves.forEach(({ item, to, stop }, i) => {
+          const n = 10 + i * 2;
+          const base = { id: `r-m${String(n)}`, at: at(n), v: 1 as const };
+          log.push(reduce(log).items[item] === undefined ? { ...added(n, item, item, to) } : stop ? { ...base, kind: "item-unshared", itemId: item } : { ...base, kind: "item-recategorized", itemId: item, category: to });
+          if (reduce(log).items[item]?.category === "House") been.add(item);
+          log = settle(log, n + 1, "r");
+          expect(shareFollowUps(reduce(log))).toEqual([]);
+        });
+        for (const e of outgoing(log, ryan)) expect(been.has(e.itemId)).toBe(true);
+        expect(JSON.stringify(outgoing(log, ryan))).not.toMatch(/Music|Yard/);
+      })
+    );
+  });
+
+  it("the same item added by two devices of yours is one item, and keeps what was done on it", () => {
+    const log = [added(1, "a", "Dishes", "House"), done(2, "a", DAYS[1]), { ...added(3, "a", "Dishes", "Chores"), id: "other-device" }];
+    expect(reduce(log).items["a"]).toMatchObject({ category: "House", lastDoneDay: DAYS[1] });
   });
 });

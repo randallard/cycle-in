@@ -26,7 +26,7 @@ import { FIRST_SLOT, MAX_AUTHOR, cleanAuthor, inviteMessage, joinFrom, newSlot, 
 import { guideHtml, whatNextHtml, type WhatNextPlace } from "./whatnext";
 import { keptHtml } from "./kept";
 import { lastDoneText, othersHtml, sharingHtml, whenDone } from "./sharing";
-import { outgoing, receive } from "../core/shared";
+import { outgoing, receive, shareFollowUps, shareInput } from "../core/shared";
 import { deviceFile, shareFrom, shareMessage, sharedFileText, syncTrouble } from "../core/sharesync";
 import { RepoIsPublic, syncShared } from "../shell/sharesync";
 import { buildHtml, oneAtATimeHtml, photosKey, postDetailHtml, postsHtml, publishHtml, savedHtml, touched, unfinishedHtml, type PublishPhoto, type PublishUi } from "./publish";
@@ -153,6 +153,10 @@ interface UiState {
   /** Story W11: adding a key, and a publish with it on its way. */
   keyForm?: { error: string; busy: boolean };
   publishing?: boolean;
+  /** Story S3: the items a change just shared, with the category they're in. */
+  sharedToo?: string[];
+  /** Story S3: the category being asked about sharing. */
+  shareCat?: string;
   /** Story W15: clearing the old address's copy was asked for, and waits for a yes. */
   movedAsking?: boolean;
   /** Stories O10 and O11: a quick start that's a few screens of steps, while it's open: which one,
@@ -358,6 +362,7 @@ export async function startApp(
 
   async function dispatch(...inputs: EventInput[]): Promise<CycleEvent[]> {
     const written: CycleEvent[] = [];
+    delete ui.sharedToo;
     for (const input of inputs) {
       const e = mkEvent(input);
       await store.append(e);
@@ -365,9 +370,25 @@ export async function startApp(
       written.push(e);
     }
     state = reduce(events);
+    await followShares();
     render();
     syncIfChanged();
     return written;
+  }
+
+  /** Story S3 (ADR-0060): whatever just put an item in a shared category, share it; and add what joined a
+   * category of theirs. Here, so no way of adding, moving or renaming can miss it. */
+  async function followShares(): Promise<void> {
+    const next = shareFollowUps(state);
+    if (next.length === 0) return;
+    for (const input of next) {
+      const e = mkEvent(input);
+      await store.append(e);
+      events.push(e);
+    }
+    state = reduce(events);
+    const names = next.flatMap((x) => (x.kind === "item-shared" && x.group !== undefined ? [x.name] : []));
+    if (names.length > 0) ui.sharedToo = names;
   }
 
   /** Story S2: this device's key to the private repo, if it has one and may keep one. */
@@ -431,6 +452,7 @@ export async function startApp(
             events.push(e);
           }
           state = reduce(events);
+          await followShares();
         },
         () => (text = sharedFile())
       );
@@ -477,7 +499,7 @@ export async function startApp(
         : "";
     const d = ui.statusDetail;
     const more = d !== undefined && d.status === ui.status && !ui.statusError ? ` <button class="undo" data-action="post-detail" data-dir="${esc(d.dir)}">Details</button>` : "";
-    return `${movedBlock()}<p class="status${ui.statusError ? " error" : ""}" role="status">${esc(ui.status)}${undo}${more}</p>${postDetailBlock()}${publishTop()}`;
+    return `${movedBlock()}<p class="status${ui.statusError ? " error" : ""}" role="status">${esc(ui.status)}${undo}${more}</p>${ui.sharedToo !== undefined ? `<p class="shared-too">Shared with its category: ${esc(ui.sharedToo.join(", "))}.</p>` : ""}${postDetailBlock()}${publishTop()}`;
   }
 
   /** A published post's details, under the status line on any page. */
@@ -890,7 +912,7 @@ export async function startApp(
         <header>
           <span class="dot" style="background:${catColor(cat, cats)}"></span>
           <h2>${esc(cat)}</h2>
-          ${labelChip}${under}
+          ${labelChip}${under}${sharedCategory(cat) !== undefined ? `<span class="chip kind">shared</span>` : ""}
           ${focusCategory() === cat ? "" : `<a href="#focus/${encodeURIComponent(cat)}">focus →</a>`}
         </header>
         <ul class="stats mono" aria-label="${esc(cat)} minutes">
@@ -902,8 +924,28 @@ export async function startApp(
         ${list}
         ${doneList}
         ${logForm}
+        ${focusCategory() === cat ? shareCategoryHtml(cat) : ""}
         ${arrange}
       </section>`;
+  }
+
+  const sharedCategory = (cat: string) => state.sharedCategories.find((g) => g.category === cat);
+  const itemsIn = (cat: string): ItemState[] => Object.values(state.items).filter((i) => i.category === cat && !i.archived);
+
+  /** Story S3 (ADR-0060): sharing a whole category, on its page, saying first what would go. */
+  function shareCategoryHtml(cat: string): string {
+    if (state.sharing === undefined) return `<p class="paneltools"><a class="do" href="#sharing">Share this category…</a></p>`;
+    if (sharedCategory(cat) !== undefined)
+      return `<p class="paneltools"><button class="do" data-action="category-unshare" data-cat="${esc(cat)}">Stop sharing this category</button></p>`;
+    if (ui.shareCat !== cat) return `<p class="paneltools"><button class="do" data-action="category-share-ask" data-cat="${esc(cat)}">Share this category…</button></p>`;
+    const names = itemsIn(cat).map((i) => i.name);
+    const under = childrenOf(state.categories, cat);
+    return `
+        <div class="share-ask" role="group" aria-label="Share ${esc(cat)}">
+          <p><b>Share all of ${esc(cat)}?</b> ${names.length > 0 ? `Now: ${esc(names.join(", "))}.` : "It has no items yet."} Anything you add or move into it later is shared too.</p>
+          <p>They'll see its name, and your time and notes on its items from now on.${under.length > 0 ? ` ${esc(under.join(", "))} ${under.length === 1 ? "isn't" : "aren't"} included.` : ""}</p>
+          <p class="pub-actions"><button class="do primary" data-action="category-share" data-cat="${esc(cat)}">Share it</button><button class="do" data-action="category-share-cancel">Cancel</button></p>
+        </div>`;
   }
 
   /** Story T8: the focus page's own history: this category and everything under it. */
@@ -983,6 +1025,42 @@ export async function startApp(
   // ── render ───────────────────────────────────────────────────────────────
 
   function render(): void {
+    draw();
+    hintShared();
+  }
+
+  /** Story S3 (ADR-0060): before it's saved, say that what goes in a shared category is shared. */
+  function hintShared(): void {
+    if (state.sharing === undefined) return;
+    const names = new Set(state.sharedCategories.map((g) => g.category));
+    const inUse = categoriesOf(state);
+    for (const old of root.querySelectorAll(".shared-hint")) old.remove();
+    if (names.size === 0) return;
+    const say = (form: Element, name: string): void => {
+      const p = document.createElement("p");
+      p.className = "shared-hint";
+      p.setAttribute("role", "status");
+      p.textContent = `${name} is shared, so this will be too.`;
+      form.append(p);
+    };
+    for (const f of root.querySelectorAll<HTMLInputElement>('form:not([data-form="share-accept"], [data-form="group-accept"]) input[name="category"], form[data-form="arrange"] input[name="name"]')) {
+      const typed = f.value.trim() === "" && f.placeholder === GENERAL ? GENERAL : f.value;
+      // The category it would really go in: matched as the form matches it, or as typed for a new name.
+      const name = f.name === "name" ? typed.trim() : matchCategory(typed, inUse);
+      if (names.has(name) && f.form !== null && f.form.dataset["cat"] !== name) say(f.form, name);
+    }
+    // The QuickStart's categories to tap, which go on at once.
+    const picks = [...root.querySelectorAll<HTMLElement>('[data-qs="part-of"]')].map((b) => b.dataset["cat"] ?? "").filter((c) => names.has(c));
+    const group = root.querySelector('[data-qs="part-of"]')?.parentElement;
+    if (picks.length > 0 && group !== null && group !== undefined) {
+      const p = document.createElement("p");
+      p.className = "shared-hint";
+      p.textContent = `Shared, so what you put there is too: ${picks.join(", ")}.`;
+      group.after(p);
+    }
+  }
+
+  function draw(): void {
     keepPublishForm();
     savePublish();
     saveGuide();
@@ -1617,13 +1695,7 @@ export async function startApp(
     if (it.shared === true || state.sharing === undefined) return;
     ui.status = `${it.name} is shared. From now on, when you do it, your time and your notes on it go too.`;
     ui.statusError = false;
-    void dispatch({
-      kind: "item-shared",
-      itemId: it.id,
-      name: it.name,
-      cadence: it.cadence,
-      ...(it.lastDoneDay !== undefined && it.lastDoneBy === undefined ? { lastDoneDay: it.lastDoneDay } : {}),
-    });
+    void dispatch(shareInput(it, sharedCategory(it.category)));
   }
 
   /** Said wherever time or a note is typed on a shared item. */
@@ -3190,6 +3262,45 @@ export async function startApp(
           });
         break;
       }
+      case "category-share-ask":
+        if (target.dataset["cat"] !== undefined) ui.shareCat = target.dataset["cat"];
+        render();
+        root.querySelector<HTMLElement>('[data-action="category-share"]')?.focus();
+        break;
+      case "category-share-cancel":
+        delete ui.shareCat;
+        render();
+        root.querySelector<HTMLElement>('[data-action="category-share-ask"]')?.focus();
+        break;
+      case "category-share": {
+        const cat = target.dataset["cat"];
+        delete ui.shareCat;
+        if (cat === undefined || sharedCategory(cat) !== undefined) break;
+        const group = { id: newId(), category: cat };
+        ui.status = `${cat} is shared.`;
+        ui.statusError = false;
+        // All of it now, an item stopped before included; what's added later follows by itself.
+        void dispatch({ kind: "category-shared", category: cat, groupId: group.id }, ...itemsIn(cat).filter((i) => i.shared !== true).map((i) => shareInput(i, group)));
+        break;
+      }
+      case "category-unshare": {
+        const cat = target.dataset["cat"];
+        const group = cat !== undefined ? sharedCategory(cat) : undefined;
+        if (cat === undefined || group === undefined) break;
+        ui.status = `${cat} isn't shared any more, nor its items. What was already sent stays with them.`;
+        ui.statusError = false;
+        void dispatch(
+          { kind: "category-unshared", groupId: group.id },
+          ...Object.values(state.items).filter((i) => i.category === cat && i.shared === true).map((i) => ({ kind: "item-unshared" as const, itemId: i.id }))
+        );
+        break;
+      }
+      case "group-no": {
+        const id = target.dataset["group"];
+        const no = state.sharedOffers.filter((o) => o.group?.id === id && o.have !== true);
+        void dispatch(...no.map((o) => ({ kind: "share-declined" as const, itemId: o.itemId })));
+        break;
+      }
       case "share-start": {
         const it = itemId !== undefined ? state.items[itemId] : undefined;
         if (it !== undefined) shareItem(it);
@@ -3445,6 +3556,7 @@ export async function startApp(
 
   // Story W13 (ADR-0050): a phone may drop the page as soon as another app is in front.
   root.addEventListener("input", (e) => {
+    if (e.target instanceof HTMLInputElement && (e.target.name === "category" || e.target.name === "name")) hintShared();
     if (!(e.target instanceof Element) || e.target.closest('form[data-form="publish"]') === null) return;
     keepPublishForm();
     savePublish();
@@ -3561,6 +3673,17 @@ export async function startApp(
       return;
     }
 
+    if (kind === "group-accept") {
+      // Story S3 (ADR-0060): one yes; its items, and later ones, are added by what follows from it.
+      const groupId = form.dataset["group"];
+      const category = categoryName(matchCategory(str("category"), categoriesOf(state)));
+      if (groupId === undefined || category === undefined) return;
+      ui.status = `Added to ${category}.`;
+      ui.statusError = false;
+      void dispatch({ kind: "group-joined", groupId, category });
+      return;
+    }
+
     if (kind === "share-accept") {
       const o = state.sharedOffers.find((x) => x.itemId === form.dataset["item"]);
       if (o === undefined) return;
@@ -3575,7 +3698,7 @@ export async function startApp(
         );
         return;
       }
-      const category = str("category");
+      const category = matchCategory(str("category"), categoriesOf(state));
       if (category === "") return;
       void dispatch(
         { kind: "item-added", item: { id: o.itemId, name: o.name, category, cadence: o.cadence } },
@@ -3854,7 +3977,7 @@ export async function startApp(
       void dispatch(...out);
     } else if (kind === "add") {
       const name = str("name");
-      const category = str("category") === "" ? GENERAL : str("category");
+      const category = str("category") === "" ? GENERAL : matchCategory(str("category"), categoriesOf(state));
       if (name === "") return;
       const addKind = cadenceKind();
       if (addKind === undefined) return;
@@ -3881,7 +4004,7 @@ export async function startApp(
       const p = ui.picker;
       if (p === undefined) return;
       const name = str("name");
-      const category = str("category") === "" ? GENERAL : str("category");
+      const category = str("category") === "" ? GENERAL : matchCategory(str("category"), categoriesOf(state));
       if (name === "") return;
       const pickKind = cadenceKind();
       if (pickKind === undefined) return;
@@ -4029,6 +4152,7 @@ export async function startApp(
     delete ui.histRemoving;
     delete ui.histPosting;
     delete ui.removeDoneAsk;
+    delete ui.shareCat;
     render();
   });
 

@@ -133,7 +133,14 @@ export type CycleEvent = EventBase &
     /** Story S2 (ADR-0058): the private repo shared items go through, and who you are in it. The last
      * wins; without a repo, sharing is off. */
     | { kind: "sharing-set"; repo?: string; person?: string; name?: string }
-    | { kind: "item-shared"; itemId: string; name: string; cadence: Cadence; lastDoneDay?: string }
+    | { kind: "item-shared"; itemId: string; name: string; cadence: Cadence; lastDoneDay?: string;
+        /** Story S3 (ADR-0060): the shared category it went with, and that category's name then. */
+        group?: { id: string; name: string } }
+    /** Story S3 (ADR-0060): this category is shared as a whole, so an item put in it later is too. */
+    | { kind: "category-shared"; category: string; groupId: string }
+    | { kind: "category-unshared"; groupId: string }
+    /** Yes to all of a category someone shared: its items go in `category` of yours, later ones too. */
+    | { kind: "group-joined"; groupId: string; category: string }
     | { kind: "item-unshared"; itemId: string }
     /** No to an item someone shared. Accepting is an `item-added` with their item's id, and an
      * `item-shared`, so your check-ins go to them too. */
