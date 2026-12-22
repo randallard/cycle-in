@@ -328,7 +328,7 @@ test("publish your first post (O13): offered once there's a site, choose an item
   await setSite(page);
   await page.locator(".top nav").getByRole("button", { name: "What next?" }).click();
   // Offered once there's a site, right after it (W18's two come last).
-  await expect(wn.locator("li b")).toHaveText(["Start an effort", "Use it on another device", "Start your public site", "Publish your first post", "Share a site with someone", "Join a shared site"]);
+  await expect(wn.locator("li b")).toHaveText(["Start an effort", "Use it on another device", "Start your public site", "Publish your first post", "Share a site with someone", "Join a shared site", "Share items with someone, privately"]);
   await wn.getByRole("button", { name: "Start: Publish your first post" }).click();
   const card = page.locator(".qs-card");
   await expect(card.getByRole("heading", { level: 2 })).toHaveText("Publish your first post");

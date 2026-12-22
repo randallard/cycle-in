@@ -2,7 +2,7 @@
 // offered to you, and what you share.
 import type { SharedCheckin } from "../core/shared";
 import { NEW_PRIVATE_REPO_URL } from "../core/sharesync";
-import { repoUrl } from "../core/site";
+import { NEW_ORG_URL, membersUrl, peopleUrl, repoUrl, type Site } from "../core/site";
 import { repoName } from "../core/sitekey";
 import { dayKey } from "../core/time";
 import type { ItemState, State } from "../core/types";
@@ -22,6 +22,11 @@ export interface SharingOpts {
   /** When this device last synced, in words. */
   synced?: string;
   trouble?: string;
+  /** The private repo a link named, until it's set up. */
+  joining?: Site;
+  /** The invitation, with this cycle-in's address in it. */
+  message: string;
+  canShare: boolean;
   /** Category names to pick from when adding an item. */
   categories: readonly string[];
 }
@@ -57,23 +62,55 @@ export function othersHtml(all: readonly SharedCheckin[], now: Date, name?: (ite
     .join("")}</ul>`;
 }
 
+const link = (href: string, text: string): string => `<a class="do" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+
+/** Setting up: making the private repo, or joining the one a link named. */
 function setUp(state: State, o: SharingOpts): string {
+  const j = o.joining;
+  const steps =
+    j !== undefined
+      ? `<p><b>${esc(j.owner)}</b> would like to share items with you, through a private repo on GitHub. When either of you does one, it's done for both.</p>
+          <ol class="pub-steps">
+            <li>If you haven't yet, open GitHub's email inviting you to <b>${esc(j.owner)}</b>, and press <b>Join</b>. It helps you make a free account if you need one.</li>
+            <li>Come back here, and say who you are.</li>
+          </ol>`
+      : `<p>Shared items go through a private repo on GitHub that you can both open. When either of you does one, it's done for both.</p>
+          <ol class="pub-steps">
+            <li>You need a free GitHub organization that you both belong to. ${link(NEW_ORG_URL, "Make an organization")}
+              <p>Skip this if you have one, from a site you share.</p></li>
+            <li>${link(NEW_PRIVATE_REPO_URL, "Make a private repo")}
+              <p>Under <b>Owner</b>, choose the organization. Check it says <b>Private</b>. Leave the rest, and create it.</p></li>
+            <li>Paste its address here, and say who you are.</li>
+          </ol>`;
   return `
         <section class="panel" aria-labelledby="share-setup">
           <header><h2 id="share-setup">Share items with someone, privately</h2></header>
-          <p>Shared items go through a private repo on GitHub that you can both open. When either of you does one, it's done for both.</p>
-          <ol class="pub-steps">
-            <li><a class="do" href="${esc(NEW_PRIVATE_REPO_URL)}" target="_blank" rel="noopener noreferrer">Make a private repo on GitHub</a>
-              <p>Under <b>Owner</b>, choose the organization you both belong to. Check it says <b>Private</b>. Leave the rest, and create it. If the other person already made one, use theirs.</p></li>
-            <li>Paste its address here.</li>
-          </ol>
+          ${steps}
           <form data-form="sharing" class="pub-form">
-            <label>Private repo's address <input type="url" name="repo" required placeholder="https://github.com/our-farm/our-shared-items" autocomplete="off" /></label>
+            <label>Private repo's address <input type="url" name="repo" required placeholder="https://github.com/our-farm/our-shared-items" value="${j !== undefined ? esc(repoUrl(j)) : ""}" autocomplete="off" /></label>
             <label>Your name, as they'll see it <input type="text" name="name" required maxlength="80" value="${esc(state.postAuthor ?? "")}" autocomplete="off" /></label>
             <p class="pub-actions"><button class="do primary" type="submit">Next</button></p>
           </form>
           ${o.setupError !== "" ? `<p class="status error" role="alert">${esc(o.setupError)}</p>` : ""}
           <p class="sub">${WARN}</p>
+        </section>`;
+}
+
+/** Bringing the other person in. Open until someone else has been heard from. */
+function inviteHtml(repo: Site, o: SharingOpts, open: boolean): string {
+  return `
+        <section class="panel">
+          <details${open ? " open" : ""}><summary><h2>Invite someone</h2></summary>
+          <ol class="pub-steps">
+            <li>${link(membersUrl(repo.owner), "Open Member privileges")}
+              <p>Once for the organization: under <b>Base permissions</b>, choose <b>Write</b> and confirm. It covers every repo in the organization.</p></li>
+            <li>${link(peopleUrl(repo.owner), "Open People on GitHub")}
+              <p>Press <b>Invite member</b> and type their email address. Skip this if they've joined.</p></li>
+            <li>Send them this message.
+              <pre class="qs-message">${esc(o.message)}</pre>
+              <p class="pub-actions">${o.canShare ? `<button class="do primary" data-action="sharing-send">Share the message</button>` : ""}<button class="do${o.canShare ? "" : " primary"}" data-action="sharing-copy">Copy the message</button></p></li>
+            <li>When they've made their key, approve it: ${link(`https://github.com/organizations/${encodeURIComponent(repo.owner)}/settings/personal-access-token-requests`, "Open Pending requests")}</li>
+          </ol></details>
         </section>`;
 }
 
@@ -100,6 +137,7 @@ export function sharingHtml(state: State, o: SharingOpts): string {
           <p class="sub">${WARN} <a href="${esc(repoUrl(s.repo))}" target="_blank" rel="noopener noreferrer">See the repo</a></p>
           <p class="pub-actions"><button class="do" data-action="sharing-off">Stop using this repo</button></p>
         </section>
+        ${o.hasKey && !o.same ? inviteHtml(s.repo, o, state.sharedCheckins.length === 0 && state.sharedOffers.length === 0) : ""}
         ${
           state.sharedOffers.length > 0
             ? `<section class="panel" aria-labelledby="share-offers"><header><h2 id="share-offers">Shared with you</h2></header>

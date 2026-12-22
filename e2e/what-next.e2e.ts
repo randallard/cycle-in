@@ -38,7 +38,7 @@ test("the QuickStart ends on What next?; the board keeps it until it's put away;
   await expect(heading(page)).toHaveText("You're set up");
   const inWalk = card(page).locator(".what-next");
   await expect(inWalk.getByRole("heading")).toHaveText("What next?");
-  await expect(inWalk.locator("li b")).toHaveText(["Start an effort", "Use it on another device", "Start your public site", "Share a site with someone", "Join a shared site"]);
+  await expect(inWalk.locator("li b")).toHaveText(["Start an effort", "Use it on another device", "Start your public site", "Share a site with someone", "Join a shared site", "Share items with someone, privately"]);
   await noViolations(page);
 
   await choose(page, "Go to my list");

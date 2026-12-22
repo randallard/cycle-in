@@ -12,6 +12,8 @@ class Hub {
   files = new Map<string, string>();
   isPrivate = true;
   down = false;
+  /** The key waits for the organization's owner to approve it. */
+  waiting = false;
   puts = 0;
   sha(text: string): string {
     const b = Buffer.from(text);
@@ -22,7 +24,7 @@ class Hub {
     const path = new URL(r.url()).pathname;
     const json = (status: number, b: unknown) => route.fulfill({ status, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(b) });
     if (this.down) return route.abort();
-    if (r.headers()["authorization"] !== `Bearer ${KEY}`) return json(404, {});
+    if (this.waiting || r.headers()["authorization"] !== `Bearer ${KEY}`) return json(404, {});
     if (path === REPO) return json(200, { full_name: "our-farm/shared", private: this.isPrivate });
     if (r.method() === "GET" && path === `${REPO}/contents/shared`)
       return this.files.size === 0 ? json(404, {}) : json(200, [...this.files].map(([name, t]) => ({ name, sha: this.sha(t) })));
@@ -43,7 +45,7 @@ class Hub {
   }
 }
 
-async function person(browser: Browser, info: TestInfo, hub: Hub, name: string): Promise<Page> {
+async function open(browser: Browser, info: TestInfo, hub: Hub): Promise<Page> {
   const { colorScheme, viewport, baseURL } = info.project.use;
   const context = await browser.newContext({ ...(colorScheme !== undefined ? { colorScheme } : {}), ...(viewport !== undefined ? { viewport } : {}), ...(baseURL !== undefined ? { baseURL } : {}) });
   const page = await context.newPage();
@@ -52,6 +54,10 @@ async function person(browser: Browser, info: TestInfo, hub: Hub, name: string):
     localStorage.setItem("cycle-in.backup", JSON.stringify({ how: "folder", plan: "weekly", last: { at: new Date().toISOString(), count: 999 } }));
   });
   await page.route("https://api.github.com/**", (r) => hub.answer(r));
+  return page;
+}
+async function person(browser: Browser, info: TestInfo, hub: Hub, name: string): Promise<Page> {
+  const page = await open(browser, info, hub);
   await page.goto("./#sharing");
   await page.getByLabel("Private repo's address").fill("https://github.com/our-farm/shared");
   await page.getByLabel("Your name, as they'll see it").fill(name);
@@ -162,6 +168,75 @@ test("someone who started from a copy of your backup already has the item: they'
   await expect(ryan.getByRole("region", { name: "What you share" })).toContainText(/Last done today at .* by Sam/);
 });
 
+test("the quick start: set up, invite by a link, share from the item's page, and the other joins from the link", async ({ browser }, info) => {
+  const hub = new Hub();
+  const ryan = await open(browser, info, hub);
+  await ryan.goto("./");
+  await ryan.locator(".top nav").getByRole("button", { name: "What next?" }).click();
+  await ryan.getByRole("button", { name: "Start: Share items with someone, privately" }).click();
+  await expect(ryan.getByRole("link", { name: "Make a private repo" })).toHaveAttribute("href", /visibility=private/);
+  await ryan.getByLabel("Private repo's address").fill("https://github.com/our-farm/shared");
+  await ryan.getByLabel("Your name, as they'll see it").fill("Ryan");
+  await ryan.getByRole("button", { name: "Next" }).click();
+  await addKey(ryan);
+  await expect(ryan.getByRole("link", { name: "Open Member privileges" })).toHaveAttribute("href", "https://github.com/organizations/our-farm/settings/member_privileges");
+  const message = await ryan.locator(".qs-message").innerText();
+  await noViolations(ryan);
+  await ryan.setViewportSize({ width: 360, height: 740 });
+  expect(await ryan.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  await addItem(ryan, "Dishes");
+  await ryan.goto("./#");
+  await ryan.getByRole("link", { name: "Dishes", exact: true }).click();
+  await ryan.getByRole("button", { name: "Share", exact: true }).click();
+  await expect(ryan.locator("#app p.status")).toContainText("Dishes is shared");
+  await ryan.getByRole("button", { name: "Add check-in…" }).click();
+  await expect(ryan.locator('form[data-form="checkin"]')).toContainText("go to the others too");
+  await ryan.getByRole("button", { name: "Cancel" }).click();
+  await expect.poll(() => hub.puts).toBe(1);
+
+  // Their side: a new cycle-in, still on its welcome, opened by the link; then away to GitHub and back.
+  const link = /https?:\/\/\S+\?share=\S+/.exec(message)?.[0] ?? "";
+  const sam = await open(browser, info, hub);
+  await sam.addInitScript(() => { localStorage.removeItem("cycle-in.quickstart-seen"); });
+  await sam.goto(link);
+  await expect(sam.getByText("would like to share items with you")).toBeVisible();
+  expect(new URL(sam.url()).search).toBe("");
+  await noViolations(sam);
+  await sam.goto("./#");
+  await sam.goto(link);
+  await expect(sam.getByLabel("Private repo's address")).toHaveValue("https://github.com/our-farm/shared");
+  await sam.getByLabel("Your name, as they'll see it").fill("Sam");
+  await sam.getByRole("button", { name: "Next" }).click();
+  await addKey(sam);
+  await sam.getByRole("form", { name: "Dishes" }).getByLabel("Your category for it").fill("Chores");
+  await sam.getByRole("button", { name: "Add it" }).click();
+  await expect(sam.getByRole("button", { name: "Stop sharing Dishes" })).toBeVisible();
+  await sam.goto("./#");
+  await sam.getByRole("button", { name: /^Done/ }).first().click();
+  await expect.poll(() => [...hub.files.values()].join("")).toContain('"kind":"done"');
+
+  // It's in History under their name, apart from your own time.
+  await ryan.goto("./#history");
+  await ryan.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(ryan.getByRole("region", { name: "done by others" })).toContainText("Sam did Dishes");
+  await noViolations(ryan);
+  // From the list too, in the item's ⋯ menu, and a shared one says so.
+  await addItem(ryan, "Bins");
+  await ryan.goto("./#");
+  const bins = ryan.locator("li.item").filter({ hasText: "Bins" }).first();
+  await bins.getByRole("button", { name: "More actions for Bins" }).click();
+  await bins.getByRole("button", { name: "Share", exact: true }).click();
+  await expect(bins).toContainText("shared");
+  await expect(bins.getByRole("button", { name: "Stop sharing" })).toBeVisible();
+  // Stopping from the item's page.
+  await ryan.goto("./#");
+  await ryan.goto("./#focus/House");
+  await ryan.locator(".donetoday").getByRole("link", { name: /Dishes/ }).click();
+  await ryan.getByRole("button", { name: "Stop sharing" }).click();
+  await expect(ryan.getByRole("button", { name: "Share", exact: true })).toBeVisible();
+});
+
 test("a repo that isn't private is refused when it's added, and gets nothing if it's made public later", async ({ browser }, info) => {
   const hub = new Hub();
   hub.isPrivate = false;
@@ -177,6 +252,20 @@ test("a repo that isn't private is refused when it's added, and gets nothing if 
   await syncNow(page);
   await expect(page.getByRole("alert")).toContainText("is public, so nothing was sent");
   expect(hub.puts).toBe(0);
+});
+
+test("a key waiting for the owner's approval is kept, and works once it's approved", async ({ browser }, info) => {
+  const hub = new Hub();
+  hub.waiting = true;
+  const sam = await person(browser, info, hub, "Sam");
+  await addKey(sam);
+  await expect(sam.getByRole("alert")).toContainText("they have to approve it first");
+  await expect(sam.getByLabel("The key")).toHaveCount(0);
+  await noViolations(sam);
+  hub.waiting = false;
+  await syncNow(sam);
+  await expect(sam.getByText("Last synced")).toBeVisible();
+  await expect(sam.getByRole("alert")).toHaveCount(0);
 });
 
 test("with no connection it waits, and goes at the next sync", async ({ browser }, info) => {
