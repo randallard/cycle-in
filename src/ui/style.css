@@ -737,3 +737,9 @@ button.do.primary { border-color: #1f62b8; background: #1f62b8; color: #fff; }
 .others li { padding: 0.5rem 0; border-top: 1px solid var(--line); }
 .others li:first-child { border-top: 0; }
 .others .when, .others .note, .sharing .when { display: block; color: var(--ink-2); font-size: 0.9rem; }
+
+/* Story S3: before it's saved, that what goes in a shared category is shared. */
+.shared-hint { flex-basis: 100%; margin: 0.4rem 0 0; font-weight: 600; font-size: 0.9rem; }
+.shared-too { margin: 0.2rem 0 0; font-size: 0.85rem; color: var(--ink-2); }
+.share-ask { border-top: 1px solid var(--line); padding: 0.6rem 0; }
+.paneltools a.do { display: inline-flex; align-items: center; text-decoration: none; }

@@ -1,6 +1,6 @@
 // Story S2 part 2 (ADR-0058, ADR-0059): the Sharing page. Setting up the private repo, syncing, what's
 // offered to you, and what you share.
-import type { SharedCheckin } from "../core/shared";
+import type { SharedCheckin, SharedOffer } from "../core/shared";
 import { NEW_PRIVATE_REPO_URL } from "../core/sharesync";
 import { NEW_ORG_URL, membersUrl, peopleUrl, repoUrl, type Site } from "../core/site";
 import { repoName } from "../core/sitekey";
@@ -32,7 +32,7 @@ export interface SharingOpts {
 }
 
 const WARN =
-  "Everyone who can open the repo can read what's shared, and GitHub keeps a copy, even of what you later undo or stop sharing. Time and notes on a shared item go too. Nothing else in cycle-in does.";
+  "Everyone who can open the repo can read what's shared, and GitHub keeps a copy, even of what you later undo or stop sharing. Time and notes on a shared item go too, and a category's name if you share all of it. Nothing else in cycle-in does.";
 
 /** When someone did it: "today at 12:52 PM", or the day it was for and when they said so. */
 export function whenDone(c: { at: string; day: string }, now: Date): string {
@@ -114,6 +114,45 @@ function inviteHtml(repo: Site, o: SharingOpts, open: boolean): string {
         </section>`;
 }
 
+/** What's offered: a category shared as a whole is one card with one yes; other items have one each. */
+function offersHtml(state: State, o: SharingOpts): string {
+  const about = (f: SharedOffer): string =>
+    `${esc(f.cadence.kind)}${f.lastDoneDay !== undefined ? `, last done ${esc(f.lastDoneDay === dayKey(o.now) ? "today" : fmtDay(f.lastDoneDay))}` : ""}`;
+  // An item you already have asks by itself, since saying yes changes it.
+  const groups = new Map<string, SharedOffer[]>();
+  const single: SharedOffer[] = [];
+  for (const f of state.sharedOffers) {
+    if (f.group === undefined || f.have === true) single.push(f);
+    else groups.set(f.group.id, [...(groups.get(f.group.id) ?? []), f]);
+  }
+  const whole = [...groups].map(([id, all]) => {
+    const last = all.at(-1);
+    const name = last?.group?.name ?? "";
+    return `<form data-form="group-accept" data-group="${esc(id)}" class="pub-form" aria-label="${esc(name)}">
+            <p><b>${esc(last?.by.name ?? "")}</b> shared all of <b>${esc(name)}</b>, ${all.length === 1 ? "1 item" : `${String(all.length)} items`}:</p>
+            <ul>${all.map((f) => `<li><b>${esc(f.name)}</b> <span class="sub">${about(f)}</span></li>`).join("")}</ul>
+            <label>Your category for them <input type="text" name="category" required value="${esc(name)}" list="share-cats" autocomplete="off" /></label>
+            <p class="sub">What they add to it later joins yours by itself. What you add isn't shared back.</p>
+            <p class="pub-actions"><button class="do primary" type="submit">Add ${all.length === 1 ? "it" : "them all"}</button><button class="do" type="button" data-action="group-no" data-group="${esc(id)}">No thanks</button></p>
+          </form>`;
+  });
+  const each = single.map((f) => {
+    const mine = state.items[f.itemId]?.name;
+    return `<form data-form="share-accept" data-item="${esc(f.itemId)}" class="pub-form" aria-label="${esc(f.name)}">
+            <p><b>${esc(f.by.name)}</b> shared <b>${esc(f.name)}</b>: ${about(f)}.</p>
+            ${
+              f.have === true
+                ? `<p>You already have it${mine !== f.name ? `, as <b>${esc(mine ?? "")}</b>` : ""}. Share it too, and it's done for both of you when either does it. It takes their name and how often.</p>`
+                : `<label>Your category for it <input type="text" name="category" required list="share-cats" autocomplete="off" /></label>`
+            }
+            <p class="pub-actions"><button class="do primary" type="submit">${f.have === true ? "Share it too" : "Add it"}</button><button class="do" type="button" data-action="share-no" data-item="${esc(f.itemId)}">No thanks</button></p>
+          </form>`;
+  });
+  return `<section class="panel" aria-labelledby="share-offers"><header><h2 id="share-offers">Shared with you</h2></header>
+          ${whole.join("")}${each.join("")}
+          <datalist id="share-cats">${o.categories.map((c) => `<option value="${esc(c)}"></option>`).join("")}</datalist></section>`;
+}
+
 export function sharingHtml(state: State, o: SharingOpts): string {
   const s = state.sharing;
   const items = Object.values(state.items).filter((i) => !i.archived).sort((a, b) => a.name.localeCompare(b.name));
@@ -138,28 +177,17 @@ export function sharingHtml(state: State, o: SharingOpts): string {
           <p class="pub-actions"><button class="do" data-action="sharing-off">Stop using this repo</button></p>
         </section>
         ${o.hasKey && !o.same ? inviteHtml(s.repo, o, state.sharedCheckins.length === 0 && state.sharedOffers.length === 0) : ""}
-        ${
-          state.sharedOffers.length > 0
-            ? `<section class="panel" aria-labelledby="share-offers"><header><h2 id="share-offers">Shared with you</h2></header>
-          ${state.sharedOffers
-            .map(
-              (f) => `<form data-form="share-accept" data-item="${esc(f.itemId)}" class="pub-form" aria-label="${esc(f.name)}">
-            <p><b>${esc(f.by.name)}</b> shared <b>${esc(f.name)}</b>: ${esc(f.cadence.kind)}${f.lastDoneDay !== undefined ? `, last done ${esc(f.lastDoneDay === dayKey(o.now) ? "today" : fmtDay(f.lastDoneDay))}` : ""}.</p>
-            ${
-              f.have === true
-                ? `<p>You already have it${state.items[f.itemId]?.name !== f.name ? `, as <b>${esc(state.items[f.itemId]?.name ?? "")}</b>` : ""}. Share it too, and it's done for both of you when either does it. It takes their name and how often.</p>`
-                : `<label>Your category for it <input type="text" name="category" required list="share-cats" autocomplete="off" /></label>`
-            }
-            <p class="pub-actions"><button class="do primary" type="submit">${f.have === true ? "Share it too" : "Add it"}</button><button class="do" type="button" data-action="share-no" data-item="${esc(f.itemId)}">No thanks</button></p>
-          </form>`
-            )
-            .join("")}
-          <datalist id="share-cats">${o.categories.map((c) => `<option value="${esc(c)}"></option>`).join("")}</datalist></section>`
-            : ""
-        }
+        ${state.sharedOffers.length > 0 ? offersHtml(state, o) : ""}
         ${state.sharedCheckins.length > 0 ? `<section class="panel" aria-labelledby="share-recent"><header><h2 id="share-recent">What others did</h2></header>${othersHtml(state.sharedCheckins, o.now, (id) => state.items[id]?.name ?? "")}</section>` : ""}
         <section class="panel" aria-labelledby="share-items">
           <header><h2 id="share-items">What you share</h2></header>
+          ${
+            state.sharedCategories.length > 0
+              ? `<ul class="kept-list">${state.sharedCategories
+                  .map((g) => `<li>All of <a href="#focus/${encodeURIComponent(g.category)}"><b>${esc(g.category)}</b></a>, and what you add to it</li>`)
+                  .join("")}</ul>`
+              : ""
+          }
           ${
             shared.length > 0
               ? `<ul class="kept-list">${shared

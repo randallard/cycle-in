@@ -1,5 +1,5 @@
 import { emptyCategories, type Categories } from "./categories";
-import type { Person, SharedCheckin, SharedOffer } from "./shared";
+import type { Person, SharedCategory, SharedCheckin, SharedOffer } from "./shared";
 import type { Sharing } from "./sharesync";
 import type { Site, SiteEntry } from "./site";
 
@@ -109,6 +109,8 @@ export interface ItemState {
   lastDoneBy?: Person;
   /** Story S2 (ADR-0059): you share this item, so what you do on it goes to the other person. */
   shared?: true;
+  /** Story S3: you stopped sharing it, so its category being shared doesn't share it again. */
+  shareStopped?: true;
   /** ISO timestamp of an explicit start that has no matching done yet. */
   startedAt?: string;
   bvSource?: BvSource;
@@ -181,6 +183,10 @@ export interface State {
   sharedCheckins: SharedCheckin[];
   /** Story S2: items shared with you, waiting for a yes or no. */
   sharedOffers: SharedOffer[];
+  /** Story S3 (ADR-0060): the categories you share as a whole, by their names now. */
+  sharedCategories: SharedCategory[];
+  /** Story S3: the categories of others you said yes to, by their id, and where their items go. */
+  joinedGroups: Record<string, string>;
   /** Event kinds this reducer version didn't understand (preserved, ignored). */
   unknownEventKinds: string[];
 }
@@ -200,6 +206,8 @@ export function emptyState(): State {
     droppedPostPhotos: [],
     sharedCheckins: [],
     sharedOffers: [],
+    sharedCategories: [],
+    joinedGroups: {},
     unknownEventKinds: [],
   };
 }

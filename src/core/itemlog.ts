@@ -139,6 +139,9 @@ export function itemHistory(events: readonly CycleEvent[], state: State): ItemRo
       case "sharing-set":
       case "item-shared": // S2: its screens, and who did what, come with part 3
       case "item-unshared":
+      case "category-shared":
+      case "category-unshared":
+      case "group-joined":
       case "share-declined":
       case "shared-received":
       case "post-published": // W2: shown on the item's page as its posts, not as a change

@@ -1,6 +1,6 @@
 import { isCommit } from "./postbuild";
 import { foldSavedPosts } from "./savedpost";
-import { foldShared } from "./shared";
+import { foldGroups, foldShared } from "./shared";
 import { sharingFrom } from "./sharesync";
 import type { CycleEvent } from "./events";
 import { compareEvents } from "./events";
@@ -60,6 +60,8 @@ export function reduce(events: readonly CycleEvent[]): State {
     switch (e.kind) {
       case "item-added": {
         const s = e.item;
+        // Two devices of one person can each add an item someone shared (S3): the first stands.
+        if (state.items[s.id] !== undefined) break;
         // `?? []` also covers a pre-widening bvSource that predates `steps`.
         const firstStep = (s.bvSource?.steps ?? [])[0]?.nodeId;
         state.items[s.id] = {
@@ -292,6 +294,9 @@ export function reduce(events: readonly CycleEvent[]): State {
       case "item-unshared":
       case "share-declined":
       case "shared-received":
+      case "category-shared":
+      case "category-unshared":
+      case "group-joined":
         break; // folded together below (ADR-0059)
       case "site-set": {
         const repo: unknown = e.repo;
@@ -325,6 +330,9 @@ export function reduce(events: readonly CycleEvent[]): State {
   state.sharedCheckins = sharedCheckins;
   state.sharedOffers = sharedOffers;
   if (sharing !== undefined) state.sharing = sharing;
+  const { sharedCategories, joinedGroups } = foldGroups(ordered, (c) => currentName(state.categories, c));
+  state.sharedCategories = sharedCategories;
+  state.joinedGroups = joinedGroups;
   // ADR-0055: your sites; `site` and `postAuthor` are the first's, for what has only one.
   state.sites = sitesFrom(siteSets);
   const first = state.sites[0];
