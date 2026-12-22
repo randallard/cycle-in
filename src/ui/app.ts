@@ -25,8 +25,10 @@ import { DEVICE_STEPS, JOIN_STEPS, POST_STEPS, QUICK_STARTS, SHARE_STEPS, SITE_S
 import { FIRST_SLOT, MAX_AUTHOR, cleanAuthor, inviteMessage, joinFrom, newSlot, parseOwner, parseSite, pagesUrl, postUrl, repoUrl, sameSite, siteOfPost, type Site, type SiteEntry } from "../core/site";
 import { guideHtml, whatNextHtml, type WhatNextPlace } from "./whatnext";
 import { keptHtml } from "./kept";
+import { handOverHtml, handedHtml } from "./handover";
+import { handoverMessage, isHandover, listFrom, listOf } from "../core/handover";
 import { lastDoneText, othersHtml, sharingHtml, whenDone } from "./sharing";
-import { outgoing, receive, shareFollowUps, shareInput } from "../core/shared";
+import { outgoing, receive, shareFollowUps, shareInput, type SharedOffer } from "../core/shared";
 import { deviceFile, shareFrom, shareMessage, sharedFileText, syncTrouble } from "../core/sharesync";
 import { RepoIsPublic, syncShared } from "../shell/sharesync";
 import { buildHtml, oneAtATimeHtml, photosKey, postDetailHtml, postsHtml, publishHtml, savedHtml, touched, unfinishedHtml, type PublishPhoto, type PublishUi } from "./publish";
@@ -157,6 +159,10 @@ interface UiState {
   sharedToo?: string[];
   /** Story S3: the category being asked about sharing. */
   shareCat?: string;
+  /** The category last added to, offered again for the next item until you go somewhere else. */
+  addedTo?: string;
+  /** Story S1: the category being handed over. */
+  handCat?: string;
   /** Story W15: clearing the old address's copy was asked for, and waits for a yes. */
   movedAsking?: boolean;
   /** Stories O10 and O11: a quick start that's a few screens of steps, while it's open: which one,
@@ -924,13 +930,24 @@ export async function startApp(
         ${list}
         ${doneList}
         ${logForm}
-        ${focusCategory() === cat ? shareCategoryHtml(cat) : ""}
+        ${focusCategory() === cat ? shareCategoryHtml(cat) + handOver(cat) : ""}
         ${arrange}
       </section>`;
   }
 
   const sharedCategory = (cat: string) => state.sharedCategories.find((g) => g.category === cat);
   const itemsIn = (cat: string): ItemState[] => Object.values(state.items).filter((i) => i.category === cat && !i.archived);
+
+  const appBase = (): string => new URL(import.meta.env.BASE_URL, location.href).href;
+
+  /** Story S1 (ADR-0061): giving someone a copy of this category's items. */
+  function handOver(cat: string): string {
+    const list = listOf(cat, Object.values(state.items));
+    if (list.items.length === 0) return "";
+    return ui.handCat === cat
+      ? handOverHtml(list, handoverMessage(appBase(), list), canShareText())
+      : `<p class="paneltools"><button class="do" data-action="hand-open" data-cat="${esc(cat)}">Hand over this list…</button></p>`;
+  }
 
   /** Story S3 (ADR-0060): sharing a whole category, on its page, saying first what would go. */
   function shareCategoryHtml(cat: string): string {
@@ -987,7 +1004,7 @@ export async function startApp(
         <div class="head"><span class="micro">Add an item</span></div>
         <form class="inline-form" data-form="add">
           <label>name <input type="text" name="name" required maxlength="120" /></label>
-          <label>category <input type="text" name="category" list="cats" maxlength="60" placeholder="${GENERAL}" /></label>
+          <label>category <input type="text" name="category" list="cats" maxlength="60" value="${esc(focusCategory() ?? ui.addedTo ?? "")}" placeholder="${GENERAL}" /></label>
           <datalist id="cats">${datalist}</datalist>
           <label>sub-category <input type="text" name="subCategory" maxlength="60" /></label>
           <label>cadence <select name="kind">
@@ -1067,6 +1084,12 @@ export async function startApp(
     const now = new Date();
     if (ui.picker !== undefined) {
       renderPicker(ui.picker);
+      return;
+    }
+    if (isHandover(location.hash)) {
+      // Story S1 (ADR-0061): over everything too, since it may be the first thing they see of cycle-in.
+      histModel = undefined;
+      root.innerHTML = handedHtml(listFrom(location.hash), new Set(Object.keys(state.items)), now.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }));
       return;
     }
     if (location.hash === "#kept") {
@@ -1688,6 +1711,17 @@ export async function startApp(
         <span class="checkin-hint micro">${target} · a link, a note, both or neither</span>
         ${sharedHint(item)}
       </form>`;
+  }
+
+  /** Yes to an item already here, from a backup or a list handed over: it stays in its category, and takes
+   * the other person's name and how often. */
+  function shareToo(o: SharedOffer, has: ItemState): EventInput[] {
+    return [
+      ...(has.archived ? [{ kind: "item-unarchived" as const, itemId: o.itemId }] : []),
+      ...(has.name !== o.name ? [{ kind: "item-renamed" as const, itemId: o.itemId, name: o.name }] : []),
+      ...(JSON.stringify(has.cadence) !== JSON.stringify(o.cadence) ? [{ kind: "cadence-changed" as const, itemId: o.itemId, cadence: o.cadence }] : []),
+      { kind: "item-shared", itemId: o.itemId, name: o.name, cadence: o.cadence, ...(has.lastDoneDay !== undefined ? { lastDoneDay: has.lastDoneDay } : {}) },
+    ];
   }
 
   /** Story S2 (ADR-0059): from now on, this item is shared. */
@@ -2338,7 +2372,7 @@ export async function startApp(
       ...(sync.trouble !== undefined ? { trouble: sync.trouble } : {}),
       categories: categoriesOf(state),
       ...(joining !== undefined ? { joining } : {}),
-      message: repo !== undefined ? shareMessage(new URL(import.meta.env.BASE_URL, location.href).href, repo) : "",
+      message: repo !== undefined ? shareMessage(appBase(), repo) : "",
       canShare: canShareText(),
     });
   }
@@ -3245,13 +3279,28 @@ export async function startApp(
       case "publish-commit":
         void publishWithKey();
         break;
+      case "hand-open":
+        if (target.dataset["cat"] !== undefined) ui.handCat = target.dataset["cat"];
+        delete ui.shareCat;
+        render();
+        root.querySelector<HTMLElement>('[data-action^="hand-"]')?.focus();
+        break;
+      case "hand-close":
+        delete ui.handCat;
+        render();
+        root.querySelector<HTMLElement>('[data-action="hand-open"]')?.focus();
+        break;
+      case "hand-send":
+      case "hand-copy":
       case "sharing-send":
       case "sharing-copy": {
         const repo = state.sharing?.repo;
-        if (repo === undefined) break;
-        const text = shareMessage(new URL(import.meta.env.BASE_URL, location.href).href, repo);
-        if (action === "sharing-send")
-          void shareText({ title: "Sharing in cycle-in", text }).then((r) => {
+        const cat = target.dataset["cat"];
+        const hand = action.startsWith("hand-");
+        const text = hand ? (cat !== undefined ? handoverMessage(appBase(), listOf(cat, Object.values(state.items))) : undefined) : repo !== undefined ? shareMessage(appBase(), repo) : undefined;
+        if (text === undefined) break;
+        if (action.endsWith("-send"))
+          void shareText({ title: hand ? "A list for you" : "Sharing in cycle-in", text }).then((r) => {
             if (r === "shared") say("Message shared.");
             else if (r !== "cancelled") say("Couldn't open Share here. Use Copy the message instead.", true);
           });
@@ -3264,6 +3313,7 @@ export async function startApp(
       }
       case "category-share-ask":
         if (target.dataset["cat"] !== undefined) ui.shareCat = target.dataset["cat"];
+        delete ui.handCat;
         render();
         root.querySelector<HTMLElement>('[data-action="category-share"]')?.focus();
         break;
@@ -3297,7 +3347,7 @@ export async function startApp(
       }
       case "group-no": {
         const id = target.dataset["group"];
-        const no = state.sharedOffers.filter((o) => o.group?.id === id && o.have !== true);
+        const no = state.sharedOffers.filter((o) => o.group?.id === id && (o.have === true) === (target.dataset["have"] === "yes"));
         void dispatch(...no.map((o) => ({ kind: "share-declined" as const, itemId: o.itemId })));
         break;
       }
@@ -3684,18 +3734,51 @@ export async function startApp(
       return;
     }
 
+    if (kind === "handed") {
+      // Story S1 (ADR-0061): theirs from here on. Each keeps its id, for if it's shared through a repo later.
+      const list = listFrom(location.hash);
+      const category = categoryName(matchCategory(str("category"), categoriesOf(state)));
+      if (list === undefined || category === undefined) return;
+      const fresh = list.items.filter((i) => state.items[i.id] === undefined);
+      if (changeCount(events) === 0) {
+        // New to cycle-in: the chores first. Backups are asked about once there's something of theirs to
+        // lose, and the quick starts stay under What next?.
+        backupPending = { notNow: dayKey(new Date()), restored: fresh.length };
+        writeKey(BACKUP_PENDING_KEY, JSON.stringify(backupPending));
+        saveWhatNext({ ...whatNextSettings, dismissed: true });
+      }
+      markQuickstartSeen();
+      delete ui.quick;
+      ui.status = `Added ${fresh.length === 1 ? "1 thing" : `${String(fresh.length)} things`} to ${category}.`;
+      ui.statusError = false;
+      history.replaceState(null, "", "#"); // the board, and Back doesn't come here again
+      void dispatch(...fresh.map((i): EventInput => ({ kind: "item-added", item: { id: i.id, name: i.name, category, cadence: i.cadence } })));
+      return;
+    }
+
+    if (kind === "share-have") {
+      // Story S1: a list handed over earlier, now shared: one yes for those already here.
+      const all = state.sharedOffers.filter((o) => o.have === true && o.group?.id === form.dataset["group"]);
+      const first = all[0];
+      const into = first !== undefined ? state.items[first.itemId]?.category : undefined;
+      if (first?.group === undefined || into === undefined) return;
+      const { id } = first.group;
+      void dispatch(
+        ...(state.joinedGroups[id] === undefined && !state.sharedOffers.some((o) => o.group?.id === id && o.have !== true) ? [{ kind: "group-joined" as const, groupId: id, category: into }] : []),
+        ...all.flatMap((o) => {
+          const has = state.items[o.itemId];
+          return has !== undefined ? shareToo(o, has) : [];
+        })
+      );
+      return;
+    }
+
     if (kind === "share-accept") {
       const o = state.sharedOffers.find((x) => x.itemId === form.dataset["item"]);
       if (o === undefined) return;
       const has = state.items[o.itemId];
       if (has !== undefined) {
-        // Already here, from a backup: it stays in its category, and takes what the other person has.
-        void dispatch(
-          ...(has.archived ? [{ kind: "item-unarchived" as const, itemId: o.itemId }] : []),
-          ...(has.name !== o.name ? [{ kind: "item-renamed" as const, itemId: o.itemId, name: o.name }] : []),
-          ...(JSON.stringify(has.cadence) !== JSON.stringify(o.cadence) ? [{ kind: "cadence-changed" as const, itemId: o.itemId, cadence: o.cadence }] : []),
-          { kind: "item-shared", itemId: o.itemId, name: o.name, cadence: o.cadence, ...(has.lastDoneDay !== undefined ? { lastDoneDay: has.lastDoneDay } : {}) }
-        );
+        void dispatch(...shareToo(o, has));
         return;
       }
       const category = matchCategory(str("category"), categoriesOf(state));
@@ -3990,6 +4073,7 @@ export async function startApp(
       closeForms();
       ui.status = `added "${name}" to ${category}`;
       ui.statusError = false;
+      ui.addedTo = category;
       void dispatch({
         kind: "item-added",
         item: {
@@ -4153,6 +4237,8 @@ export async function startApp(
     delete ui.histPosting;
     delete ui.removeDoneAsk;
     delete ui.shareCat;
+    delete ui.handCat;
+    delete ui.addedTo;
     render();
   });
 

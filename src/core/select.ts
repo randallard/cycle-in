@@ -104,7 +104,7 @@ export function selectOptions(
   for (const it of dated("soon")) push(it, "due-soon");
 
   // 4. Timed items whose time has passed (due-at-time semantics).
-  for (const it of sortStable(
+  for (const it of sortByTime(
     visible.filter(
       (it) =>
         !it.held &&
@@ -132,13 +132,19 @@ export function selectOptions(
     const early = visible.filter(
       (it) => !taken.has(it.id) && isUpcoming(it, now, weekStartsOn)
     );
-    const seed = hashString(`${today}|early`);
-    for (const it of seededShuffle(sortStable(early), seed)) {
+    // Soonest first (ADR-0003): a morning's chores before the evening's.
+    for (const it of sortByTime(early)) {
       push(it, "early");
     }
   }
 
   return out;
+}
+
+/** By time of day, then by id: what comes first in the day is first in the list. */
+function sortByTime(items: ItemState[]): ItemState[] {
+  const at = (it: ItemState): number => (it.cadence.atTime?.hour ?? 0) * 60 + (it.cadence.atTime?.minute ?? 0);
+  return sortStable(items).sort((a, b) => at(a) - at(b));
 }
 
 /** Stable base order (by id) so seeded shuffles are reproducible. */

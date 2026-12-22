@@ -87,7 +87,7 @@ const time = (v: unknown): string | undefined => {
   return !Number.isNaN(d.getTime()) && d.toISOString() === v ? v : undefined;
 };
 
-function parseCadence(v: unknown): Cadence | undefined {
+export function parseCadence(v: unknown): Cadence | undefined {
   const kind = text(get(v, "kind"));
   if (kind === undefined || !isCadenceKind(kind)) return undefined;
   const hour = whole(get(get(v, "atTime"), "hour"));

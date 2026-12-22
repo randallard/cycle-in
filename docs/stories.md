@@ -1545,7 +1545,7 @@ device, without it.*
 
 ## Epic S: shared with someone else
 
-### S1. Hand someone a list of chores, like when they're house sitting: Accepted 2026-12-22, building
+### S1. Hand someone a list of chores, like when they're house sitting: Built 2026-12-22 ([journal](journal/2026-12-22-9-s1-handing-over-a-list.md))
 *As Ryan, I want to hand someone the house's chores as a list in their own cycle-in, with nothing for them to
 sign up for, and an easy way to share it properly later.*
 - Ryan, 2026-12-20: *"shared cycle ins for chores like when someone is house sitting"*.

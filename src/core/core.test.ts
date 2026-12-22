@@ -543,6 +543,14 @@ describe("selectOptions", () => {
     );
   });
 
+  it("lists timed items by their time, whether it's still to come or went by (ADR-0003)", () => {
+    const timed = (id: string, hour: number, minute: number): CycleEvent => ({ id: `add-${id}`, at: "2026-12-01T10:00:00.000Z", v: 1, kind: "item-added", item: { id, name: id, category: "c", cadence: { kind: "daily", atTime: { hour, minute } } } });
+    const s = reduce([timed("a-night", 21, 5), timed("b-dog-pm", 21, 0), timed("c-cats", 8, 20), timed("d-dog-am", 8, 15)]);
+    const order = ["d-dog-am", "c-cats", "b-dog-pm", "a-night"];
+    expect(selectOptions(s, new Date(2026, 11, 22, 7)).map((e) => e.item.id)).toEqual(order);
+    expect(selectOptions(s, new Date(2026, 11, 22, 22)).map((e) => e.item.id)).toEqual(order);
+  });
+
   it("backfills with upcoming items marked early when the list runs short", () => {
     const b = builder();
     b.addItem("done-today", "music");
