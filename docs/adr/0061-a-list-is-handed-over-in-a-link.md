@@ -1,9 +1,9 @@
 # ADR-0061: A list is handed over in a link
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-22
 - Deciders: Ryan (story S1: *"This should just be their own cycle-in with one category populated by my
   chore list - so after i hand it to them, it's up to them to maintain it - unless we do a shared repo"*,
-  2026-12-22); drafted by Claude
+  2026-12-22); drafted by Claude; accepted by Ryan 2026-12-22
 
 ## Context
 Someone house sitting needs the house's chores. S2 can share them, but asks for a GitHub account, an

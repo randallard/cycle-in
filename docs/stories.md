@@ -1545,14 +1545,14 @@ device, without it.*
 
 ## Epic S: shared with someone else
 
-### S1. Hand someone a list of chores, like when they're house sitting: Shaped 2026-12-22, ADR Proposed
+### S1. Hand someone a list of chores, like when they're house sitting: Accepted 2026-12-22, building
 *As Ryan, I want to hand someone the house's chores as a list in their own cycle-in, with nothing for them to
 sign up for, and an easy way to share it properly later.*
 - Ryan, 2026-12-20: *"shared cycle ins for chores like when someone is house sitting"*.
 - Ryan, 2026-12-22: *"This should just be their own cycle-in with one category populated by my chore list - so
   after i hand it to them, it's up to them to maintain it - unless we do a shared repo"*. What they do comes
   back only through a shared repo; otherwise, nothing.
-- **The plan** ([ADR-0061](adr/0061-a-list-is-handed-over-in-a-link.md), Proposed):
+- **The plan** ([ADR-0061](adr/0061-a-list-is-handed-over-in-a-link.md)):
   1. *Hand over this list…* on a category's page: what's in it, who can read a link, and a message to share
      or copy.
   2. Their side: the link shows the list and asks, then adds it to their own cycle-in, new or not.
