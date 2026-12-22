@@ -1,7 +1,7 @@
 # ADR-0063: An item's how-to goes with it
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-22
-- Deciders: Ryan (story S4, "Anyone you give the item to", from a menu, 2026-12-22); drafted by Claude
+- Deciders: Ryan (story S4, "Anyone you give the item to", from a menu, 2026-12-22); drafted by Claude; accepted by Ryan 2026-12-22
 - Supersedes in part: [ADR-0059](0059-a-shared-item-is-done-for-everyone-who-has-it.md) and
   [ADR-0061](0061-a-list-is-handed-over-in-a-link.md), on what goes with an item
 

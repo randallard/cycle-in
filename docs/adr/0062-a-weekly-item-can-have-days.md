@@ -1,7 +1,7 @@
 # ADR-0062: A weekly item can have days
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-22
-- Deciders: Ryan (story B6, "Both kinds", from a menu, 2026-12-22); drafted by Claude
+- Deciders: Ryan (story B6, "Both kinds", from a menu, 2026-12-22); drafted by Claude; accepted by Ryan 2026-12-22
 
 ## Context
 ADR-0003 makes a weekly item due from the start of the calendar week until it's done. Setting up a list for a

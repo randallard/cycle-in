@@ -1,5 +1,5 @@
 # ADR-0061: A list is handed over in a link
-- Status: Accepted
+- Status: Superseded by [ADR-0063](0063-an-items-how-to-goes-with-it.md) in part: an item's how-to goes in the list too; the rest stands
 - Date: 2026-12-22
 - Deciders: Ryan (story S1: *"This should just be their own cycle-in with one category populated by my
   chore list - so after i hand it to them, it's up to them to maintain it - unless we do a shared repo"*,

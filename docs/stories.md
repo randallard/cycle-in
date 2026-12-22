@@ -377,11 +377,11 @@ so it rises to the top as the date nears and stands out once it's overdue.*
 - **Open question:** a static site can only remind while it's open (ADR-0005's foreground reminders).
   Is that enough, or does this need a push service?
 
-### B6. Days for a weekly item: Shaped 2026-12-22, ADR Proposed
+### B6. Days for a weekly item: Accepted 2026-12-22, building
 *As Ryan, I want to say which days a weekly thing is for, like watering plants on Saturday or Sunday, so it
 shows then and not all week.*
 - From setting up a real list for a house sitter (S1). Ryan wants both kinds: any one of its days, and every one.
-- **The plan** ([ADR-0062](adr/0062-a-weekly-item-can-have-days.md), Proposed): days on Add item, Change cadence and
+- **The plan** ([ADR-0062](adr/0062-a-weekly-item-can-have-days.md)): days on Add item, Change cadence and
   the QuickStart; the board, and what's shared or handed over, follow.
 
 ### B5. Bring the personal-backlog list over: Accepted 2026-11-22
@@ -1603,10 +1603,10 @@ one.*
 - **Built 2026-12-22** ([journal](journal/2026-12-22-7-s3-a-whole-category.md)): Share on a category's page, the
   warning wherever an item is added or moved, and one card on the Sharing page for the whole category.
 
-### S4. A how-to on an item: Shaped 2026-12-22, ADR Proposed
+### S4. A how-to on an item: Accepted 2026-12-22, after B6
 *As Ryan, I want to write a few words on how a chore is done, so whoever does it knows.*
 - From shaping S1: like *two scoops, morning*. Ryan, on who sees it: anyone the item is given to.
-- **The plan** ([ADR-0063](adr/0063-an-items-how-to-goes-with-it.md), Proposed): the how-to on an item's page and
+- **The plan** ([ADR-0063](adr/0063-an-items-how-to-goes-with-it.md)): the how-to on an item's page and
   in its ⋯ menu; then in handed-over lists (S1) and shared items (S2, S3), with each screen showing it before it
   goes.
 
