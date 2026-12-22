@@ -63,6 +63,39 @@ export async function checkKey(site: Site, key: string): Promise<string> {
   return field(await call(key, "GET", repoPath(site)), "full_name");
 }
 
+/** Story S2 (ADR-0058): whether the repo is private. Only a plain yes counts. */
+export async function isPrivate(repo: Site, key: string): Promise<boolean> {
+  const v = await call(key, "GET", repoPath(repo));
+  return typeof v === "object" && v !== null && Reflect.get(v, "private") === true;
+}
+
+/** The files in a folder; none when the folder, or anything at all, isn't there yet. */
+export async function listFolder(repo: Site, key: string, dir: string): Promise<{ name: string; sha: string }[]> {
+  try {
+    const v = await call(key, "GET", `${repoPath(repo)}/contents/${dir}`);
+    const all: unknown[] = Array.isArray(v) ? v : [];
+    return all.map((f) => ({ name: field(f, "name"), sha: field(f, "sha") }));
+  } catch (e) {
+    if (e instanceof GitHubRefused && e.status === 404) return [];
+    throw e;
+  }
+}
+
+/** A file's text, by its content's id. */
+export async function readBlob(repo: Site, key: string, sha: string): Promise<string> {
+  const b64 = field(await call(key, "GET", `${repoPath(repo)}/git/blobs/${encodeURIComponent(sha)}`), "content");
+  return new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g, "")), (c) => c.charCodeAt(0)));
+}
+
+/** Put one file up, over the one with `sha` if it's there. Works in a repo with nothing in it yet. */
+export async function putFile(repo: Site, key: string, path: string, text: string, sha?: string): Promise<void> {
+  await call(key, "PUT", `${repoPath(repo)}/contents/${path}`, {
+    message: "Shared items from cycle-in",
+    content: await blobToBase64(new Blob([text])),
+    ...(sha !== undefined ? { sha } : {}),
+  });
+}
+
 export interface PostFile {
   path: string;
   /** The post's text, or a photo. */

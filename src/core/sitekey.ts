@@ -67,10 +67,10 @@ export function sameAddress(appHref: string, site: Site): boolean {
 }
 
 /** GitHub's page for a new fine-grained key, filled in as far as it allows. The repository can't be. */
-export function newKeyUrl(site: Site): string {
+export function newKeyUrl(site: Site, use: "posts" | "shared" = "posts"): string {
   const q = new URLSearchParams({
     name: `cycle-in to ${site.repo}`.slice(0, 40),
-    description: `Lets cycle-in on one device publish posts to ${repoName(site)}. Only that repository, Contents read and write.`,
+    description: `Lets cycle-in on one device ${use === "posts" ? "publish posts" : "sync shared items"} to ${repoName(site)}. Only that repository, Contents read and write.`,
     target_name: site.owner,
     expires_in: "90",
     contents: "write",

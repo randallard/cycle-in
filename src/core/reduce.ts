@@ -1,6 +1,7 @@
 import { isCommit } from "./postbuild";
 import { foldSavedPosts } from "./savedpost";
 import { foldShared } from "./shared";
+import { sharingFrom } from "./sharesync";
 import type { CycleEvent } from "./events";
 import { compareEvents } from "./events";
 import type { LogEntryState, State } from "./types";
@@ -52,6 +53,7 @@ export function reduce(events: readonly CycleEvent[]): State {
   const removed = new Set<string>();
   const unknownKinds = new Set<string>();
   const categoryEvents: CategoryEvent[] = [];
+  const sharingSets: { repo?: unknown; person?: unknown; name?: unknown }[] = [];
   const siteSets: { repo: unknown; author?: unknown; slot?: unknown }[] = [];
 
   for (const e of ordered) {
@@ -283,6 +285,9 @@ export function reduce(events: readonly CycleEvent[]): State {
       case "post-saved":
       case "post-deleted":
         break; // folded together below (ADR-0051)
+      case "sharing-set":
+        sharingSets.push(e);
+        break;
       case "item-shared":
       case "item-unshared":
       case "share-declined":
@@ -315,9 +320,11 @@ export function reduce(events: readonly CycleEvent[]): State {
   state.savedPosts = savedPosts;
   state.droppedPostPhotos = droppedPostPhotos;
   // ADR-0059: after your own events, since what someone did may be older than your accepting it.
-  const { sharedCheckins, sharedOffers } = foldShared(ordered, state.items);
+  const sharing = sharingFrom(sharingSets);
+  const { sharedCheckins, sharedOffers } = foldShared(ordered, state.items, sharing?.me.id);
   state.sharedCheckins = sharedCheckins;
   state.sharedOffers = sharedOffers;
+  if (sharing !== undefined) state.sharing = sharing;
   // ADR-0055: your sites; `site` and `postAuthor` are the first's, for what has only one.
   state.sites = sitesFrom(siteSets);
   const first = state.sites[0];

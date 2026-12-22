@@ -726,3 +726,11 @@ button.do.primary { border-color: #1f62b8; background: #1f62b8; color: #fff; }
 .kept h3 { font-size: 0.95rem; margin: 1.1rem 0 0.35rem; }
 .kept .kept-list { padding-left: 1.2rem; }
 .kept .kept-list li { margin: 0.35rem 0; }
+
+/* Story S2: the Sharing page. Links read as its text does, over a photo too; the item list is tappable. */
+.sharing .panel a { color: inherit; text-decoration: underline; }
+.sharing select { display: block; width: 100%; min-height: 2.75rem; padding: 0.4rem 0.6rem; font: inherit; }
+.others { list-style: none; margin: 0; padding: 0; }
+.others li { padding: 0.5rem 0; border-top: 1px solid var(--line); }
+.others li:first-child { border-top: 0; }
+.others .when, .others .note, .sharing .when { display: block; color: var(--ink-2); font-size: 0.9rem; }

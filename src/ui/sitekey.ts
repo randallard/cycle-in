@@ -18,18 +18,18 @@ export const SAME_ADDRESS =
   "cycle-in is at the same address as your site, where the site's pages could read a key, so it won't keep one here. To publish in one tap, give cycle-in an address of its own: see its SETUP guide.";
 
 /** The steps to make a key on GitHub, and the form to paste it in. `cancel`: a button to close it. */
-export function keyFormHtml(site: Site, f: { error: string; busy: boolean }, cancel: string): string {
+export function keyFormHtml(site: Site, f: { error: string; busy: boolean }, cancel: string, use: "posts" | "shared" = "posts"): string {
   return `
         <ol class="pub-steps">
-          <li><a class="do" href="${esc(newKeyUrl(site))}" target="_blank" rel="noopener noreferrer">Make a key on GitHub</a>
+          <li><a class="do" href="${esc(newKeyUrl(site, use))}" target="_blank" rel="noopener noreferrer">Make a key on GitHub</a>
             <p>The form opens filled in: Contents can read and write, and it expires in 90 days. Change the date if you like.</p></li>
           <li>Under <b>Repository access</b>, choose <b>Only select repositories</b>, and pick <b>${esc(repoName(site))}</b>. Leave everything else as it is.</li>
           <li>Press <b>Generate token</b>, copy it, and paste it here.</li>
         </ol>
-        <form data-form="sitekey" class="pub-form">
+        <form data-form="${use === "posts" ? "sitekey" : "sharekey"}" class="pub-form">
           <label>The key <input type="password" name="key" autocomplete="off" autocapitalize="off" spellcheck="false" required /></label>
           <p class="pub-actions"><button class="do primary" type="submit"${f.busy ? " disabled" : ""}>${f.busy ? "Checking…" : "Save the key"}</button>${cancel}</p>
         </form>
         ${f.error !== "" ? `<p class="status error" role="alert">${esc(f.error)}</p>` : ""}
-        <p class="sub">It stays in this browser, on this device. It isn't in your backups, and it can only change ${esc(repoName(site))}. Forget it on a post's preview, or delete it on GitHub, any time.</p>`;
+        <p class="sub">It stays in this browser, on this device. It isn't in your backups, and it can only change ${esc(repoName(site))}. Forget it ${use === "posts" ? "on a post's preview" : "on this page"}, or delete it on GitHub, any time.</p>`;
 }
