@@ -71,6 +71,9 @@ export const templateUrl = (owner?: string): string =>
 export const NEW_ORG_URL = "https://github.com/account/organizations/new?plan=free";
 /** An organization's People page, where a member is invited, by email if need be. */
 export const peopleUrl = (org: string): string => `https://github.com/orgs/${encodeURIComponent(org)}/people`;
+/** Where an organization says what its members can do with its repos. They can only read until it's changed,
+ * and a key can do no more than the person who made it. */
+export const membersUrl = (org: string): string => `https://github.com/organizations/${encodeURIComponent(org)}/settings/member_privileges`;
 
 /** Story W18 (ADR-0057): cycle-in's address with the shared site to join; only its public repo name. */
 export function joinUrl(appBase: string, s: Site): string {

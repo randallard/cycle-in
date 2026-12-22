@@ -82,7 +82,7 @@ export function newKeyUrl(site: Site): string {
 export function refusal(status: number, site: Site): string {
   if (status === 401) return "GitHub didn't accept the key. It may have expired, or been deleted. Add a new one, or publish it on GitHub yourself below.";
   if (status === 403 || status === 404)
-    return `The key can't change ${repoName(site)}. When you made it, was that repository chosen, with Contents set to Read and write?`;
+    return `The key can't change ${repoName(site)}. When you made it, was that repository chosen, with Contents set to Read and write? On a shared site, the organization's owner also has to approve your key and let members write.`;
   if (status === 0) return "Couldn't reach GitHub. Check you're online, and try again.";
   return `GitHub said no (${String(status)}). Try again in a minute, or publish it on GitHub yourself below.`;
 }

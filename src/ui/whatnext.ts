@@ -1,6 +1,6 @@
 // Story O8's What next? card, and story O10's quick start for moving to another device (pure HTML).
 import type { Site } from "../core/site";
-import { MAX_AUTHOR, NEW_ORG_URL, actionsUrl, buildUrl, inviteMessage, pagesUrl, peopleUrl, repoUrl, settingsUrl, templateUrl } from "../core/site";
+import { MAX_AUTHOR, NEW_ORG_URL, actionsUrl, buildUrl, inviteMessage, pagesUrl, membersUrl, peopleUrl, repoUrl, settingsUrl, templateUrl } from "../core/site";
 import type { ItemState } from "../core/types";
 import type { DeviceStep, PostStep, SiteStep, WhatNextEntry } from "../core/whatnext";
 import { SAME_ADDRESS, keyFormHtml, type KeyOpts } from "./sitekey";
@@ -112,13 +112,14 @@ function siteInner(step: SiteStep, opts: DeviceOpts): string {
       return `
         <h2>Invite your partner</h2>
         <ol class="qs-steps">
+          <li>Let members post, once for the organization: on its <b>Member privileges</b> page, under <b>Base permissions</b>, choose <b>Write</b> and confirm. Until then they can only read. It covers every repo in the organization.</li>
           <li>On your organization's <b>People</b> page, press <b>Invite member</b> and type their email address (or their GitHub name), then <b>Invite</b>.</li>
           <li>Send them this message. Its link opens cycle-in at <b>Join a shared site</b>, with this site filled in.</li>
         </ol>
-        ${org !== "" ? `<p class="qs-actions">${ghLink(peopleUrl(org), "Open People on GitHub")}</p>` : ""}
+        ${org !== "" ? `<p class="qs-actions">${ghLink(membersUrl(org), "Open Member privileges")}${ghLink(peopleUrl(org), "Open People on GitHub")}</p>` : ""}
         <pre class="qs-message">${esc(msg)}</pre>
         <p class="qs-actions">${opts.canShare === true ? `<button type="button" class="do primary" data-action="invite-share">Share the message</button>` : ""}<button type="button" class="do${opts.canShare === true ? "" : " primary"}" data-action="invite-copy">Copy the message</button>${qbtn("finish", "Done")}</p>
-        <p class="qs-hint">If their key says it's waiting for approval, approve it on GitHub in the organization's <b>Settings → Personal access tokens → Pending requests</b>.</p>`;
+        <p class="qs-hint">Once they've made their key, it waits for you to approve it on GitHub in the organization's <b>Settings → Personal access tokens → Pending requests</b>.</p>`;
     }
     case "intro":
       return `

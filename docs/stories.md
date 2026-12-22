@@ -1453,6 +1453,10 @@ anything.*
 - **Built 2026-12-20** (journal 15). GitHub's docs say the new-repo page takes `owner` with the
   template's two fields, and the template step says what to pick if it doesn't. Whether an owner's own
   key needs approving is still to see on the first real one: the invite step says where to approve.
+- **Fixed 2026-12-22** (journal 2026-12-22): an organization's members can only read its repos until
+  its owner changes that, so a partner's key couldn't publish. The invite step now starts with
+  *Member privileges → Base permissions → Write*. Settled from GitHub's docs: an owner's own key needs
+  no approval, and a member's does.
 - **Needs W19** so posts say who wrote them.
 
 ### W19. Each post says who wrote it: Built 2026-12-20
