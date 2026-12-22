@@ -51,6 +51,36 @@ export function parseSharedFile(text: string): unknown[] {
 /** GitHub's page for a new private repo. */
 export const NEW_PRIVATE_REPO_URL = "https://github.com/new?visibility=private&name=our-shared-items";
 
+/** cycle-in's address with the private repo to share through; only its name, which opens nothing. */
+export function shareUrl(appBase: string, repo: Site): string {
+  const u = new URL(appBase);
+  u.search = `?share=${encodeURIComponent(repoName(repo))}`;
+  u.hash = "";
+  return u.href;
+}
+
+/** The private repo a share link names, from the address's query, or undefined. */
+export function shareFrom(search: string): Site | undefined {
+  const v = new URLSearchParams(search).get("share");
+  return v === null ? undefined : parseSite(`https://github.com/${v}`);
+}
+
+/** The message that invites someone to share items. */
+export function shareMessage(appBase: string, repo: Site): string {
+  return [
+    "I'd like to share some of what I keep up with in cycle-in with you, privately. When either of us does one, it's done for both.",
+    "",
+    `1. If you aren't in "${repo.owner}" on GitHub yet, watch for an email from GitHub inviting you, and press Join. If you don't have a GitHub account, it helps you make one (free).`,
+    "",
+    "2. Then open this link on your phone. It opens cycle-in at Sharing, with our private repo filled in:",
+    shareUrl(appBase, repo),
+    "",
+    "3. Put in your name, then make your key: the page comes filled in, so choose our repo, press Generate token, copy it, and paste it back.",
+    "",
+    "4. Tell me when you've made it. I have to approve it on GitHub before it works.",
+  ].join("\n");
+}
+
 /** Why a sync didn't happen, in words for the person. Changes stay on the device until one does. */
 export function syncTrouble(status: number | "public", repo: Site): string {
   const name = repoName(repo);
@@ -58,7 +88,7 @@ export function syncTrouble(status: number | "public", repo: Site): string {
   if (status === 0) return "Couldn't reach GitHub. What you do is kept here, and goes next time.";
   if (status === 401) return "GitHub didn't accept the key. It may have expired, or been deleted. Forget it below, and add a new one.";
   if (status === 403 || status === 404)
-    return `The key can't reach ${name}. When you made it, was that repository chosen, with Contents set to Read and write? The organization's owner may still have to approve it, or let members write.`;
+    return `The key can't reach ${name} yet. If you're not the organization's owner, they have to approve it first, and let members write. It's kept here, so just sync again once they have. If it's still refused, check that the key was made for that repository, with Contents set to Read and write.`;
   if (status === 409 || status === 422) return "Something else changed at the same moment. Sync again.";
   return `GitHub said no (${String(status)}). Try again in a minute.`;
 }

@@ -1561,7 +1561,7 @@ see what's been done.*
      link: the chores, Done, and nothing else.
   4. **Afterwards.** When the stay ends, what you keep: their check-ins in your log, under their name.
 
-### S2. Share chores or items with your partner, privately: Accepted 2026-12-22, building part 1
+### S2. Share chores or items with your partner, privately: Built 2026-12-22, a partner's own key still to try
 *As Ryan, I want my partner and me to share some chores or items in cycle-in, without posting them on
 a public site.*
 - Ryan, 2026-12-20: *"S2 maybe is sharing chores or items with my partner without having to post them
@@ -1582,10 +1582,21 @@ a public site.*
      any order agree on the item, and nothing about an unshared item is ever in what's sent.
   2. **Syncing** (built 2026-12-22, [journal](journal/2026-12-22-4-s2-part-2-syncing.md); works on real GitHub with Ryan's own key): the private repo, one file per device, the check that it's private, Sync, and waiting
      while offline. *Where your things are kept* names it.
-  3. **The screens:** Share on an item's page, accepting one, names in History, and a quick start for
+  3. **The screens** (built 2026-12-22, [journal](journal/2026-12-22-5-s2-part-3-screens.md)): Share on an item's page, accepting one, names in History, and a quick start for
      each side, reusing W18's organization and message.
 - **To try early in part 2:** one real private repo with two keys, since the tests' GitHub is a
   stand-in and hid W18's write-access gap.
+
+### S3. Share a whole category in one go: Proposed 2026-12-22
+*As Ryan, I want to share everything in a category at once, so I don't have to share its items one by
+one.*
+- Ryan, 2026-12-22, after trying S2 with an item in *Get biscuits*: "Yes, add it as a story", from a menu.
+- **What S2 has:** items are shared one by one, and a category's name is never sent (ADR-0059).
+- **To decide before building:**
+  1. **Items added to the category later:** shared by themselves, or asked about each time? ADR-0059 chose
+     item by item so that nothing is shared without a decision. Sharing them by themselves needs a new ADR.
+  2. **The category's name:** whether the other person sees it, as a suggestion for their own.
+  3. **Their side:** one yes for all of it, or one for each item.
 
 ## Epic H: beyond a static site, hosted or an app
 Ryan, 2026-12-16: *"maybe add 'reminders that push when phone is locked' to future iteration - maybe a

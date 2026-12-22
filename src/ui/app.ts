@@ -27,7 +27,7 @@ import { guideHtml, whatNextHtml, type WhatNextPlace } from "./whatnext";
 import { keptHtml } from "./kept";
 import { lastDoneText, othersHtml, sharingHtml, whenDone } from "./sharing";
 import { outgoing, receive } from "../core/shared";
-import { deviceFile, sharedFileText, syncTrouble } from "../core/sharesync";
+import { deviceFile, shareFrom, shareMessage, sharedFileText, syncTrouble } from "../core/sharesync";
 import { RepoIsPublic, syncShared } from "../shell/sharesync";
 import { buildHtml, oneAtATimeHtml, photosKey, postDetailHtml, postsHtml, publishHtml, savedHtml, touched, unfinishedHtml, type PublishPhoto, type PublishUi } from "./publish";
 import { parseDraft, serializeDraft } from "../core/postdraft";
@@ -182,6 +182,8 @@ const BACKUP_PENDING_KEY = "cycle-in.backup-pending";
 /** Story S2 (ADR-0058): this device's name for its own file in the private repo. Not in the log, so a
  * device restored from another's backup has a file of its own. */
 const DEVICE_KEY = "cycle-in.device";
+/** The private repo a link asked to share through, until it's set up, so going to GitHub can't lose it. */
+const JOINING_KEY = "cycle-in.sharing-join";
 /** How long after a change to a shared item it's sent, so a few in a row go together. */
 const SYNC_AFTER_MS = 3_000;
 
@@ -655,6 +657,14 @@ export async function startApp(
     return `<span class="stepctl">${now}${advance}</span>`;
   }
 
+  /** Story S2: Share, on an item's page and in its ⋯ menu; before it's set up, the way there. */
+  function shareVerb(item: ItemState): string {
+    if (state.sharing === undefined) return `<a class="do" href="#sharing">Share…</a>`;
+    return item.shared === true
+      ? `<button class="do" data-action="share-stop" data-item="${esc(item.id)}">Stop sharing</button>`
+      : `<button class="do" data-action="share-start" data-item="${esc(item.id)}">Share</button>`;
+  }
+
   function verbsFor(item: ItemState): string {
     if (ui.logItem === item.id) {
       return `
@@ -664,6 +674,7 @@ export async function startApp(
           <label>tags <input type="text" name="tags" maxlength="120" placeholder="comma, separated" /></label>
           <button class="do" type="submit">Save log</button>
           <button class="do" type="button" data-action="close-forms">Cancel</button>
+          ${sharedHint(item)}
         </form>`;
     }
     if (ui.cadenceItem === item.id) {
@@ -698,6 +709,7 @@ export async function startApp(
         ${stepControl(item)}
         <button class="do" data-action="start" data-item="${esc(item.id)}">Start</button>
         <button class="do" data-action="open-log" data-item="${esc(item.id)}">Log time…</button>
+        ${shareVerb(item)}
         ${holdVerb}
         <button class="do" data-action="dismiss" data-item="${esc(item.id)}">Not today</button>
         <button class="do" data-action="bump" data-item="${esc(item.id)}">Bump for tomorrow</button>
@@ -751,7 +763,7 @@ export async function startApp(
     return `
       <li class="item">
         ${doneControl(it)}
-        <span class="name"><a class="itemlink" href="#item/${encodeURIComponent(it.id)}"><b>${esc(it.name)}</b></a><small>${esc(sub)}</small></span>
+        <span class="name"><a class="itemlink" href="#item/${encodeURIComponent(it.id)}"><b>${esc(it.name)}</b></a><small>${esc(sub)}${it.shared === true ? " · shared" : ""}</small></span>
         ${stepChip(it)}
         ${chipFor(entry)}
         <button class="more" data-action="toggle-verbs" data-item="${esc(it.id)}"
@@ -1105,6 +1117,7 @@ export async function startApp(
             ${focusNav}
             <a href="#history">History</a>
             ${state.savedPosts.length > 0 ? `<a href="#saved">Saved posts (${String(state.savedPosts.length)})</a>` : ""}
+            ${state.sharing !== undefined ? `<a href="#sharing">Sharing${state.sharedOffers.length > 0 ? ` (${String(state.sharedOffers.length)} new)` : ""}</a>` : ""}
             <button data-action="open-quickstart">QuickStart</button>
             <button data-action="whatnext-show">What next?</button>
             <button data-action="open-add">Add item…</button>
@@ -1185,6 +1198,13 @@ export async function startApp(
       ui.quickRows = 1;
       ui.quickError = "";
       render();
+      return;
+    }
+    if (id === "share-items") {
+      // Story S2: the Sharing page is its own quick start; what's done is in the log.
+      delete ui.guide;
+      if (location.hash === "#sharing") render();
+      else location.hash = "#sharing";
       return;
     }
     if (id === "shared-site" || id === "join") {
@@ -1588,8 +1608,26 @@ export async function startApp(
         <button class="do" type="submit">Save check-in</button>
         <button class="do" type="button" data-action="close-forms">Cancel</button>
         <span class="checkin-hint micro">${target} · a link, a note, both or neither</span>
+        ${sharedHint(item)}
       </form>`;
   }
+
+  /** Story S2 (ADR-0059): from now on, this item is shared. */
+  function shareItem(it: ItemState): void {
+    if (it.shared === true || state.sharing === undefined) return;
+    ui.status = `${it.name} is shared. From now on, when you do it, your time and your notes on it go too.`;
+    ui.statusError = false;
+    void dispatch({
+      kind: "item-shared",
+      itemId: it.id,
+      name: it.name,
+      cadence: it.cadence,
+      ...(it.lastDoneDay !== undefined && it.lastDoneBy === undefined ? { lastDoneDay: it.lastDoneDay } : {}),
+    });
+  }
+
+  /** Said wherever time or a note is typed on a shared item. */
+  const sharedHint = (item: ItemState): string => (item.shared === true ? `<span class="checkin-hint micro">Shared: your note and minutes go to the others too</span>` : "");
 
   /** Story S2: what the person you share this item with did on it. */
   function othersPanel(itemId: string): string {
@@ -1655,6 +1693,7 @@ export async function startApp(
             <button class="do" data-action="open-cadence" data-item="${esc(item.id)}">Change cadence…</button>
             <button class="do" data-action="open-category" data-item="${esc(item.id)}">Change category…</button>
             <button class="do" data-action="publish-open" data-item="${esc(item.id)}">Create a post…</button>
+            ${shareVerb(item)}
             ${archiveVerb}
           </div>
           ${doneMenuFor(item)}
@@ -2213,6 +2252,7 @@ export async function startApp(
   function renderSharing(now: Date): void {
     histModel = undefined;
     const repo = state.sharing?.repo;
+    const joining = shareFrom(`?share=${encodeURIComponent(readKey(JOINING_KEY) ?? "")}`);
     root.innerHTML = sharingHtml(state, {
       now,
       dateStr: now.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }),
@@ -2225,6 +2265,9 @@ export async function startApp(
       ...(sync.at !== undefined ? { synced: `at ${sync.at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` } : {}),
       ...(sync.trouble !== undefined ? { trouble: sync.trouble } : {}),
       categories: categoriesOf(state),
+      ...(joining !== undefined ? { joining } : {}),
+      message: repo !== undefined ? shareMessage(new URL(import.meta.env.BASE_URL, location.href).href, repo) : "",
+      canShare: canShareText(),
     });
   }
 
@@ -2274,6 +2317,7 @@ export async function startApp(
         </div>
         ${statusHtml()}
         ${historyHtml(model)}
+        ${state.sharedCheckins.length > 0 ? `<section class="panel" aria-labelledby="hist-others"><header><h2 id="hist-others">done by others</h2><span class="sub">on items you share; not in your totals</span></header>${othersHtml(state.sharedCheckins, now, (id) => state.items[id]?.name ?? "")}</section>` : ""}
         <footer class="page">
           <span>${String(events.length)} events in the log</span>
           <a href="#kept">Where your things are kept</a>
@@ -3129,11 +3173,36 @@ export async function startApp(
       case "publish-commit":
         void publishWithKey();
         break;
+      case "sharing-send":
+      case "sharing-copy": {
+        const repo = state.sharing?.repo;
+        if (repo === undefined) break;
+        const text = shareMessage(new URL(import.meta.env.BASE_URL, location.href).href, repo);
+        if (action === "sharing-send")
+          void shareText({ title: "Sharing in cycle-in", text }).then((r) => {
+            if (r === "shared") say("Message shared.");
+            else if (r !== "cancelled") say("Couldn't open Share here. Use Copy the message instead.", true);
+          });
+        else
+          void copyText(text).then((ok) => {
+            if (ok) say("Message copied. Paste it into an email or a text.");
+            else say("Couldn't copy here. Select the message and copy it.", true);
+          });
+        break;
+      }
+      case "share-start": {
+        const it = itemId !== undefined ? state.items[itemId] : undefined;
+        if (it !== undefined) shareItem(it);
+        break;
+      }
       case "share-sync":
         void syncNow();
         break;
       case "share-stop":
-        if (itemId !== undefined) void dispatch({ kind: "item-unshared", itemId });
+        if (itemId === undefined) break;
+        ui.status = `${state.items[itemId]?.name ?? "It"} isn't shared any more. What was already sent stays with them.`;
+        ui.statusError = false;
+        void dispatch({ kind: "item-unshared", itemId });
         break;
       case "share-no":
         if (itemId !== undefined) void dispatch({ kind: "share-declined", itemId });
@@ -3444,6 +3513,7 @@ export async function startApp(
       }
       // The same person as before, if sharing was on once: a new id would double what they've done.
       const was = events.reduce<string | undefined>((id, x) => (x.kind === "sharing-set" ? (x.person ?? id) : id), undefined);
+      dropKey(JOINING_KEY);
       void dispatch({ kind: "sharing-set", repo: repoUrl(repo), person: was ?? newId(), name });
       return;
     }
@@ -3470,7 +3540,15 @@ export async function startApp(
           if (ok) void syncNow();
         },
         (e: unknown) => {
-          sync.keyForm = { error: syncTrouble(e instanceof GitHubRefused ? e.status : 0, repo), busy: false };
+          const status = e instanceof GitHubRefused ? e.status : 0;
+          // A member's key reaches nothing until the owner approves it, and GitHub shows it only once.
+          const waits = status === 403 || status === 404;
+          if (waits) {
+            siteKeys = withKey(siteKeys, repo, k.key);
+            writeKey(SITE_KEY, JSON.stringify(siteKeys));
+            sync.trouble = syncTrouble(status, repo);
+          }
+          sync.keyForm = { error: waits ? "" : syncTrouble(status, repo), busy: false };
           render();
         }
       );
@@ -3479,14 +3557,7 @@ export async function startApp(
 
     if (kind === "share-item") {
       const it = state.items[str("item")];
-      if (it === undefined || it.shared === true) return;
-      void dispatch({
-        kind: "item-shared",
-        itemId: it.id,
-        name: it.name,
-        cadence: it.cadence,
-        ...(it.lastDoneDay !== undefined && it.lastDoneBy === undefined ? { lastDoneDay: it.lastDoneDay } : {}),
-      });
+      if (it !== undefined) shareItem(it);
       return;
     }
 
@@ -3990,6 +4061,21 @@ export async function startApp(
   const kept = parseGuide(readKey(GUIDE_KEY));
   if (kept !== undefined && ui.guide === undefined) ui.guide = { ...kept, error: "" };
   // Story W18 (ADR-0057): a partner's link names the site to join; it's taken off the address.
+  // Story S2: someone's link to share items; kept until it's set up, and taken off the address.
+  const share = shareFrom(location.search);
+  if (share !== undefined) {
+    const now = state.sharing?.repo;
+    if (now === undefined) writeKey(JOINING_KEY, `${share.owner}/${share.repo}`);
+    else if (!sameSite(now, share)) {
+      ui.status = `You already share through ${repoName(now)}. To use ${repoName(share)}, stop using that one first, then open the link again.`;
+      ui.statusError = true;
+    }
+    delete ui.quick;
+    delete ui.guide;
+    history.replaceState(null, "", `${location.pathname}#sharing`);
+    render();
+    return;
+  }
   const join = joinFrom(location.search);
   if (join !== undefined) {
     history.replaceState(null, "", `${location.pathname}${location.hash}`);

@@ -2,7 +2,7 @@
 // which ones to offer, which are done, and when the card shows on the board.
 import type { ItemState, State } from "./types";
 
-export type QuickStartId = "effort" | "device" | "site" | "post" | "shared-site" | "join" | "share";
+export type QuickStartId = "effort" | "device" | "site" | "post" | "shared-site" | "join" | "share-items" | "share";
 
 export interface QuickStartInfo {
   id: QuickStartId;
@@ -60,6 +60,14 @@ export const QUICK_STARTS: readonly QuickStartInfo[] = [
     needs: "Needs a free GitHub account, and their invitation.",
     built: true,
   },
+  {
+    id: "share-items",
+    title: "Share items with someone, privately",
+    blurb: "Chores or anything else you both do. When either of you does one, it's done for both.",
+    minutes: 15,
+    needs: "Best on a computer; needs a free GitHub account.",
+    built: true,
+  },
   { id: "share", title: "Share an effort", blurb: "Put an effort's research where you can send people.", minutes: 10, built: false },
 ];
 
@@ -90,6 +98,7 @@ export function quickStartDone(id: QuickStartId, state: State, s: WhatNextSettin
   if (s.done.includes(id)) return true;
   if (id === "effort") return Object.values(state.categories.byName).some((c) => c.label === "effort");
   if (id === "site") return state.site !== undefined; // W1: the address is in the log
+  if (id === "share-items") return state.sharing !== undefined; // S2: the private repo is in the log
   if (id === "post") return state.posts.length > 0; // W2: a post-published event
   return false;
 }
