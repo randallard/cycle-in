@@ -1,8 +1,8 @@
 # ADR-0060: A category can be shared as a whole
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-22
 - Deciders: Ryan (story S3: "Shared, and it says so", "Yes, as a suggestion", "One yes for all", from
-  menus, 2026-12-22); drafted by Claude
+  menus, 2026-12-22); drafted by Claude; accepted by Ryan 2026-12-22
 - Supersedes in part: [ADR-0059](0059-a-shared-item-is-done-for-everyone-who-has-it.md), that items are
   only shared and accepted one by one, and that a category is never sent
 
