@@ -1577,7 +1577,7 @@ a public site.*
 - **The plan, shaped 2026-12-22** ([ADR-0058](adr/0058-shared-items-sync-through-a-private-repo.md),
   [ADR-0059](adr/0059-a-shared-item-is-done-for-everyone-who-has-it.md)), in three parts, each its
   own PR:
-  1. **What sharing means, in the core:** the shared events, whose check-in is whose, done for both, and
+  1. **What sharing means, in the core** (built 2026-12-22, [journal](journal/2026-12-22-3-s2-part-1-the-core.md)): the shared events, whose check-in is whose, done for both, and
      other people's minutes kept out of the balance. Property tests: two logs that exchange events in
      any order agree on the item, and nothing about an unshared item is ever in what's sent.
   2. **Syncing:** the private repo, one file per device, the check that it's private, Sync, and waiting

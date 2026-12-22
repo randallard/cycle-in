@@ -1,4 +1,5 @@
 import { emptyCategories, type Categories } from "./categories";
+import type { Person, SharedCheckin, SharedOffer } from "./shared";
 import type { Site, SiteEntry } from "./site";
 
 /** Story W2: a post on the public site, from its `post-published` event. */
@@ -103,6 +104,10 @@ export interface ItemState {
   archived: boolean;
   /** Latest effective day ("YYYY-MM-DD") a done was recorded for, if any. */
   lastDoneDay?: string;
+  /** Story S2: who did it that day, when it was someone else you share it with and not you. */
+  lastDoneBy?: Person;
+  /** Story S2 (ADR-0059): you share this item, so what you do on it goes to the other person. */
+  shared?: true;
   /** ISO timestamp of an explicit start that has no matching done yet. */
   startedAt?: string;
   bvSource?: BvSource;
@@ -168,6 +173,11 @@ export interface State {
   savedPosts: SavedPost[];
   /** Photo ids saved posts once had and none has now, so a device can let go of the pictures. */
   droppedPostPhotos: string[];
+  /** Story S2 (ADR-0059): what others did on items you share. Never in `logEntries`, so no sum of
+   * yours counts it. */
+  sharedCheckins: SharedCheckin[];
+  /** Story S2: items shared with you, waiting for a yes or no. */
+  sharedOffers: SharedOffer[];
   /** Event kinds this reducer version didn't understand (preserved, ignored). */
   unknownEventKinds: string[];
 }
@@ -185,6 +195,8 @@ export function emptyState(): State {
     posts: [],
     savedPosts: [],
     droppedPostPhotos: [],
+    sharedCheckins: [],
+    sharedOffers: [],
     unknownEventKinds: [],
   };
 }

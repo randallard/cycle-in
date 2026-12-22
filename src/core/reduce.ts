@@ -1,5 +1,6 @@
 import { isCommit } from "./postbuild";
 import { foldSavedPosts } from "./savedpost";
+import { foldShared } from "./shared";
 import type { CycleEvent } from "./events";
 import { compareEvents } from "./events";
 import type { LogEntryState, State } from "./types";
@@ -282,6 +283,11 @@ export function reduce(events: readonly CycleEvent[]): State {
       case "post-saved":
       case "post-deleted":
         break; // folded together below (ADR-0051)
+      case "item-shared":
+      case "item-unshared":
+      case "share-declined":
+      case "shared-received":
+        break; // folded together below (ADR-0059)
       case "site-set": {
         const repo: unknown = e.repo;
         siteSets.push({ repo, author: e.author, slot: e.slot });
@@ -308,6 +314,10 @@ export function reduce(events: readonly CycleEvent[]): State {
   const { savedPosts, droppedPostPhotos } = foldSavedPosts(ordered);
   state.savedPosts = savedPosts;
   state.droppedPostPhotos = droppedPostPhotos;
+  // ADR-0059: after your own events, since what someone did may be older than your accepting it.
+  const { sharedCheckins, sharedOffers } = foldShared(ordered, state.items);
+  state.sharedCheckins = sharedCheckins;
+  state.sharedOffers = sharedOffers;
   // ADR-0055: your sites; `site` and `postAuthor` are the first's, for what has only one.
   state.sites = sitesFrom(siteSets);
   const first = state.sites[0];

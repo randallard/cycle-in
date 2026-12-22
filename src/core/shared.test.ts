@@ -1,0 +1,196 @@
+// Story S2 (ADR-0058, ADR-0059): items shared with someone else.
+import * as fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import type { CycleEvent } from "./events";
+import { reduce } from "./reduce";
+import { minutesByCategoryTree } from "./rollup";
+import { outgoing, parseShared, receive, type Person } from "./shared";
+import type { Cadence } from "./types";
+
+const ryan: Person = { id: "p-ryan", name: "Ryan" };
+const sam: Person = { id: "p-sam", name: "Sam" };
+const at = (n: number): string => new Date(Date.UTC(2026, 11, 1, 18, n)).toISOString();
+const daily: Cadence = { kind: "daily" };
+const weekly: Cadence = { kind: "weekly" };
+const DAYS = ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"] as const;
+
+const added = (n: number, item: string, name: string, category: string, who = "r"): CycleEvent => ({
+  id: `${who}-add-${item}`, at: at(n), v: 1, kind: "item-added", item: { id: item, name, category, cadence: daily },
+});
+const share = (n: number, item: string, name: string, who = "r", lastDoneDay?: string): CycleEvent => ({
+  id: `${who}-share-${item}`, at: at(n), v: 1, kind: "item-shared", itemId: item, name, cadence: daily, ...(lastDoneDay !== undefined ? { lastDoneDay } : {}),
+});
+const done = (n: number, item: string, day: string, who = "r"): CycleEvent => ({
+  id: `${who}-${String(n)}`, at: at(n), v: 1, kind: "item-done", itemId: item, effectiveDate: day,
+});
+const log = (n: number, item: string, minutes: number, notes: string, who = "r"): CycleEvent => ({
+  id: `${who}-${String(n)}`, at: at(n), v: 1, kind: "time-logged", entryId: `${who}-entry-${String(n)}`, itemId: item,
+  category: "SECRET-CATEGORY", tags: ["SECRET-TAG"], link: "https://example.com/SECRET-LINK", minutes, notes, effectiveDate: DAYS[0],
+});
+const undo = (n: number, target: string, who = "r"): CycleEvent => ({ id: `${who}-${String(n)}`, at: at(n), v: 1, kind: "event-retracted", targetEventId: target });
+
+/** Both logs after each has had everything the other says. */
+function exchange(a: CycleEvent[], b: CycleEvent[]): [CycleEvent[], CycleEvent[]] {
+  return [[...a, ...receive(a, outgoing(b, sam))], [...b, ...receive(b, outgoing(a, ryan))]];
+}
+/** What Ryan has once an item was done, then shared; and Sam once it's accepted. */
+const ryans: CycleEvent[] = [added(0, "dishes", "Dishes", "House"), done(1, "dishes", DAYS[0]), share(2, "dishes", "Dishes", "r", DAYS[0])];
+const sams: CycleEvent[] = [added(3, "dishes", "Dishes", "Chores", "s"), share(3, "dishes", "Dishes", "s")];
+
+describe("sharing an item (ADR-0059)", () => {
+  it("offers it with its name, how often, and when it was last done; an answer ends the offer", () => {
+    const got = receive([], outgoing(ryans, ryan));
+    expect(reduce(got).sharedOffers).toEqual([{ itemId: "dishes", by: ryan, at: at(2), name: "Dishes", cadence: daily, lastDoneDay: DAYS[0] }]);
+    expect(reduce(got).items).toEqual({});
+    const no: CycleEvent = { id: "no", at: at(4), v: 1, kind: "share-declined", itemId: "dishes" };
+    expect(reduce([...got, no]).sharedOffers).toEqual([]);
+    const yes = reduce([...got, ...sams]);
+    expect(yes.sharedOffers).toEqual([]);
+    expect(yes.items["dishes"]).toMatchObject({ category: "Chores", shared: true, lastDoneDay: DAYS[0], lastDoneBy: ryan });
+  });
+
+  it("an offer taken back, by stopping or undoing it, is gone", () => {
+    const stop: CycleEvent = { id: "r-stop", at: at(5), v: 1, kind: "item-unshared", itemId: "dishes" };
+    for (const e of [stop, undo(5, "r-share-dishes")]) {
+      const first = receive([], outgoing(ryans, ryan));
+      const then = [...first, ...receive(first, outgoing([...ryans, e], ryan))];
+      expect(reduce(then).sharedOffers).toEqual([]);
+    }
+  });
+
+  it("done by one is done for both, with who; undone, it isn't", () => {
+    const s = [...sams, done(6, "dishes", DAYS[2], "s")];
+    const [r] = exchange(ryans, s);
+    expect(reduce(r).items["dishes"]).toMatchObject({ lastDoneDay: DAYS[2], lastDoneBy: sam });
+    const after = [...r, ...receive(r, outgoing([...s, undo(7, "s-6", "s")], sam))];
+    expect(reduce(after).items["dishes"]?.lastDoneDay).toBe(DAYS[0]);
+    expect(reduce(after).items["dishes"]?.lastDoneBy).toBeUndefined();
+    expect(reduce(after).sharedCheckins).toEqual([]);
+  });
+
+  it("nobody can undo what the other did", () => {
+    const [r] = exchange(ryans, [...sams, done(6, "dishes", DAYS[2], "s")]);
+    const forged = { id: "x", at: at(8), itemId: "dishes", by: { id: "p-else", name: "Else" }, fact: { kind: "undo", target: "s-6" } };
+    expect(reduce([...r, ...receive(r, [forged])]).items["dishes"]?.lastDoneDay).toBe(DAYS[2]);
+  });
+
+  it("their time and notes are shown under their name, corrected as they correct it, and never in your balance", () => {
+    const s = [...sams, log(6, "dishes", 40, "used the new brush", "s")];
+    const [r] = exchange(ryans, s);
+    const state = reduce(r);
+    expect(state.sharedCheckins).toEqual([{ id: "s-6", itemId: "dishes", by: sam, at: at(6), day: DAYS[0], done: false, minutes: 40, notes: "used the new brush" }]);
+    expect(state.logEntries).toEqual([]);
+    expect(Object.values(minutesByCategoryTree(state.logEntries, state.categories, "month", new Date(at(9)))).every((m) => m === 0)).toBe(true);
+    const fix: CycleEvent = { id: "s-7", at: at(7), v: 1, kind: "log-corrected", targetEntryId: "s-entry-6", patch: { minutes: 15 } };
+    const gone: CycleEvent = { id: "s-8", at: at(8), v: 1, kind: "log-corrected", targetEntryId: "s-entry-6", patch: { removed: true } };
+    expect(reduce([...r, ...receive(r, outgoing([...s, fix], sam))]).sharedCheckins[0]?.minutes).toBe(15);
+    expect(reduce([...r, ...receive(r, outgoing([...s, fix, gone], sam))]).sharedCheckins).toEqual([]);
+  });
+
+  it("nothing from before it was shared goes, nor after it ended", () => {
+    const before = log(1, "dishes", 5, "BEFORE");
+    const stop: CycleEvent = { id: "r-stop", at: at(5), v: 1, kind: "item-unshared", itemId: "dishes" };
+    const fixBefore: CycleEvent = { id: "r-4", at: at(4), v: 1, kind: "log-corrected", targetEntryId: "r-entry-1", patch: { notes: "BEFORE, FIXED" } };
+    const sent = outgoing([...ryans, before, fixBefore, stop, log(6, "dishes", 5, "AFTER")], ryan);
+    expect(sent.map((s) => s.fact.kind)).toEqual(["offer", "stop"]);
+  });
+
+  it("what was taken back isn't sent, only that it was", () => {
+    const sent = outgoing([...ryans, log(5, "dishes", 5, "OOPS"), undo(6, "r-5")], ryan);
+    expect(JSON.stringify(sent)).not.toContain("OOPS");
+    expect(sent.at(-1)?.fact).toEqual({ kind: "undo", target: "r-5" });
+  });
+
+  it("receiving the same again, or your own back, adds nothing", () => {
+    const [r] = exchange(ryans, [...sams, done(6, "dishes", DAYS[2], "s")]);
+    expect(receive(r, outgoing([...sams, done(6, "dishes", DAYS[2], "s")], sam))).toEqual([]);
+    expect(receive(ryans, outgoing(ryans, ryan))).toEqual([]);
+  });
+});
+
+/** Anything either person might do on the shared item once both have it. */
+const step = fc.record({
+  who: fc.constantFrom("r", "s"),
+  what: fc.oneof(
+    fc.record({ k: fc.constant("done" as const), day: fc.constantFrom(...DAYS) }),
+    fc.record({ k: fc.constant("log" as const), minutes: fc.nat(300) }),
+    fc.record({ k: fc.constant("rename" as const), name: fc.constantFrom("Dishes", "Wash up", "Pots") }),
+    fc.record({ k: fc.constant("cadence" as const), cadence: fc.constantFrom(daily, weekly) }),
+    fc.record({ k: fc.constant("undo" as const), back: fc.nat(12) })
+  ),
+});
+function play(steps: readonly { who: string; what: { k: string; day?: string; minutes?: number; name?: string; cadence?: Cadence; back?: number } }[]): [CycleEvent[], CycleEvent[]] {
+  const logs: Record<string, CycleEvent[]> = { r: [...ryans], s: [...sams] };
+  const made: Record<string, string[]> = { r: [], s: [] };
+  steps.forEach(({ who, what }, i) => {
+    const n = 10 + i;
+    const own = made[who] ?? [];
+    const base = { id: `${who}-${String(n)}`, at: at(n), v: 1 as const };
+    const target = own[own.length - 1 - (what.back ?? 0)];
+    const e: CycleEvent | undefined =
+      what.day !== undefined ? done(n, "dishes", what.day, who)
+      : what.minutes !== undefined ? log(n, "dishes", what.minutes, "n", who)
+      : what.name !== undefined ? { ...base, kind: "item-renamed", itemId: "dishes", name: what.name }
+      : what.cadence !== undefined ? { ...base, kind: "cadence-changed", itemId: "dishes", cadence: what.cadence }
+      : target !== undefined ? undo(n, target, who)
+      : undefined;
+    if (e === undefined) return;
+    logs[who]?.push(e);
+    if (e.kind !== "event-retracted") own.push(e.id);
+  });
+  return [logs["r"] ?? [], logs["s"] ?? []];
+}
+
+describe("two people sharing, whatever they do", () => {
+  it("agree on the item once each has heard the other, in any order and however many syncs it took", async () => {
+    await fc.assert(
+      fc.property(fc.array(step, { maxLength: 14 }), fc.nat(14), fc.array(fc.nat(), { minLength: 40, maxLength: 40 }), (steps, cut, order) => {
+        // An early sync part way, then a last one.
+        const [r0, s0] = play(steps.slice(0, cut));
+        const [r1, s1] = play(steps);
+        const early = exchange(r0, s0);
+        const heard = (log: CycleEvent[]): CycleEvent[] => log.filter((e) => e.kind === "shared-received");
+        const [r, s] = exchange([...r1, ...heard(early[0])], [...s1, ...heard(early[1])]);
+        const shuffled = r.map((e, i) => ({ e, k: order[i] ?? 0 })).sort((a, b) => a.k - b.k).map((x) => x.e);
+        const [mine, theirs] = [reduce(shuffled).items["dishes"], reduce(s).items["dishes"]];
+        expect(reduce(shuffled).items).toEqual(reduce(r).items);
+        expect([mine?.name, mine?.cadence, mine?.lastDoneDay]).toEqual([theirs?.name, theirs?.cadence, theirs?.lastDoneDay]);
+        expect([mine?.category, theirs?.category]).toEqual(["House", "Chores"]);
+      }),
+      { numRuns: 500 }
+    );
+  });
+
+  it("your own time is the same with or without the other person's check-ins", async () => {
+    await fc.assert(
+      fc.property(fc.array(step, { maxLength: 14 }), (steps) => {
+        const [r, s] = play(steps);
+        expect(reduce(exchange(r, s)[0]).logEntries).toEqual(reduce(r).logEntries);
+      })
+    );
+  });
+
+  it("nothing about an item that isn't shared, nor any category, tag or link, is ever sent", async () => {
+    await fc.assert(
+      fc.property(fc.array(step, { maxLength: 14 }), (steps) => {
+        const secret = [added(0, "SECRET-ITEM", "SECRET-NAME", "SECRET-CATEGORY"), done(200, "SECRET-ITEM", DAYS[1]), log(201, "SECRET-ITEM", 9, "SECRET-NOTE"), undo(202, "r-200")];
+        const sent = outgoing([...play(steps)[0], ...secret], ryan);
+        expect(JSON.stringify(sent)).not.toContain("SECRET");
+        expect(JSON.stringify(sent)).not.toContain("House");
+        // What's sent reads back as it was.
+        expect(sent.map(parseShared)).toEqual(sent);
+      })
+    );
+  });
+
+  it("anything that isn't a shared fact is refused, and a bad one in a backup changes nothing", async () => {
+    await fc.assert(
+      fc.property(fc.anything(), (v) => {
+        expect(receive(ryans, [v])).toEqual([]);
+      })
+    );
+    const ok = outgoing(sams, sam)[0];
+    for (const bad of [{ ...ok, at: "yesterday" }, { ...ok, by: {} }, { ...ok, fact: { kind: "done", day: "2026-02-31" } }, { ...ok, fact: { kind: "cadence", cadence: { kind: "hourly" } } }])
+      expect(parseShared(bad)).toBeUndefined();
+  });
+});

@@ -1,3 +1,4 @@
+import type { SharedEvent } from "./shared";
 import type { Cadence, ItemSeed } from "./types";
 
 /** Common envelope: `id` is globally unique (dedupe key for sync merges),
@@ -127,6 +128,15 @@ export type CycleEvent = EventBase &
         site?: string;
       }
     | { kind: "post-deleted"; postId: string }
+    /** Story S2 (ADR-0059): this item is shared from now on. It keeps what the other person is first
+     * told, as it was then. `lastDoneDay` is left out when accepting one, since they already know. */
+    | { kind: "item-shared"; itemId: string; name: string; cadence: Cadence; lastDoneDay?: string }
+    | { kind: "item-unshared"; itemId: string }
+    /** No to an item someone shared. Accepting is an `item-added` with their item's id, and an
+     * `item-shared`, so your check-ins go to them too. */
+    | { kind: "share-declined"; itemId: string }
+    /** Story S2 (ADR-0058): something someone else said about a shared item. */
+    | { kind: "shared-received"; shared: SharedEvent }
   );
 
 /** Deterministic total order: primary `at` (ISO strings sort chronologically),
