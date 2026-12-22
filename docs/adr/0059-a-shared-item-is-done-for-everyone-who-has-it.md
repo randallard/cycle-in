@@ -1,5 +1,5 @@
 # ADR-0059: A shared item is done for everyone who has it
-- Status: Accepted
+- Status: Superseded by [ADR-0060](0060-a-category-can-be-shared-as-a-whole.md) in part: a category can also be shared as a whole, with its name; the rest stands
 - Date: 2026-12-22
 - Deciders: Ryan (story S2: "Item by item", "Done for both, with a name", "Only when it was last
   done", "Who, when, minutes and notes", "Either of you, for both", "They accept it", from menus,
