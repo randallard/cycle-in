@@ -1545,21 +1545,20 @@ device, without it.*
 
 ## Epic S: shared with someone else
 
-### S1. A shared cycle-in for chores, like when someone's house sitting: Proposed 2026-12-20, an idea to shape
-*As Ryan, I want to hand someone the house's chores in cycle-in while they're looking after it, and
-see what's been done.*
+### S1. Hand someone a list of chores, like when they're house sitting: Shaped 2026-12-22, ADR Proposed
+*As Ryan, I want to hand someone the house's chores as a list in their own cycle-in, with nothing for them to
+sign up for, and an easy way to share it properly later.*
 - Ryan, 2026-12-20: *"shared cycle ins for chores like when someone is house sitting"*.
-- **New ground:** until now each cycle-in is one person's, kept on their own devices (ADR-0043: no
-  API of our own). Sharing means two people's cycle-ins hearing about each other's check-ins.
-- **To decide before building** (its own ADR):
-  1. **What's shared.** Just the chores (a category, or a list made for the sitter), never the rest of
-     your cycle-in.
-  2. **How check-ins get back to you.** Ways that keep to a static site: the sitter sends a file
-     back, as backups do now; or both use a private repo with a key each (as M5 and W11 do). Anything
-     live, with no sending at all, is Epic H.
-  3. **The sitter's side.** They may not have a cycle-in. They'd need a way in that's as short as a
-     link: the chores, Done, and nothing else.
-  4. **Afterwards.** When the stay ends, what you keep: their check-ins in your log, under their name.
+- Ryan, 2026-12-22: *"This should just be their own cycle-in with one category populated by my chore list - so
+  after i hand it to them, it's up to them to maintain it - unless we do a shared repo"*. What they do comes
+  back only through a shared repo; otherwise, nothing.
+- **The plan** ([ADR-0061](adr/0061-a-list-is-handed-over-in-a-link.md), Proposed):
+  1. *Hand over this list…* on a category's page: what's in it, who can read a link, and a message to share
+     or copy.
+  2. Their side: the link shows the list and asks, then adds it to their own cycle-in, new or not.
+  3. Moving to a shared repo: S2's invitation as it is, since each item keeps its id.
+- **A how-to for each chore,** like *two scoops, morning*. Ryan wants it but *"the how-to might be expensive"*,
+  so it's S4, after this.
 
 ### S2. Share chores or items with your partner, privately: Built 2026-12-22, a partner's own key still to try
 *As Ryan, I want my partner and me to share some chores or items in cycle-in, without posting them on
@@ -1596,6 +1595,11 @@ one.*
   later are shared, and the form says so; the category's name goes as a suggestion; one yes takes all of it.
 - **Built 2026-12-22** ([journal](journal/2026-12-22-7-s3-a-whole-category.md)): Share on a category's page, the
   warning wherever an item is added or moved, and one card on the Sharing page for the whole category.
+
+### S4. A how-to on an item: Proposed 2026-12-22, after S1
+*As Ryan, I want to write a few words on how a chore is done, so whoever does it knows.*
+- From shaping S1. It's a new thing an item holds, so it touches the item's page, handing over (S1), and what's
+  shared (S2, which needs a new ADR to send it). It would also make a handed-over link longer.
 
 ## Epic H: beyond a static site, hosted or an app
 Ryan, 2026-12-16: *"maybe add 'reminders that push when phone is locked' to future iteration - maybe a

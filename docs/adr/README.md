@@ -131,6 +131,7 @@ That's the valuable part, and it's exactly what an in-place edit destroys.
 | [0058](0058-shared-items-sync-through-a-private-repo.md) | Shared items sync through a private repo | Accepted |
 | [0059](0059-a-shared-item-is-done-for-everyone-who-has-it.md) | A shared item is done for everyone who has it | Superseded by 0060 in part |
 | [0060](0060-a-category-can-be-shared-as-a-whole.md) | A category can be shared as a whole | Accepted |
+| [0061](0061-a-list-is-handed-over-in-a-link.md) | A list is handed over in a link | Proposed |
 | [1000](1000-template-standards-adrs-are-inherited.md) | Template standards ADRs are inherited, numbered 1000 and up | Accepted |
 | [1001](1001-project-conventions-is-the-canonical-standard.md) | project-conventions is the canonical provable-code standard | Accepted |
 | [1002](1002-provable-is-a-four-rung-ladder.md) | "Provable" means a four-rung ladder, and a project claims only the rungs CI enforces | Accepted |
