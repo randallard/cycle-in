@@ -129,6 +129,36 @@ test("a second site (W20): added from Start your public site again, picked in th
   await expect(pub(page).getByLabel("Site")).toHaveValue("site-2");
 });
 
+test("the site picked is kept with an unfinished post and a saved one (W20)", async ({ page }) => {
+  await setSite(page);
+  await page.locator(".top nav").getByRole("button", { name: "What next?" }).click();
+  await page.getByRole("button", { name: /Start your public site/ }).click();
+  const card = page.locator(".qs-card");
+  await card.getByRole("button", { name: "Add another site" }).click();
+  await card.getByRole("button", { name: "Next" }).click();
+  await card.getByRole("button", { name: "Done, next" }).click();
+  await card.getByRole("button", { name: "Done, next" }).click();
+  await card.getByLabel("Repo address").fill("https://github.com/us/ours");
+  await card.getByRole("button", { name: "Save" }).click();
+  await page.locator(".quickstart nav").getByRole("button", { name: "Close" }).click();
+
+  await page.getByRole("link", { name: "Cello" }).click();
+  await page.getByRole("button", { name: "Create a post…" }).click();
+  await pub(page).getByLabel("Site").selectOption({ label: "ours" });
+  await pub(page).getByLabel("Notes").fill("New bow.");
+  // Dropped by the phone: the unfinished post comes back on the site picked.
+  await page.reload();
+  await expect(pub(page).getByLabel("Site")).toHaveValue("site-2");
+  // Saved for later and opened again, the same.
+  await pub(page).getByRole("button", { name: "Save for later" }).click();
+  // Kept once it shows; a reload before then could beat the save.
+  const open = page.getByRole("button", { name: /^Open the saved post Cello/ });
+  await expect(open).toBeVisible();
+  await page.reload();
+  await open.click();
+  await expect(pub(page).getByLabel("Site")).toHaveValue("site-2");
+});
+
 test("publish an item: the preview, GitHub's editor holding that file, and the post recorded once committed", async ({ page }) => {
   await setSite(page);
   await page.getByRole("link", { name: "Cello" }).click();

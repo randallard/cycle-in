@@ -1,5 +1,6 @@
 // Story W13 (ADR-0050): the post being written, as this device keeps it between reloads. Text here;
 // its photos are in a small database of their own, by id. Pure: to and from the stored string.
+import { parseSite } from "./site";
 
 export interface DraftFields {
   title: string;
@@ -19,6 +20,8 @@ export interface SavedDraft {
   /** Set once it was previewed: the folder and date it may already be committed under on GitHub, so
    * the same preview comes back, not a new one. */
   previewed?: { dir: string; date: string };
+  /** Story W20 (ADR-0055): the site picked for it, as its repo's address. */
+  site?: string;
 }
 
 const get = (v: unknown, key: string): unknown => (typeof v === "object" && v !== null ? Reflect.get(v, key) : undefined);
@@ -51,6 +54,7 @@ export function parseDraft(stored: string | undefined): SavedDraft | undefined {
   }
   const dir = text(get(get(v, "previewed"), "dir"));
   const date = text(get(get(v, "previewed"), "date"));
+  const site = text(get(v, "site"));
   return {
     ...(postId !== undefined ? { postId } : {}),
     ...(itemId !== undefined ? { itemId } : {}),
@@ -59,5 +63,6 @@ export function parseDraft(stored: string | undefined): SavedDraft | undefined {
     fields: { title, tags, video, notes },
     photos,
     ...(dir !== undefined && date !== undefined ? { previewed: { dir, date } } : {}),
+    ...(site !== undefined && parseSite(site) !== undefined ? { site } : {}),
   };
 }

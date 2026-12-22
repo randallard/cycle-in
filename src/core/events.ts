@@ -123,6 +123,8 @@ export type CycleEvent = EventBase &
         video?: string;
         notes: string;
         photos: { id: string; alt: string }[];
+        /** Story W20 (ADR-0055): the site picked for it; without it, the item's last or the first. */
+        site?: string;
       }
     | { kind: "post-deleted"; postId: string }
   );

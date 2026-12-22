@@ -15,6 +15,15 @@ const published = (n: number, postId?: string): CycleEvent => ({
 });
 
 describe("saved posts", () => {
+  it("keeps the site picked for it, and a different site is a change worth saving (W20)", () => {
+    const saveTo = (site: string): CycleEvent => ({ id: "e1", at: at(1), v: 1, kind: "post-saved", postId: "p", itemId: "i1", title: "a", tags: ["a"], notes: "n", photos: [], site });
+    const ours = saveTo("https://github.com/us/ours");
+    expect(reduce([ours]).savedPosts[0]?.site).toBe("https://github.com/us/ours");
+    expect(reduce([saveTo("not a site")]).savedPosts[0]?.site).toBeUndefined();
+    const [a, b] = [reduce([save(1, "p", "a")]).savedPosts[0], reduce([ours]).savedPosts[0]];
+    expect(a !== undefined && b !== undefined && samePost(a, b)).toBe(false);
+  });
+
   it("the latest save is the post, and saving again doesn't make another", () => {
     const s = reduce([save(1, "p", "first"), save(2, "q", "other"), save(3, "p", "second")]);
     expect(s.savedPosts.map((p) => [p.id, p.title, p.at])).toEqual([["q", "other", at(2)], ["p", "second", at(3)]]);
