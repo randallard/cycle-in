@@ -1,6 +1,6 @@
 import { isCommit } from "./postbuild";
 import { foldSavedPosts } from "./savedpost";
-import { foldGroups, foldShared } from "./shared";
+import { addDoneDay, foldGroups, foldShared } from "./shared";
 import { sharingFrom } from "./sharesync";
 import type { CycleEvent } from "./events";
 import { compareEvents } from "./events";
@@ -131,6 +131,7 @@ export function reduce(events: readonly CycleEvent[]): State {
         const it = state.items[e.itemId];
         if (it) {
           const day = e.effectiveDate ?? dayKey(new Date(e.at));
+          addDoneDay(it, day);
           if (it.lastDoneDay === undefined || day > it.lastDoneDay) {
             it.lastDoneDay = day;
           }

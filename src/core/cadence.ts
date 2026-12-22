@@ -11,6 +11,21 @@ export function dueDate(cadence: Cadence): string | undefined {
   return isDayKey(cadence.due) ? cadence.due : undefined;
 }
 
+/** The days a weekly item is for, Monday first (story B6, ADR-0062); none when it's for any time in the
+ * week. Payloads aren't checked on import, so anything that isn't a day is left out. */
+export function weekDays(cadence: Cadence): number[] {
+  const given: unknown = cadence.days;
+  if (cadence.kind !== "weekly" || !Array.isArray(given)) return [];
+  const real = given.filter((d: unknown): d is number => typeof d === "number" && Number.isInteger(d) && d >= 0 && d <= 6);
+  return [...new Set(real)].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
+}
+
+/** Whether today is a day for it: any day, unless it's weekly with days. */
+export function isItsDay(item: ItemState, now: Date): boolean {
+  const days = weekDays(item.cadence);
+  return days.length === 0 || days.includes(now.getDay());
+}
+
 /** Has this item been done within the calendar period containing `now`?
  * (ADR-0003: daily = calendar day, weekly = calendar week starting on the
  * configured `weekStartsOn`, monthly = calendar month; one-off = ever.) */
@@ -24,8 +39,17 @@ export function doneThisPeriod(
   switch (item.cadence.kind) {
     case "daily":
       return item.lastDoneDay === dayKey(now);
-    case "weekly":
-      return weekKey(last, weekStartsOn) === weekKey(now, weekStartsOn);
+    case "weekly": {
+      const days = weekDays(item.cadence);
+      if (days.length === 0) return weekKey(last, weekStartsOn) === weekKey(now, weekStartsOn);
+      // ADR-0062: only a Done on one of its days counts, so every day it was done is asked, not the last.
+      const done = item.doneDays ?? [item.lastDoneDay];
+      if (item.cadence.everyDay === true) return done.includes(dayKey(now));
+      return done.some((d) => {
+        const on = fromDayKey(d);
+        return days.includes(on.getDay()) && weekKey(on, weekStartsOn) === weekKey(now, weekStartsOn);
+      });
+    }
     case "monthly":
       return monthKey(last) === monthKey(now);
     case "one-off":
@@ -37,6 +61,7 @@ export function doneThisPeriod(
  * Is `item` due at `now`? Strict calendar periods; an optimal time (`atTime`)
  * delays due-ness to that local time on the due day.
  *
+ * - Weekly with days (ADR-0062) → only on one of them. A missed one isn't carried over.
  * - Archived → never. Held → always (that's the point of a hold).
  * - Done this period → not due again until the next period.
  * - Otherwise due — except a timed item before its time today, which is
@@ -49,6 +74,7 @@ export function isDue(
 ): boolean {
   if (item.archived) return false;
   if (item.held) return true;
+  if (!isItsDay(item, now)) return false;
   if (doneThisPeriod(item, now, weekStartsOn)) return false;
   const t = item.cadence.atTime;
   if (t !== undefined && !timeHasPassed(now, t)) return false;
@@ -64,7 +90,7 @@ export function isOverdueForTime(
   weekStartsOn: Weekday = 1
 ): boolean {
   const t = item.cadence.atTime;
-  if (t === undefined || item.archived) return false;
+  if (t === undefined || item.archived || !isItsDay(item, now)) return false;
   return timeHasPassed(now, t) && !doneThisPeriod(item, now, weekStartsOn);
 }
 
@@ -75,7 +101,7 @@ export function isUpcoming(
   now: Date,
   weekStartsOn: Weekday = 1
 ): boolean {
-  if (item.archived || item.held) return false;
+  if (item.archived || item.held || !isItsDay(item, now)) return false;
   if (doneThisPeriod(item, now, weekStartsOn)) return false;
   const t = item.cadence.atTime;
   return t !== undefined && !timeHasPassed(now, t);
@@ -110,7 +136,10 @@ export function cadenceFrom(
   kind: Cadence["kind"],
   atTime: Cadence["atTime"],
   dueText: string,
-  leadText = ""
+  leadText = "",
+  /** A weekly item's days, and whether it's for every one of them; on any other kind they're left out. */
+  onDays: readonly number[] = [],
+  everyDay = false
 ): CadenceResult {
   const due = dueText.trim();
   const lead = leadText.trim();
@@ -118,6 +147,7 @@ export function cadenceFrom(
   if (due !== "" && kind !== "one-off") return { ok: false, reason: "due-needs-one-off" };
   if (lead !== "" && due === "") return { ok: false, reason: "lead-needs-due" };
   const leadN = Number(lead);
+  const days = weekDays({ kind, days: onDays });
   if (lead !== "" && (!/^\d+$/.test(lead) || !isLeadDays(leadN))) return { ok: false, reason: "lead-not-days" };
   return {
     ok: true,
@@ -126,6 +156,7 @@ export function cadenceFrom(
       ...(atTime !== undefined ? { atTime } : {}),
       ...(due !== "" ? { due } : {}),
       ...(lead !== "" ? { leadDays: leadN } : {}),
+      ...(days.length > 0 ? { days, ...(everyDay && days.length > 1 ? { everyDay: true as const } : {}) } : {}),
     },
   };
 }

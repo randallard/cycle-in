@@ -11,7 +11,7 @@ import type { BvNode, BvShow } from "../core/bvimport";
 import { GENERAL } from "../core/categories";
 import { stepsFromNodes, suggestedSteps } from "../core/bvimport";
 import type { BvStep } from "../core/types";
-import { esc } from "./format";
+import { esc, daysField } from "./format";
 
 export interface PickerState {
   show: BvShow;
@@ -135,6 +135,7 @@ export function pickerHtml(p: PickerState, cats: readonly string[]): string {
           <option value="monthly">monthly</option>
           <option value="one-off">one-off</option>
         </select></label>
+        ${daysField()}
         <label>at <input type="time" name="time" /></label>
         <button class="do" type="submit">Add to rotation</button>
         <button class="do" type="button" data-action="close-picker">Cancel</button>

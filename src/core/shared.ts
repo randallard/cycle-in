@@ -2,6 +2,7 @@
 // field from this device's log, and what arrives is checked here. Pure: nothing is sent from here.
 import type { CycleEvent } from "./events";
 import { compareEvents } from "./events";
+import { weekDays } from "./cadence";
 import { dayKey } from "./time";
 import { isCadenceKind, type Cadence, type ItemState, type State } from "./types";
 
@@ -87,6 +88,8 @@ const time = (v: unknown): string | undefined => {
   return !Number.isNaN(d.getTime()) && d.toISOString() === v ? v : undefined;
 };
 
+const list = (v: unknown): number[] => (Array.isArray(v) ? v.filter((d: unknown): d is number => typeof d === "number") : []);
+
 export function parseCadence(v: unknown): Cadence | undefined {
   const kind = text(get(v, "kind"));
   if (kind === undefined || !isCadenceKind(kind)) return undefined;
@@ -94,11 +97,13 @@ export function parseCadence(v: unknown): Cadence | undefined {
   const minute = whole(get(get(v, "atTime"), "minute"));
   const due = day(get(v, "due"));
   const leadDays = whole(get(v, "leadDays"));
+  const days = weekDays({ kind, days: list(get(v, "days")) });
   return {
     kind,
     ...(hour !== undefined && minute !== undefined && hour < 24 && minute < 60 ? { atTime: { hour, minute } } : {}),
     ...(due !== undefined ? { due } : {}),
     ...(leadDays !== undefined ? { leadDays } : {}),
+    ...(days.length > 0 ? { days, ...(get(v, "everyDay") === true ? { everyDay: true as const } : {}) } : {}),
   };
 }
 
@@ -288,6 +293,12 @@ export function receive(events: readonly CycleEvent[], arrived: readonly unknown
   return add;
 }
 
+/** Remember a day an item was done, once. */
+export function addDoneDay(it: ItemState, day: string): void {
+  if (it.doneDays === undefined) it.doneDays = [day];
+  else if (!it.doneDays.includes(day)) it.doneDays.push(day);
+}
+
 const later = (a: { at: string; id: string }, b: { at: string; id: string } | undefined): boolean =>
   b === undefined || a.at > b.at || (a.at === b.at && a.id > b.id);
 
@@ -344,6 +355,7 @@ export function foldShared(
     const it = has?.shared === true || (everShared.has(itemId) && at <= (declined.get(itemId) ?? "")) ? has : undefined;
     const offer = offers.get(itemId);
     const did = (on: string): void => {
+      if (it !== undefined) addDoneDay(it, on);
       if (it !== undefined && (it.lastDoneDay === undefined || on > it.lastDoneDay)) {
         it.lastDoneDay = on;
         it.lastDoneBy = by;

@@ -51,6 +51,11 @@ export interface Cadence {
   /** How many days before `due` this one-off comes to the top of the board (ADR-0027). Absent means
    * the configured default (`dueSoonDays`). Read it only through `leadDays` in `cadence.ts`. */
   leadDays?: number;
+  /** The days a weekly item is for (story B6, ADR-0062), 0 for Sunday; none is any time in the week.
+   * Read them only through `weekDays` in `cadence.ts`. */
+  days?: readonly number[];
+  /** Every one of `days`, each by itself; without it, any one of them in the week. */
+  everyDay?: true;
 }
 
 /** Every cadence kind, in display order. */
@@ -105,6 +110,8 @@ export interface ItemState {
   archived: boolean;
   /** Latest effective day ("YYYY-MM-DD") a done was recorded for, if any. */
   lastDoneDay?: string;
+  /** Every day it was done, by anyone (story B6): a weekly item with days asks which of them it was. */
+  doneDays?: string[];
   /** Story S2: who did it that day, when it was someone else you share it with and not you. */
   lastDoneBy?: Person;
   /** Story S2 (ADR-0059): you share this item, so what you do on it goes to the other person. */
