@@ -420,3 +420,78 @@ test("stopping, then setting it up again, keeps you the same person", async ({ b
   await expect.poll(() => [...hub.files.values()].join("")).toContain("Ryan K");
   expect(who()).toEqual(before);
 });
+
+test("handing over a list (S1): theirs with nothing set up, sent again adds only what's new, then shared through a repo in one tap", async ({ browser }, info) => {
+  const hub = new Hub();
+  const ryan = await person(browser, info, hub, "Ryan");
+  await addItem(ryan, "Hens");
+  await addItem(ryan, "Water the beds");
+  const handOver = async (): Promise<string> => {
+    await ryan.goto("./#");
+    await ryan.goto("./#focus/House");
+    await ryan.getByRole("button", { name: "Hand over this list…" }).click();
+    const block = ryan.getByRole("group", { name: "Hand over House" });
+    await expect(block).toContainText("Anyone with the link can read the list");
+    return /https?:\/\/\S+#list=\S+/.exec(await block.locator(".qs-message").innerText())?.[0] ?? "";
+  };
+  const link = await handOver();
+  await noViolations(ryan);
+  await ryan.setViewportSize({ width: 360, height: 740 });
+  expect(await ryan.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  // A cycle-in never opened before: the list is the first thing it shows.
+  const sam = await open(browser, info, hub);
+  await sam.addInitScript(() => { if (sessionStorage.getItem("x") === null) { sessionStorage.setItem("x", "1"); localStorage.removeItem("cycle-in.quickstart-seen"); } });
+  await sam.goto(link);
+  const handed = sam.getByRole("region", { name: "A list for you: House" });
+  await expect(handed.getByRole("listitem")).toHaveCount(2);
+  await noViolations(sam);
+  await handed.getByLabel("Put them in").fill("Ryan's place");
+  await handed.getByRole("button", { name: "Add all 2" }).click();
+  // The chores, not the quick starts or a backup to choose, are what they see.
+  await expect(sam.locator("li.item").first()).toBeInViewport();
+  await expect(sam.getByRole("link", { name: "Hens", exact: true })).toBeVisible();
+  expect(sam.url()).not.toContain("list=");
+  await sam.reload();
+  await expect(sam.getByRole("link", { name: "Hens", exact: true })).toBeVisible();
+  await sam.goto(link);
+  await expect(sam.getByText("You already have everything on this list.")).toBeVisible();
+
+  await addItem(ryan, "Post");
+  await sam.goto("./#");
+  await sam.goto(await handOver());
+  await expect(sam.getByRole("region", { name: "A list for you: House" }).getByRole("listitem")).toHaveText([/Post/]);
+  await sam.getByLabel("Put them in").fill("Ryan's place");
+  await sam.getByRole("button", { name: "Add it" }).click();
+  await expect(sam.getByRole("link", { name: "Post", exact: true })).toBeVisible();
+  expect(hub.puts).toBe(0);
+
+  // Later, properly: a private repo, the category shared, and one yes for what's already there.
+  await ryan.goto("./#sharing");
+  await addKey(ryan);
+  await ryan.goto("./#focus/House");
+  await ryan.getByRole("button", { name: "Share this category…" }).click();
+  await ryan.getByRole("button", { name: "Share it", exact: true }).click();
+  await expect.poll(() => hub.puts).toBe(1);
+  await sam.goto("./#sharing");
+  await sam.getByLabel("Private repo's address").fill("https://github.com/our-farm/shared");
+  await sam.getByLabel("Your name, as they'll see it").fill("Sam");
+  await sam.getByRole("button", { name: "Next" }).click();
+  await addKey(sam);
+  const card = sam.getByRole("form", { name: "House, already yours" });
+  await expect(card).toContainText("You already have 3 of its items");
+  await noViolations(sam);
+  await card.getByRole("button", { name: "Share them too" }).click();
+  for (const n of ["Hens", "Water the beds", "Post"]) await expect(sam.getByRole("button", { name: `Stop sharing ${n}` })).toBeVisible();
+  await addItem(ryan, "Bins");
+  await expect.poll(() => [...hub.files.values()].join("")).toContain("Bins");
+  await syncNow(sam);
+  await expect(sam.getByRole("button", { name: "Stop sharing Bins" })).toBeVisible();
+});
+
+test("a list's link cut short says so, and adds nothing", async ({ browser }, info) => {
+  const page = await open(browser, info, new Hub());
+  await page.goto("./#list=WzEsIkhvdXNlIixbWyJ");
+  await expect(page.getByRole("heading", { name: "This list didn't arrive whole" })).toBeVisible();
+  await noViolations(page);
+});

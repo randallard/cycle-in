@@ -120,9 +120,11 @@ function offersHtml(state: State, o: SharingOpts): string {
     `${esc(f.cadence.kind)}${f.lastDoneDay !== undefined ? `, last done ${esc(f.lastDoneDay === dayKey(o.now) ? "today" : fmtDay(f.lastDoneDay))}` : ""}`;
   // An item you already have asks by itself, since saying yes changes it.
   const groups = new Map<string, SharedOffer[]>();
+  const have = new Map<string, SharedOffer[]>();
   const single: SharedOffer[] = [];
   for (const f of state.sharedOffers) {
-    if (f.group === undefined || f.have === true) single.push(f);
+    if (f.group === undefined) single.push(f);
+    else if (f.have === true) have.set(f.group.id, [...(have.get(f.group.id) ?? []), f]);
     else groups.set(f.group.id, [...(groups.get(f.group.id) ?? []), f]);
   }
   const whole = [...groups].map(([id, all]) => {
@@ -135,6 +137,29 @@ function offersHtml(state: State, o: SharingOpts): string {
             <p class="sub">What they add to it later joins yours by itself. What you add isn't shared back.</p>
             <p class="pub-actions"><button class="do primary" type="submit">Add ${all.length === 1 ? "it" : "them all"}</button><button class="do" type="button" data-action="group-no" data-group="${esc(id)}">No thanks</button></p>
           </form>`;
+  });
+  // A list handed over earlier (S1), or from a backup: one yes for those, saying what it changes.
+  const both = [...have].flatMap(([id, all]) => {
+    const last = all.at(-1);
+    if (last === undefined || all.length === 1) {
+      single.push(...all);
+      return [];
+    }
+    const name = last.group?.name ?? "";
+    const alone = !groups.has(id) && state.joinedGroups[id] === undefined;
+    return [
+      `<form data-form="share-have" data-group="${esc(id)}" class="pub-form" aria-label="${esc(`${name}, already yours`)}">
+            <p><b>${esc(last.by.name)}</b> shared all of <b>${esc(name)}</b>. You already have ${String(all.length)} of its items:</p>
+            <ul>${all
+              .map((f) => {
+                const mine = state.items[f.itemId]?.name;
+                return `<li><b>${esc(f.name)}</b> <span class="sub">${about(f)}${mine !== f.name ? `; yours is called ${esc(mine ?? "")}` : ""}</span></li>`;
+              })
+              .join("")}</ul>
+            <p>Share them too, and each is done for both of you when either does it. They stay in your category, and take these names and how often.${alone ? " What they add to it later joins yours by itself." : ""}</p>
+            <p class="pub-actions"><button class="do primary" type="submit">Share them too</button><button class="do" type="button" data-action="group-no" data-have="yes" data-group="${esc(id)}">No thanks</button></p>
+          </form>`,
+    ];
   });
   const each = single.map((f) => {
     const mine = state.items[f.itemId]?.name;
@@ -149,7 +174,7 @@ function offersHtml(state: State, o: SharingOpts): string {
           </form>`;
   });
   return `<section class="panel" aria-labelledby="share-offers"><header><h2 id="share-offers">Shared with you</h2></header>
-          ${whole.join("")}${each.join("")}
+          ${whole.join("")}${both.join("")}${each.join("")}
           <datalist id="share-cats">${o.categories.map((c) => `<option value="${esc(c)}"></option>`).join("")}</datalist></section>`;
 }
 

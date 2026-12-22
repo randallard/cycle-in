@@ -28,7 +28,8 @@ The list items are called **time-options**. Most of this is built; what isn't sa
   parts if you like) or loop part of a YouTube video, then choose a backup plan. It ends on
   **What next?**, short quick starts to take whenever you like: start an effort, use it on another
   device, start your public site, publish your first post, share a site with someone, join a
-  site someone shared with you, and share items with someone privately. *(built)*
+  site someone shared with you, and share items with someone privately. A category's
+  page can also hand its list to someone as a link, with nothing to sign up for. *(built)*
 
 - The main page shows the **next 5–10 things** to do right now, factoring in each time-option's
   cadence (daily / weekly / monthly / a specific time of day / one-off) — those whose
