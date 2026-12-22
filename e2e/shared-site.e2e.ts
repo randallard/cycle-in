@@ -71,6 +71,8 @@ test("share a site: an organization, the site in it, your name and key, then the
   await choose(page, "Not now");
 
   await expect(heading(page)).toHaveText("Invite your partner");
+  // Members can only read until this is changed, so a partner's key couldn't publish.
+  await expect(card(page).getByRole("link", { name: "Open Member privileges" })).toHaveAttribute("href", "https://github.com/organizations/our-farm/settings/member_privileges");
   await expect(card(page).getByRole("link", { name: "Open People on GitHub" })).toHaveAttribute("href", "https://github.com/orgs/our-farm/people");
   await expect(card(page).locator(".qs-message")).toContainText("/?join=our-farm%2Fmeadow");
   await expect(card(page).locator(".qs-message")).toContainText("https://our-farm.github.io/meadow/");
@@ -99,6 +101,8 @@ test("share a site: an organization, the site in it, your name and key, then the
   await choose(page, "Invite someone to meadow");
   await expect(heading(page)).toHaveText("Invite your partner");
   await expect(card(page).locator(".qs-message")).toContainText("/?join=our-farm%2Fmeadow");
+  // Members can only read until this is changed, so a partner's key couldn't publish.
+  await expect(card(page).getByRole("link", { name: "Open Member privileges" })).toHaveAttribute("href", "https://github.com/organizations/our-farm/settings/member_privileges");
   await expect(card(page).getByRole("link", { name: "Open People on GitHub" })).toHaveAttribute("href", "https://github.com/orgs/our-farm/people");
 });
 
