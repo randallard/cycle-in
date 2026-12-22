@@ -180,6 +180,7 @@ function body(w: Walk, o: QuickOpts): string {
     case "background":
       return `
         <h2>Welcome to cycle-in</h2>
+        ${KEPT_LINE}
         <p>Let's pick a fun background: something that moves you, keeps you going, or just puts you in a good mood.</p>
         ${a.background !== undefined ? `<p class="qs-hint">You've picked one. Pick another, or go on.</p>` : ""}
         <p class="qs-actions qs-even">
@@ -217,9 +218,11 @@ function body(w: Walk, o: QuickOpts): string {
       return w.back.length > 0
         ? `
         <h2>Want help getting started?</h2>
+        ${KEPT_LINE}
         <p class="qs-actions">${btn("walk", "Walk me through it", true)}${btn("quick-starts", "Show me the quick starts")}${btn("skip", "I'll find my way")}</p>${importHtml(o)}`
         : `
         <h2>Welcome to cycle-in</h2>
+        ${KEPT_LINE}
         <p>Want help getting started?</p>
         <p class="qs-actions">${btn("walk", "Walk me through it", true)}${btn("quick-starts", "Show me the quick starts")}${btn("skip", "I'll find my way")}</p>${importHtml(o)}`;
     case "effort":
@@ -374,3 +377,6 @@ export function quickstartHtml(w: Walk, opts: QuickOpts): string {
       <section class="qs-card" aria-live="polite">${inner}${err}</section>
     </div>`;
 }
+/** Story O15: said wherever cycle-in welcomes someone, with the page that says it in full. */
+const KEPT_LINE = `<p class="qs-hint">Everything you add stays in this browser, on this device, and in the backups you make. <a href="#kept">Where your things are kept</a></p>`;
+

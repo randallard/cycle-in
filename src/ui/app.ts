@@ -24,6 +24,7 @@ import type { Guide, QuickStartId, WhatNextSettings } from "../core/whatnext";
 import { DEVICE_STEPS, JOIN_STEPS, POST_STEPS, QUICK_STARTS, SHARE_STEPS, SITE_STEPS, parseGuide, parseWhatNext, postCandidates, showWhatNext, whatNext } from "../core/whatnext";
 import { FIRST_SLOT, MAX_AUTHOR, cleanAuthor, inviteMessage, joinFrom, newSlot, parseOwner, parseSite, pagesUrl, postUrl, repoUrl, sameSite, siteOfPost, type Site, type SiteEntry } from "../core/site";
 import { guideHtml, whatNextHtml, type WhatNextPlace } from "./whatnext";
+import { keptHtml } from "./kept";
 import { buildHtml, oneAtATimeHtml, photosKey, postDetailHtml, postsHtml, publishHtml, savedHtml, touched, unfinishedHtml, type PublishPhoto, type PublishUi } from "./publish";
 import { parseDraft, serializeDraft } from "../core/postdraft";
 import { samePost } from "../core/savedpost";
@@ -315,6 +316,8 @@ export async function startApp(
   let backupPending = parsePending(readKey(BACKUP_PENDING_KEY));
   let whatNextSettings: WhatNextSettings = parseWhatNext(readKey(WHAT_NEXT_KEY));
   let siteKeys: SiteKey[] = parseStoredKeys(readKey(SITE_KEY));
+  /** Story O15: where the "where it's kept" page was opened from in this visit, and how far down. */
+  let keptFrom: { url: string; scroll: number } | undefined;
   const saveWhatNext = (next: WhatNextSettings): void => {
     whatNextSettings = next;
     writeKey(WHAT_NEXT_KEY, JSON.stringify(next));
@@ -872,6 +875,12 @@ export async function startApp(
       renderPicker(ui.picker);
       return;
     }
+    if (location.hash === "#kept") {
+      // Story O15: over everything, the QuickStart too; ← back returns to wherever that was.
+      histModel = undefined;
+      root.innerHTML = keptHtml(now.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }));
+      return;
+    }
     if (ui.quick !== undefined) {
       renderQuickstart(ui.quick);
       return;
@@ -1016,6 +1025,7 @@ export async function startApp(
         }
         <footer class="page">
           <span>${String(events.length)} events in the log</span>
+          <a href="#kept">Where your things are kept</a>
           <span>list capped at 10 · seeded by the day, stable until midnight</span>
         </footer>
       </div>`;
@@ -2129,6 +2139,7 @@ export async function startApp(
         ${historyHtml(model)}
         <footer class="page">
           <span>${String(events.length)} events in the log</span>
+          <a href="#kept">Where your things are kept</a>
           <span>same event log as the board — an entry's category is what balance weighs; tags are extra lenses</span>
         </footer>
       </div>`;
@@ -2374,6 +2385,12 @@ export async function startApp(
     // cast (any-registry): listener on the app root: every target inside it is an element (text
     // nodes don't receive clicks as targets); `closest` then null-checks the match.
     const el = e.target as HTMLElement;
+    // Story O15: back to wherever the page was opened from; opened straight from a link, the board.
+    if (el.closest("[data-kept-back]") !== null && keptFrom !== undefined) {
+      e.preventDefault();
+      history.back();
+      return;
+    }
     // UAT #17: the QuickStart's subject picker; a tap on the photo is where its subject is.
     const pick = el.closest<HTMLElement>('.quickstart [data-bg="pick"]');
     if (pick !== null && e instanceof MouseEvent && e.detail > 0) {
@@ -3674,7 +3691,22 @@ export async function startApp(
     }, 120);
   });
 
-  window.addEventListener("hashchange", () => {
+  window.addEventListener("hashchange", (e) => {
+    // Story O15: the "where it's kept" page goes over everything and closes nothing, so a form or
+    // quick start open underneath is still there on the way back.
+    if (location.hash === "#kept") {
+      keptFrom ??= { url: e.oldURL, scroll: window.scrollY };
+      render();
+      window.scrollTo(0, 0); // its footer link is at the bottom of a long page
+      return;
+    }
+    const from = keptFrom;
+    keptFrom = undefined;
+    if (from !== undefined && from.url === e.newURL) {
+      render();
+      window.scrollTo(0, from.scroll);
+      return;
+    }
     // Story O13 opens a publish form and moves to its item's page: keep that form.
     if ((ui.publishAsk ?? ui.publish)?.place !== location.hash) closeForms();
     delete ui.histMenu;

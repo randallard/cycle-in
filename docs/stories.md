@@ -803,7 +803,7 @@ don't end up with a category for every task.*
 - **Quick starts:** the core QuickStart (O2, O3) and start an effort (O9), whose first task goes in
   the effort itself.
 
-### O15. A page that says where your things are kept: Proposed 2026-12-20
+### O15. A page that says where your things are kept: Built 2026-12-20 ([journal](journal/2026-12-20-17-o15-where-its-kept.md))
 *As someone new, I want to know that what I put in cycle-in stays mine, before I trust it with my
 days.*
 - Ryan, 2026-12-20: *"making sure it's clear to people that none of the general tasks go into the
@@ -824,6 +824,9 @@ days.*
 - **To check while building:** every place cycle-in reaches the network
   (`src/shell/github.ts`, `openverse.ts`, `images.ts`), so the page lists exactly those. A test could
   keep the two in step: a new kind of fetch fails it until the page says so.
+- **Built:** `#kept`, linked from the first QuickStart screen, both welcome screens and the board's
+  and History's footers. It closes nothing underneath. `kept.test.ts` keeps its list in step with the
+  code's network calls.
 
 ## Epic P: work through a piece over weeks, section by section (cello)
 Ryan, 2026-12-13: *"a flow where i find a video i want to start either in an existing skill or a new
