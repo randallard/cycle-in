@@ -30,6 +30,65 @@ test("an empty cycle-in opens on the welcome, and I'll find my way is remembered
   await expect(heading(page)).toHaveText("Welcome to cycle-in");
 });
 
+test("where your things are kept (O15): from the welcome and back, and from the board's footer", async ({ page }) => {
+  await page.goto("./");
+  await expect(heading(page)).toHaveText("Welcome to cycle-in");
+  await card(page).getByRole("link", { name: "Where your things are kept" }).click();
+  const kept = page.getByRole("region", { name: "Where your things are kept" });
+  await expect(kept).toContainText("Everything you put in cycle-in stays in this browser, on this device.");
+  await expect(kept.locator("li")).toHaveCount(6);
+  await expectNoViolations(page);
+  // Back to where it was opened, the welcome still there.
+  await page.getByRole("link", { name: "← back" }).click();
+  await expect(heading(page)).toHaveText("Welcome to cycle-in");
+  await choose(page, "Skip");
+  await expect(card(page).getByRole("link", { name: "Where your things are kept" })).toBeVisible();
+  await choose(page, "I'll find my way");
+  await page.locator("footer.page").getByRole("link", { name: "Where your things are kept" }).click();
+  await expect(kept).toBeVisible();
+  // From History, back is History.
+  await page.getByRole("link", { name: "← back" }).click();
+  await page.goto("./#history");
+  await page.locator("footer.page").getByRole("link", { name: "Where your things are kept" }).click();
+  await page.getByRole("link", { name: "← back" }).click();
+  await expect(page).toHaveURL(/#history$/);
+  await expect(page.locator("footer.page")).toContainText("same event log as the board");
+  // It opens at its top, though the link is at the bottom, and back is where you were.
+  await page.setViewportSize({ width: 360, height: 300 });
+  const link = page.locator("footer.page").getByRole("link", { name: "Where your things are kept" });
+  await link.scrollIntoViewIfNeeded();
+  const scrolled = await page.evaluate(() => window.scrollY);
+  expect(scrolled).toBeGreaterThan(0);
+  await link.click();
+  await expect(kept).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await page.getByRole("link", { name: "← back" }).click();
+  await expect(link).toBeInViewport();
+  // Opened straight from a link, back is the board.
+  await page.goto("./#kept");
+  await page.reload();
+  await page.getByRole("link", { name: "← back" }).click();
+  await expect(kept).toHaveCount(0);
+  await expect(page.locator("footer.page")).toBeVisible();
+});
+
+test("where your things are kept (O15): a form left open on the board is still open on the way back", async ({ page }) => {
+  await page.goto("./");
+  await choose(page, "Skip");
+  await choose(page, "I'll find my way");
+  await page.getByRole("button", { name: "Add item…" }).click();
+  await page.locator('form[data-form="add"] input[name="name"]').fill("Cello");
+  await page.locator('form[data-form="add"] input[name="category"]').fill("Music");
+  await page.locator('form[data-form="add"] button[type="submit"]').click();
+  await page.locator('[data-action="open-panel-log"]').first().click();
+  const form = page.locator('form[data-form="panel-log"]');
+  await expect(form).toBeVisible();
+  await page.locator("footer.page").getByRole("link", { name: "Where your things are kept" }).click();
+  await expect(form).toHaveCount(0);
+  await page.getByRole("link", { name: "← back" }).click();
+  await expect(form).toBeVisible();
+});
+
 // Story O8: the quick starts are there before there's a first item (Ryan, 2026-12-18).
 test("the quick starts, from the welcome and from an empty board", async ({ page }) => {
   const list = page.locator(".what-next");

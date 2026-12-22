@@ -286,6 +286,8 @@ tr[data-row-href]:hover .itemlink { text-decoration: underline; }
 
 /* ── footer ───────────────────────────────────────────────────────────── */
 footer.page { margin-top: 1.5rem; color: var(--ink-3); font-size: 0.75rem; display: flex; gap: 1rem; flex-wrap: wrap; }
+/* Story O15: the footer's link reads as the footer does, over a photo too, underlined to show it's a link. */
+footer.page a { color: inherit; text-decoration: underline; }
 
 @media (prefers-reduced-motion: no-preference) {
   .bar .seg { transition: width 250ms ease, left 250ms ease; }
@@ -719,3 +721,8 @@ button.do.primary { border-color: #1f62b8; background: #1f62b8; color: #fff; }
   border-radius: 8px;
   background: rgb(0 0 0 / 0.2);
 }
+
+/* Story O15: the "where it's kept" page; its sections sit under the panel's title, not over it. */
+.kept h3 { font-size: 0.95rem; margin: 1.1rem 0 0.35rem; }
+.kept .kept-list { padding-left: 1.2rem; }
+.kept .kept-list li { margin: 0.35rem 0; }
