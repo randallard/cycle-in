@@ -151,8 +151,11 @@ test("the site picked is kept with an unfinished post and a saved one (W20)", as
   await expect(pub(page).getByLabel("Site")).toHaveValue("site-2");
   // Saved for later and opened again, the same.
   await pub(page).getByRole("button", { name: "Save for later" }).click();
+  // Kept once it shows; a reload before then could beat the save.
+  const open = page.getByRole("button", { name: /^Open the saved post Cello/ });
+  await expect(open).toBeVisible();
   await page.reload();
-  await page.getByRole("button", { name: /^Open the saved post Cello/ }).click();
+  await open.click();
   await expect(pub(page).getByLabel("Site")).toHaveValue("site-2");
 });
 
