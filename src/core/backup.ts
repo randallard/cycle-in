@@ -35,9 +35,10 @@ export interface BackupPending {
 }
 
 /** Events a person made, or that came from another device: all of them but the board's own record
- * of what it showed, which it writes by itself on every look. */
+ * of what it showed, which it writes by itself on every look, and what someone you share with did,
+ * which is in the private repo too (S2). */
 export function isChange(e: CycleEvent): boolean {
-  return e.kind !== "impression-shown";
+  return e.kind !== "impression-shown" && e.kind !== "shared-received";
 }
 
 export function changeCount(events: readonly CycleEvent[]): number {

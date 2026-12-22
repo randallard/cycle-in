@@ -1,5 +1,6 @@
 import { emptyCategories, type Categories } from "./categories";
 import type { Person, SharedCheckin, SharedOffer } from "./shared";
+import type { Sharing } from "./sharesync";
 import type { Site, SiteEntry } from "./site";
 
 /** Story W2: a post on the public site, from its `post-published` event. */
@@ -173,6 +174,8 @@ export interface State {
   savedPosts: SavedPost[];
   /** Photo ids saved posts once had and none has now, so a device can let go of the pictures. */
   droppedPostPhotos: string[];
+  /** Story S2 (ADR-0058): where shared items sync, once that's set up. */
+  sharing?: Sharing;
   /** Story S2 (ADR-0059): what others did on items you share. Never in `logEntries`, so no sum of
    * yours counts it. */
   sharedCheckins: SharedCheckin[];

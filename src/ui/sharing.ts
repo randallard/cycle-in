@@ -1,0 +1,154 @@
+// Story S2 part 2 (ADR-0058, ADR-0059): the Sharing page. Setting up the private repo, syncing, what's
+// offered to you, and what you share.
+import type { SharedCheckin } from "../core/shared";
+import { NEW_PRIVATE_REPO_URL } from "../core/sharesync";
+import { repoUrl } from "../core/site";
+import { repoName } from "../core/sitekey";
+import { dayKey } from "../core/time";
+import type { ItemState, State } from "../core/types";
+import { esc, fmtDay, fmtTimeOfDay } from "./format";
+import { SAME_ADDRESS, keyFormHtml } from "./sitekey";
+
+export interface SharingOpts {
+  dateStr: string;
+  now: Date;
+  /** The status line. */
+  status: string;
+  hasKey: boolean;
+  same: boolean;
+  keyForm: { error: string; busy: boolean };
+  setupError: string;
+  syncing: boolean;
+  /** When this device last synced, in words. */
+  synced?: string;
+  trouble?: string;
+  /** Category names to pick from when adding an item. */
+  categories: readonly string[];
+}
+
+const WARN =
+  "Everyone who can open the repo can read what's shared, and GitHub keeps a copy, even of what you later undo or stop sharing. Time and notes on a shared item go too. Nothing else in cycle-in does.";
+
+/** When someone did it: "today at 12:52 PM", or the day it was for and when they said so. */
+export function whenDone(c: { at: string; day: string }, now: Date): string {
+  const said = dayKey(new Date(c.at));
+  const name = (d: string): string => (d === dayKey(now) ? "today" : fmtDay(d));
+  return c.day === said ? `${name(c.day)} at ${fmtTimeOfDay(c.at)}` : `${name(c.day)} (added ${name(said)} at ${fmtTimeOfDay(c.at)})`;
+}
+
+/** "Last done today at 12:52 PM by Sam", or by you; nothing for an item never done. */
+export function lastDoneText(item: ItemState, state: Pick<State, "sharedCheckins">, now: Date): string {
+  if (item.lastDoneDay === undefined) return "";
+  const by = item.lastDoneBy;
+  const c = by !== undefined ? state.sharedCheckins.filter((x) => x.done && x.itemId === item.id && x.by.id === by.id && x.day === item.lastDoneDay).at(-1) : undefined;
+  const when = c !== undefined ? whenDone(c, now) : item.lastDoneDay === dayKey(now) ? "today" : fmtDay(item.lastDoneDay);
+  return `Last done ${when} by ${by?.name ?? "you"}`;
+}
+
+/** What others did, newest first: who, then when. `name` is left out on the item's own page. */
+export function othersHtml(all: readonly SharedCheckin[], now: Date, name?: (itemId: string) => string): string {
+  return `<ul class="others">${[...all]
+    .reverse()
+    .slice(0, 10)
+    .map(
+      (c) =>
+        `<li><b>${esc(c.by.name)}</b> ${c.done ? "did" : "logged time on"} ${name !== undefined ? `<b>${esc(name(c.itemId))}</b>` : "this"}${c.minutes !== undefined ? `, ${String(c.minutes)} min` : ""}<span class="when">${esc(whenDone(c, now))}</span>${c.notes !== undefined && c.notes !== "" ? `<span class="note">${esc(c.notes)}</span>` : ""}</li>`
+    )
+    .join("")}</ul>`;
+}
+
+function setUp(state: State, o: SharingOpts): string {
+  return `
+        <section class="panel" aria-labelledby="share-setup">
+          <header><h2 id="share-setup">Share items with someone, privately</h2></header>
+          <p>Shared items go through a private repo on GitHub that you can both open. When either of you does one, it's done for both.</p>
+          <ol class="pub-steps">
+            <li><a class="do" href="${esc(NEW_PRIVATE_REPO_URL)}" target="_blank" rel="noopener noreferrer">Make a private repo on GitHub</a>
+              <p>Under <b>Owner</b>, choose the organization you both belong to. Check it says <b>Private</b>. Leave the rest, and create it. If the other person already made one, use theirs.</p></li>
+            <li>Paste its address here.</li>
+          </ol>
+          <form data-form="sharing" class="pub-form">
+            <label>Private repo's address <input type="url" name="repo" required placeholder="https://github.com/our-farm/our-shared-items" autocomplete="off" /></label>
+            <label>Your name, as they'll see it <input type="text" name="name" required maxlength="80" value="${esc(state.postAuthor ?? "")}" autocomplete="off" /></label>
+            <p class="pub-actions"><button class="do primary" type="submit">Next</button></p>
+          </form>
+          ${o.setupError !== "" ? `<p class="status error" role="alert">${esc(o.setupError)}</p>` : ""}
+          <p class="sub">${WARN}</p>
+        </section>`;
+}
+
+export function sharingHtml(state: State, o: SharingOpts): string {
+  const s = state.sharing;
+  const items = Object.values(state.items).filter((i) => !i.archived).sort((a, b) => a.name.localeCompare(b.name));
+  const shared = items.filter((i) => i.shared === true);
+  const others = items.filter((i) => i.shared !== true);
+  const body =
+    s === undefined
+      ? setUp(state, o)
+      : `
+        <section class="panel" aria-labelledby="share-sync">
+          <header><h2 id="share-sync">Sharing through ${esc(repoName(s.repo))}</h2></header>
+          ${
+            o.same
+              ? `<p>${esc(SAME_ADDRESS)}</p>`
+              : o.hasKey
+                ? `<p>You're <b>${esc(s.me.name)}</b> here. ${o.synced !== undefined ? `Last synced ${esc(o.synced)}.` : "Not synced yet on this visit."}</p>
+          ${o.trouble !== undefined ? `<p class="status error" role="alert">${esc(o.trouble)}</p>` : ""}
+          <p class="pub-actions"><button class="do primary" data-action="share-sync"${o.syncing ? " disabled" : ""}>${o.syncing ? "Syncing…" : "Sync now"}</button><button class="do" data-action="sharekey-forget">Forget this device's key</button></p>`
+                : `<p>This device needs its own key to the private repo.</p>${keyFormHtml(s.repo, o.keyForm, "", "shared")}`
+          }
+          <p class="sub">${WARN} <a href="${esc(repoUrl(s.repo))}" target="_blank" rel="noopener noreferrer">See the repo</a></p>
+          <p class="pub-actions"><button class="do" data-action="sharing-off">Stop using this repo</button></p>
+        </section>
+        ${
+          state.sharedOffers.length > 0
+            ? `<section class="panel" aria-labelledby="share-offers"><header><h2 id="share-offers">Shared with you</h2></header>
+          ${state.sharedOffers
+            .map(
+              (f) => `<form data-form="share-accept" data-item="${esc(f.itemId)}" class="pub-form" aria-label="${esc(f.name)}">
+            <p><b>${esc(f.by.name)}</b> shared <b>${esc(f.name)}</b>: ${esc(f.cadence.kind)}${f.lastDoneDay !== undefined ? `, last done ${esc(f.lastDoneDay === dayKey(o.now) ? "today" : fmtDay(f.lastDoneDay))}` : ""}.</p>
+            ${
+              f.have === true
+                ? `<p>You already have it${state.items[f.itemId]?.name !== f.name ? `, as <b>${esc(state.items[f.itemId]?.name ?? "")}</b>` : ""}. Share it too, and it's done for both of you when either does it. It takes their name and how often.</p>`
+                : `<label>Your category for it <input type="text" name="category" required list="share-cats" autocomplete="off" /></label>`
+            }
+            <p class="pub-actions"><button class="do primary" type="submit">${f.have === true ? "Share it too" : "Add it"}</button><button class="do" type="button" data-action="share-no" data-item="${esc(f.itemId)}">No thanks</button></p>
+          </form>`
+            )
+            .join("")}
+          <datalist id="share-cats">${o.categories.map((c) => `<option value="${esc(c)}"></option>`).join("")}</datalist></section>`
+            : ""
+        }
+        ${state.sharedCheckins.length > 0 ? `<section class="panel" aria-labelledby="share-recent"><header><h2 id="share-recent">What others did</h2></header>${othersHtml(state.sharedCheckins, o.now, (id) => state.items[id]?.name ?? "")}</section>` : ""}
+        <section class="panel" aria-labelledby="share-items">
+          <header><h2 id="share-items">What you share</h2></header>
+          ${
+            shared.length > 0
+              ? `<ul class="kept-list">${shared
+                  .map(
+                    (i) =>
+                      `<li><b>${esc(i.name)}</b>${i.lastDoneDay !== undefined ? `<span class="when">${esc(lastDoneText(i, state, o.now))}</span>` : ""} <button class="do" data-action="share-stop" data-item="${esc(i.id)}" aria-label="Stop sharing ${esc(i.name)}">Stop sharing</button></li>`
+                  )
+                  .join("")}</ul>`
+              : `<p>Nothing yet.</p>`
+          }
+          ${
+            others.length > 0
+              ? `<form data-form="share-item" class="pub-form">
+            <label>Share an item <select name="item">${others.map((i) => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join("")}</select></label>
+            <p class="pub-actions"><button class="do" type="submit">Share it</button></p>
+          </form>`
+              : ""
+          }
+        </section>`;
+  return `
+      <div class="board kept sharing">
+        <div class="top">
+          <h1><a href="#">cycle-in</a></h1>
+          <span class="date">${esc(o.dateStr)} · sharing</span>
+          <nav><a href="#">← board</a></nav>
+        </div>
+        ${o.status}
+        ${body}
+      </div>`;
+}

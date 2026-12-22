@@ -1580,7 +1580,7 @@ a public site.*
   1. **What sharing means, in the core** (built 2026-12-22, [journal](journal/2026-12-22-3-s2-part-1-the-core.md)): the shared events, whose check-in is whose, done for both, and
      other people's minutes kept out of the balance. Property tests: two logs that exchange events in
      any order agree on the item, and nothing about an unshared item is ever in what's sent.
-  2. **Syncing:** the private repo, one file per device, the check that it's private, Sync, and waiting
+  2. **Syncing** (built 2026-12-22, [journal](journal/2026-12-22-4-s2-part-2-syncing.md); works on real GitHub with Ryan's own key): the private repo, one file per device, the check that it's private, Sync, and waiting
      while offline. *Where your things are kept* names it.
   3. **The screens:** Share on an item's page, accepting one, names in History, and a quick start for
      each side, reusing W18's organization and message.

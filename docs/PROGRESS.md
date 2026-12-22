@@ -40,7 +40,8 @@ Then, in order:
 - **O15 built** (2026-12-22, [journal](journal/2026-12-20-17-o15-where-its-kept.md)): *Where your things are kept*, a page linked from the QuickStart and the footers. Merged (#159).
 - **W18 fix: a partner can publish** (2026-12-22, [journal](journal/2026-12-22-1-w18-members-can-write.md)): the invite step has the owner give members Write. Merged (#160).
 - **S2 shaped: private sharing with a partner** (2026-12-22, [journal](journal/2026-12-22-2-s2-plan.md)): ADR-0058 and ADR-0059, Accepted (#161).
-- **S2 part 1 built: what sharing means, in the core** (2026-12-22, [journal](journal/2026-12-22-3-s2-part-1-the-core.md)): `src/core/shared.ts`, nothing visible yet. In its PR on `s2-core`. **Next:** part 2, syncing, tried early on a real private repo with two keys ([S2](stories.md)). S1 comes after.
+- **S2 part 1 built: what sharing means, in the core** (2026-12-22, [journal](journal/2026-12-22-3-s2-part-1-the-core.md)): `src/core/shared.ts`, nothing visible yet. Merged (#162).
+- **S2 part 2 built: syncing through a private repo** (2026-12-22, [journal](journal/2026-12-22-4-s2-part-2-syncing.md)): a Sharing page at `#sharing`, not linked yet. On `s2-sync`, in its PR. Ryan tried it between two browsers on a real private repo and it works; a partner's own key is still to be seen. **Next:** part 3, the screens and quick starts ([S2](stories.md)). S1 comes after.
 - **UAT #17 built** (2026-12-20, `qs-photo-subject`, passed by Ryan, merged (#146), [journal](journal/2026-12-20-11-qs-photo-subject.md)): the QuickStart asks where an uploaded or found photo's subject is, with Skip.
 - **W11 used for real** (Ryan, 2026-12-20): a post published with a key, *"worked great"*. From it, **W17**, a post's details (its build and the post), built on `post-details`, passed by Ryan, in its PR with auto-merge on ([journal](journal/2026-12-20-12-post-details.md)).
 

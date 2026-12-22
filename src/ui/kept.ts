@@ -7,7 +7,7 @@ import { esc } from "./format";
 export const KEPT_NETWORK: readonly { readonly file: string; readonly what: string }[] = [
   {
     file: "src/shell/github.ts",
-    what: "<b>GitHub</b>, only if you've given this device a key for your public site: to publish a post you've previewed, to check the key when you add it, and to ask how a published post's build went.",
+    what: "<b>GitHub</b>, only if you've given this device a key for your public site: to publish a post you've previewed, to check the key when you add it, and to ask how a published post's build went. If you share items with someone, also the private repo you chose for that: it gets those items and what you do on them, and nothing else. Everyone who can open that repo can read them, and GitHub keeps a copy.",
   },
   {
     file: "src/shell/openverse.ts",

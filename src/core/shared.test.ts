@@ -49,6 +49,23 @@ describe("sharing an item (ADR-0059)", () => {
     expect(yes.items["dishes"]).toMatchObject({ category: "Chores", shared: true, lastDoneDay: DAYS[0], lastDoneBy: ryan });
   });
 
+  it("an item you already have is offered too, and nothing of theirs touches it until you say yes, or after you stop", () => {
+    const own = [added(0, "dishes", "My dishes", "Kitchen", "s")];
+    const theirs = [...ryans, done(5, "dishes", DAYS[3])];
+    const got = [...own, ...receive(own, outgoing(theirs, ryan))];
+    expect(reduce(got).sharedOffers).toMatchObject([{ itemId: "dishes", name: "Dishes", have: true }]);
+    expect(reduce(got).items["dishes"]).toEqual(reduce(own).items["dishes"]);
+    expect(reduce(got).sharedCheckins).toEqual([]);
+    const yes = [...got, share(6, "dishes", "Dishes", "s")];
+    expect(reduce(yes).sharedOffers).toEqual([]);
+    expect(reduce(yes).items["dishes"]).toMatchObject({ category: "Kitchen", shared: true, lastDoneDay: DAYS[3], lastDoneBy: ryan });
+    const stop: CycleEvent = { id: "s-stop", at: at(7), v: 1, kind: "item-unshared", itemId: "dishes" };
+    const rename: CycleEvent = { id: "r-8", at: at(8), v: 1, kind: "item-renamed", itemId: "dishes", name: "Later" };
+    const after = [...yes, stop, ...receive(yes, outgoing([...theirs, rename], ryan))];
+    expect(reduce(after).sharedOffers).toEqual([]);
+    expect(reduce(after).items["dishes"]).toMatchObject({ name: "My dishes", lastDoneDay: DAYS[3] });
+  });
+
   it("an offer taken back, by stopping or undoing it, is gone", () => {
     const stop: CycleEvent = { id: "r-stop", at: at(5), v: 1, kind: "item-unshared", itemId: "dishes" };
     for (const e of [stop, undo(5, "r-share-dishes")]) {

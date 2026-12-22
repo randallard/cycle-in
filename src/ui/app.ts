@@ -25,6 +25,10 @@ import { DEVICE_STEPS, JOIN_STEPS, POST_STEPS, QUICK_STARTS, SHARE_STEPS, SITE_S
 import { FIRST_SLOT, MAX_AUTHOR, cleanAuthor, inviteMessage, joinFrom, newSlot, parseOwner, parseSite, pagesUrl, postUrl, repoUrl, sameSite, siteOfPost, type Site, type SiteEntry } from "../core/site";
 import { guideHtml, whatNextHtml, type WhatNextPlace } from "./whatnext";
 import { keptHtml } from "./kept";
+import { lastDoneText, othersHtml, sharingHtml, whenDone } from "./sharing";
+import { outgoing, receive } from "../core/shared";
+import { deviceFile, sharedFileText, syncTrouble } from "../core/sharesync";
+import { RepoIsPublic, syncShared } from "../shell/sharesync";
 import { buildHtml, oneAtATimeHtml, photosKey, postDetailHtml, postsHtml, publishHtml, savedHtml, touched, unfinishedHtml, type PublishPhoto, type PublishUi } from "./publish";
 import { parseDraft, serializeDraft } from "../core/postdraft";
 import { samePost } from "../core/savedpost";
@@ -45,7 +49,7 @@ import { BACKUP_HOWS, BACKUP_PLANS, askForPlan, backedUp, backupDue, changeCount
 import { sendBackup } from "../shell/backup";
 import { canShareFiles, canShareText, copyText, shareFiles, shareText } from "../shell/share";
 import { keyFor, parseKey, parseStoredKeys, refusal, repoName, sameAddress, withKey, type SiteKey } from "../core/sitekey";
-import { GitHubRefused, checkKey, commitFiles, findBuild } from "../shell/github";
+import { GitHubRefused, checkKey, commitFiles, findBuild, isPrivate } from "../shell/github";
 import type { Build } from "../core/postbuild";
 import type { PublishWays } from "./publish";
 import type { KeyOpts } from "./sitekey";
@@ -175,6 +179,11 @@ const SITE_KEY = "cycle-in.site-key";
 /** How often a post's details ask GitHub about a build that's still going. */
 const BUILD_POLL_MS = 20_000;
 const BACKUP_PENDING_KEY = "cycle-in.backup-pending";
+/** Story S2 (ADR-0058): this device's name for its own file in the private repo. Not in the log, so a
+ * device restored from another's backup has a file of its own. */
+const DEVICE_KEY = "cycle-in.device";
+/** How long after a change to a shared item it's sent, so a few in a row go together. */
+const SYNC_AFTER_MS = 3_000;
 
 function readKey(key: string): string | undefined {
   try {
@@ -318,6 +327,14 @@ export async function startApp(
   let siteKeys: SiteKey[] = parseStoredKeys(readKey(SITE_KEY));
   /** Story O15: where the "where it's kept" page was opened from in this visit, and how far down. */
   let keptFrom: { url: string; scroll: number } | undefined;
+  /** Story S2: how syncing shared items is going, on this visit. */
+  const sync: { busy: boolean; again: boolean; timer?: number; at?: Date; trouble?: string; sent?: string | undefined; keyForm: { error: string; busy: boolean }; setupError: string } = {
+    busy: false,
+    again: false,
+    keyForm: { error: "", busy: false },
+    setupError: "",
+  };
+  const syncSeen = new Set<string>();
   const saveWhatNext = (next: WhatNextSettings): void => {
     whatNextSettings = next;
     writeKey(WHAT_NEXT_KEY, JSON.stringify(next));
@@ -347,7 +364,94 @@ export async function startApp(
     }
     state = reduce(events);
     render();
+    syncIfChanged();
     return written;
+  }
+
+  /** Story S2: this device's key to the private repo, if it has one and may keep one. */
+  function shareKey(): string | undefined {
+    const repo = state.sharing?.repo;
+    return repo !== undefined && movedTo === undefined && !sameAddress(location.href, repo) ? keyFor(siteKeys, repo) : undefined;
+  }
+
+  /** This device's file as it should be now; undefined when nothing was ever shared from it. */
+  function sharedFile(): string | undefined {
+    const me = state.sharing?.me;
+    const out = me !== undefined ? outgoing(events, me) : [];
+    return out.length > 0 ? sharedFileText(out) : undefined;
+  }
+
+  /** After something changed: a sync shortly, if it changed what the other person should hear. */
+  function syncIfChanged(): void {
+    if (shareKey() === undefined || sharedFile() === sync.sent) return;
+    window.clearTimeout(sync.timer);
+    sync.timer = window.setTimeout(() => void syncNow(), SYNC_AFTER_MS);
+  }
+
+  /** Redraw after a sync, unless that would take what's being typed. The next redraw shows it. */
+  function renderQuietly(): void {
+    const at = document.activeElement;
+    const fields = [...root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea")];
+    if (at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement || at instanceof HTMLSelectElement) return;
+    if (fields.some((f) => f.type !== "file" && f.value !== f.defaultValue)) return;
+    render();
+  }
+
+  /** Story S2 (ADR-0058): one sync at a time; asked for during one, another follows. */
+  async function syncNow(): Promise<void> {
+    const sharing = state.sharing;
+    const key = shareKey();
+    if (sharing === undefined || key === undefined) return;
+    if (sync.busy) {
+      sync.again = true;
+      return;
+    }
+    window.clearTimeout(sync.timer);
+    sync.busy = true;
+    if (location.hash === "#sharing") renderQuietly();
+    let device = readKey(DEVICE_KEY);
+    if (device === undefined) {
+      device = newId();
+      writeKey(DEVICE_KEY, device);
+    }
+    const before = events.length;
+    const heard = new Set(state.sharedCheckins.map((c) => c.id));
+    try {
+      let text: string | undefined;
+      await syncShared(
+        sharing.repo,
+        key,
+        deviceFile(device),
+        syncSeen,
+        async (facts) => {
+          for (const e of receive(events, facts)) {
+            await store.append(e);
+            events.push(e);
+          }
+          state = reduce(events);
+        },
+        () => (text = sharedFile())
+      );
+      sync.sent = text;
+      sync.at = new Date();
+      delete sync.trouble;
+    } catch (e: unknown) {
+      sync.trouble = syncTrouble(e instanceof RepoIsPublic ? "public" : e instanceof GitHubRefused ? e.status : 0, sharing.repo);
+    }
+    sync.busy = false;
+    // On the board a done item just leaves the list, so say who did it.
+    const did = state.sharedCheckins.filter((c) => c.done && !heard.has(c.id));
+    const last = did.at(-1);
+    const undoShowing = ui.undo !== undefined && ui.undo.status === ui.status;
+    if (last !== undefined && !ui.statusError && !undoShowing) {
+      ui.status = `${last.by.name} did ${state.items[last.itemId]?.name ?? "a shared item"}, ${whenDone(last, new Date())}.${did.length > 1 ? ` And ${String(did.length - 1)} more.` : ""}`;
+      ui.statusError = false;
+    }
+    if (events.length > before || location.hash === "#sharing") renderQuietly();
+    if (sync.again) {
+      sync.again = false;
+      void syncNow();
+    }
   }
 
   /** Opening an item's page is a visit (story C3, ADR-0022): record a start,
@@ -752,7 +856,7 @@ export async function startApp(
           <ul>${doneToday
             .map(
               (d) =>
-                `<li><a href="#item/${encodeURIComponent(d.itemId)}"><span class="name">${esc(d.name)}</span> <span class="mono">${d.minutes > 0 ? fmtMin(d.minutes) : "no time"} ›</span></a></li>`
+                `<li><a href="#item/${encodeURIComponent(d.itemId)}"><span class="name">${esc(d.name)}</span> <span class="mono">${d.minutes > 0 ? fmtMin(d.minutes) : state.items[d.itemId]?.lastDoneBy !== undefined ? `by ${esc(state.items[d.itemId]?.lastDoneBy?.name ?? "")}` : "no time"} ›</span></a></li>`
             )
             .join("")}</ul>
         </div>`
@@ -910,6 +1014,10 @@ export async function startApp(
     }
     if (location.hash === "#history") {
       renderHistory(now);
+      return;
+    }
+    if (location.hash === "#sharing") {
+      renderSharing(now);
       return;
     }
     if (location.hash === "#saved") {
@@ -1483,6 +1591,14 @@ export async function startApp(
       </form>`;
   }
 
+  /** Story S2: what the person you share this item with did on it. */
+  function othersPanel(itemId: string): string {
+    const theirs = state.sharedCheckins.filter((c) => c.itemId === itemId);
+    return theirs.length > 0
+      ? `<section class="panel" aria-labelledby="item-others"><header><h2 id="item-others">done by others</h2></header>${othersHtml(theirs, new Date())}</section>`
+      : "";
+  }
+
   function renderItemDetail(id: string): void {
     const item = state.items[id];
     const topBar = `
@@ -1530,6 +1646,7 @@ export async function startApp(
             ${esc(item.name)}
           </h2>
           <p class="detmeta">${sameName(item.name, item.category) && sub === "" ? "" : `${esc(item.category)}${sub} · `}${esc(cadenceLabel(item.cadence))} ${show}</p>
+          ${item.shared === true ? `<p class="detmeta">Shared${item.lastDoneDay !== undefined ? ` · ${esc(lastDoneText(item, state, new Date()))}` : ""}</p>` : ""}
           <div class="allverbs">
             ${doneControl(item)}
             <button class="do" data-action="start" data-item="${esc(item.id)}">Start</button>
@@ -1548,6 +1665,7 @@ export async function startApp(
         ${savedHtml(state.savedPosts.filter((p) => p.itemId === item.id))}
         ${postsHtml(state.posts.filter((p) => p.itemId === item.id), postSite, state.sites.length > 1)}
         ${stepsPanel(item)}
+        ${othersPanel(item.id)}
         <section class="panel">
           <header>
             <h2>logged time &amp; check-ins</h2>
@@ -2091,6 +2209,25 @@ export async function startApp(
   }
 
   /** Story W14: every saved post in one place, from the board. One opens in the form right here. */
+  /** Story S2 (ADR-0058, ADR-0059): the Sharing page. */
+  function renderSharing(now: Date): void {
+    histModel = undefined;
+    const repo = state.sharing?.repo;
+    root.innerHTML = sharingHtml(state, {
+      now,
+      dateStr: now.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }),
+      status: statusHtml(),
+      hasKey: shareKey() !== undefined,
+      same: repo !== undefined && sameAddress(location.href, repo),
+      keyForm: sync.keyForm,
+      setupError: sync.setupError,
+      syncing: sync.busy,
+      ...(sync.at !== undefined ? { synced: `at ${sync.at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` } : {}),
+      ...(sync.trouble !== undefined ? { trouble: sync.trouble } : {}),
+      categories: categoriesOf(state),
+    });
+  }
+
   function renderSaved(now: Date): void {
     histModel = undefined;
     const dateStr = now.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
@@ -2992,6 +3129,30 @@ export async function startApp(
       case "publish-commit":
         void publishWithKey();
         break;
+      case "share-sync":
+        void syncNow();
+        break;
+      case "share-stop":
+        if (itemId !== undefined) void dispatch({ kind: "item-unshared", itemId });
+        break;
+      case "share-no":
+        if (itemId !== undefined) void dispatch({ kind: "share-declined", itemId });
+        break;
+      case "sharekey-forget":
+      case "sharing-off": {
+        const repo = state.sharing?.repo;
+        if (repo === undefined) break;
+        window.clearTimeout(sync.timer);
+        siteKeys = withKey(siteKeys, repo);
+        if (siteKeys.length > 0) writeKey(SITE_KEY, JSON.stringify(siteKeys));
+        else dropKey(SITE_KEY);
+        delete sync.trouble;
+        delete sync.sent;
+        syncSeen.clear();
+        if (action === "sharing-off") void dispatch({ kind: "sharing-set" });
+        say("This device's key to the private repo is forgotten. Delete it on GitHub too.");
+        break;
+      }
       case "key-open":
         ui.keyForm = { error: "", busy: false };
         render();
@@ -3265,6 +3426,90 @@ export async function startApp(
       dropFiles(p);
       ui.publish = typeof preview === "string" ? { ...p, error: preview } : { ...p, stage: "preview", error: "", preview };
       render();
+      return;
+    }
+
+    if (kind === "sharing") {
+      // Story S2 (ADR-0058): the private repo, and who you are in it, into the log.
+      const repo = parseSite(str("repo"));
+      const name = cleanAuthor(str("name"));
+      sync.setupError =
+        repo === undefined ? "That isn't a GitHub repo's address. It looks like https://github.com/our-farm/our-shared-items."
+        : state.sites.some((x) => sameSite(x.site, repo)) ? "That's your public site. Shared items need a private repo of their own."
+        : name === undefined ? "Type your name, so they know who did what."
+        : "";
+      if (repo === undefined || name === undefined || sync.setupError !== "") {
+        render();
+        return;
+      }
+      // The same person as before, if sharing was on once: a new id would double what they've done.
+      const was = events.reduce<string | undefined>((id, x) => (x.kind === "sharing-set" ? (x.person ?? id) : id), undefined);
+      void dispatch({ kind: "sharing-set", repo: repoUrl(repo), person: was ?? newId(), name });
+      return;
+    }
+
+    if (kind === "sharekey") {
+      const repo = state.sharing?.repo;
+      if (repo === undefined || sync.keyForm.busy || sameAddress(location.href, repo)) return;
+      const k = parseKey(str("key"));
+      if (!k.ok) {
+        sync.keyForm = { error: k.error, busy: false };
+        render();
+        return;
+      }
+      sync.keyForm = { error: "", busy: true };
+      render();
+      void isPrivate(repo, k.key).then(
+        (ok) => {
+          sync.keyForm = { error: ok ? "" : syncTrouble("public", repo), busy: false };
+          if (ok) {
+            siteKeys = withKey(siteKeys, repo, k.key);
+            writeKey(SITE_KEY, JSON.stringify(siteKeys));
+          }
+          render();
+          if (ok) void syncNow();
+        },
+        (e: unknown) => {
+          sync.keyForm = { error: syncTrouble(e instanceof GitHubRefused ? e.status : 0, repo), busy: false };
+          render();
+        }
+      );
+      return;
+    }
+
+    if (kind === "share-item") {
+      const it = state.items[str("item")];
+      if (it === undefined || it.shared === true) return;
+      void dispatch({
+        kind: "item-shared",
+        itemId: it.id,
+        name: it.name,
+        cadence: it.cadence,
+        ...(it.lastDoneDay !== undefined && it.lastDoneBy === undefined ? { lastDoneDay: it.lastDoneDay } : {}),
+      });
+      return;
+    }
+
+    if (kind === "share-accept") {
+      const o = state.sharedOffers.find((x) => x.itemId === form.dataset["item"]);
+      if (o === undefined) return;
+      const has = state.items[o.itemId];
+      if (has !== undefined) {
+        // Already here, from a backup: it stays in its category, and takes what the other person has.
+        void dispatch(
+          ...(has.archived ? [{ kind: "item-unarchived" as const, itemId: o.itemId }] : []),
+          ...(has.name !== o.name ? [{ kind: "item-renamed" as const, itemId: o.itemId, name: o.name }] : []),
+          ...(JSON.stringify(has.cadence) !== JSON.stringify(o.cadence) ? [{ kind: "cadence-changed" as const, itemId: o.itemId, cadence: o.cadence }] : []),
+          { kind: "item-shared", itemId: o.itemId, name: o.name, cadence: o.cadence, ...(has.lastDoneDay !== undefined ? { lastDoneDay: has.lastDoneDay } : {}) }
+        );
+        return;
+      }
+      const category = str("category");
+      if (category === "") return;
+      void dispatch(
+        { kind: "item-added", item: { id: o.itemId, name: o.name, category, cadence: o.cadence } },
+        { kind: "item-shared", itemId: o.itemId, name: o.name, cadence: o.cadence }
+      );
       return;
     }
 
@@ -3734,7 +3979,13 @@ export async function startApp(
       if (movedTo !== undefined) render();
     },
   });
+  // Story S2: hear what others did on opening, on coming back to it, and once there's a connection.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") void syncNow();
+  });
+  window.addEventListener("online", () => void syncNow());
   await restorePublish();
+  void syncNow();
   // Story W18: a quick start left open picks up on the same step.
   const kept = parseGuide(readKey(GUIDE_KEY));
   if (kept !== undefined && ui.guide === undefined) ui.guide = { ...kept, error: "" };

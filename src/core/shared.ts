@@ -52,6 +52,8 @@ export interface SharedOffer {
   name: string;
   cadence: Cadence;
   lastDoneDay?: string;
+  /** You already have this item, from a backup of theirs or the other way round, but don't share it. */
+  have?: true;
 }
 
 const get = (v: unknown, key: string): unknown => (typeof v === "object" && v !== null ? Reflect.get(v, key) : undefined);
@@ -236,6 +238,7 @@ export function outgoing(events: readonly CycleEvent[], me: Person): SharedEvent
       case "category-labeled":
       case "category-renamed":
       case "site-set":
+      case "sharing-set":
       case "post-published":
       case "post-saved":
       case "post-deleted":
@@ -269,21 +272,27 @@ const later = (a: { at: string; id: string }, b: { at: string; id: string } | un
   b === undefined || a.at > b.at || (a.at === b.at && a.id > b.id);
 
 /** Fold what others said into the items, after your own events. `events` are live and in order.
- * An item takes the latest name and cadence of either person's, and the latest day anyone did it. */
+ * An item takes the latest name and cadence of either person's, and the latest day anyone did it, once
+ * you've shared it too: nobody changes an item of yours before you say yes, or after you stop. */
 export function foldShared(
   events: readonly CycleEvent[],
-  items: Record<string, ItemState>
+  items: Record<string, ItemState>,
+  me?: string
 ): { sharedCheckins: SharedCheckin[]; sharedOffers: SharedOffer[] } {
   const mine = new Set(events.map((e) => e.id));
   const named = new Map<string, { at: string; id: string }>();
   const timed = new Map<string, { at: string; id: string }>();
+  /** When you last said no to an item, or stopped sharing it. */
   const declined = new Map<string, string>();
+  const everShared = new Set<string>();
   const facts: SharedEvent[] = [];
   for (const e of events) {
     if (e.kind === "item-renamed") named.set(e.itemId, e);
     else if (e.kind === "cadence-changed") timed.set(e.itemId, e);
     else if (e.kind === "share-declined") declined.set(e.itemId, e.at);
     else if (e.kind === "item-shared" || e.kind === "item-unshared") {
+      if (e.kind === "item-shared") everShared.add(e.itemId);
+      else declined.set(e.itemId, e.at);
       const it = items[e.itemId];
       if (it !== undefined) {
         if (e.kind === "item-shared") it.shared = true;
@@ -305,7 +314,9 @@ export function foldShared(
   const offers = new Map<string, SharedOffer>();
   for (const { id, at, itemId, by, fact } of facts) {
     if (undone.has(`${by.id}|${id}`)) continue;
-    const it = items[itemId];
+    const has = items[itemId];
+    // Past what was shared, it isn't theirs to change.
+    const it = has?.shared === true || (everShared.has(itemId) && at <= (declined.get(itemId) ?? "")) ? has : undefined;
     const offer = offers.get(itemId);
     const did = (on: string): void => {
       if (it !== undefined && (it.lastDoneDay === undefined || on > it.lastDoneDay)) {
@@ -316,20 +327,20 @@ export function foldShared(
     };
     switch (fact.kind) {
       case "offer":
-        // On an item you have, only when it was last done is news; the name and cadence may be older.
-        if (it === undefined)
-          offers.set(itemId, { itemId, by, at, name: fact.name, cadence: fact.cadence, ...(fact.lastDoneDay !== undefined ? { lastDoneDay: fact.lastDoneDay } : {}) });
-        else if (fact.lastDoneDay !== undefined) did(fact.lastDoneDay);
+        if (by.id !== me && has?.shared !== true)
+          offers.set(itemId, { ...(has !== undefined ? { have: true as const } : {}), itemId, by, at, name: fact.name, cadence: fact.cadence, ...(fact.lastDoneDay !== undefined ? { lastDoneDay: fact.lastDoneDay } : {}) });
+        // On an item you share, only when it was last done is news; the name and cadence may be older.
+        if (it !== undefined && fact.lastDoneDay !== undefined) did(fact.lastDoneDay);
         break;
       case "stop":
         if (offer?.by.id === by.id) offers.delete(itemId);
         break;
       case "done":
-        checkins.set(`done|${by.id}|${id}`, { id, itemId, by, at, day: fact.day, done: true });
+        if (it !== undefined) checkins.set(`done|${by.id}|${id}`, { id, itemId, by, at, day: fact.day, done: true });
         did(fact.day);
         break;
       case "log":
-        checkins.set(`log|${by.id}|${fact.entryId}`, {
+        if (it !== undefined) checkins.set(`log|${by.id}|${fact.entryId}`, {
           id,
           itemId,
           by,
@@ -343,7 +354,7 @@ export function foldShared(
       case "fix": {
         const key = `log|${by.id}|${fact.entryId}`;
         const c = checkins.get(key);
-        if (c === undefined || c.itemId !== itemId) break;
+        if (it === undefined || c === undefined || c.itemId !== itemId) break;
         if (fact.day !== undefined) c.day = fact.day;
         if (fact.minutes !== undefined) c.minutes = fact.minutes;
         if (fact.notes !== undefined) c.notes = fact.notes;
@@ -364,10 +375,10 @@ export function foldShared(
     }
   }
   return {
-    sharedCheckins: [...checkins].filter(([k, c]) => !removed.has(k) && items[c.itemId] !== undefined).map(([, c]) => c),
+    sharedCheckins: [...checkins].filter(([k]) => !removed.has(k)).map(([, c]) => c),
     sharedOffers: [...offers.values()].filter((o) => {
       const no = declined.get(o.itemId);
-      return no === undefined || o.at > no; // offered again since
+      return no === undefined || o.at > no; // or offered again since
     }),
   };
 }

@@ -130,6 +130,9 @@ export type CycleEvent = EventBase &
     | { kind: "post-deleted"; postId: string }
     /** Story S2 (ADR-0059): this item is shared from now on. It keeps what the other person is first
      * told, as it was then. `lastDoneDay` is left out when accepting one, since they already know. */
+    /** Story S2 (ADR-0058): the private repo shared items go through, and who you are in it. The last
+     * wins; without a repo, sharing is off. */
+    | { kind: "sharing-set"; repo?: string; person?: string; name?: string }
     | { kind: "item-shared"; itemId: string; name: string; cadence: Cadence; lastDoneDay?: string }
     | { kind: "item-unshared"; itemId: string }
     /** No to an item someone shared. Accepting is an `item-added` with their item's id, and an
