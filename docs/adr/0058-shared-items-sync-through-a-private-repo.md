@@ -1,7 +1,7 @@
 # ADR-0058: Shared items sync through a private repo
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-22
-- Deciders: Ryan (story S2, "A private repo", from a menu, 2026-12-22); drafted by Claude
+- Deciders: Ryan (story S2, "A private repo", from a menu, 2026-12-22); drafted by Claude; accepted by Ryan 2026-12-22
 
 ## Context
 Story S2: two people, each with their own cycle-in, share some items without anything public. cycle-in

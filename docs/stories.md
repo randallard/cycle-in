@@ -1561,7 +1561,7 @@ see what's been done.*
      link: the chores, Done, and nothing else.
   4. **Afterwards.** When the stay ends, what you keep: their check-ins in your log, under their name.
 
-### S2. Share chores or items with your partner, privately: Shaped 2026-12-22, ADRs Proposed
+### S2. Share chores or items with your partner, privately: Accepted 2026-12-22, building part 1
 *As Ryan, I want my partner and me to share some chores or items in cycle-in, without posting them on
 a public site.*
 - Ryan, 2026-12-20: *"S2 maybe is sharing chores or items with my partner without having to post them

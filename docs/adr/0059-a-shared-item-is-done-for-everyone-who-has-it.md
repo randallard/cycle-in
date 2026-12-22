@@ -1,9 +1,9 @@
 # ADR-0059: A shared item is done for everyone who has it
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-22
 - Deciders: Ryan (story S2: "Item by item", "Done for both, with a name", "Only when it was last
   done", "Who, when, minutes and notes", "Either of you, for both", "They accept it", from menus,
-  2026-12-22); drafted by Claude
+  2026-12-22); drafted by Claude; accepted by Ryan 2026-12-22
 
 ## Context
 ADR-0058 says how shared items travel. This says what sharing one means.

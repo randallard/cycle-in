@@ -39,7 +39,7 @@ Then, in order:
 - **Saved posts keep their site** (2026-12-20, [journal](journal/2026-12-20-16-w20-saved-posts-keep-their-site.md)): W20's gap closed. Merged (#157).
 - **O15 built** (2026-12-22, [journal](journal/2026-12-20-17-o15-where-its-kept.md)): *Where your things are kept*, a page linked from the QuickStart and the footers. Merged (#159).
 - **W18 fix: a partner can publish** (2026-12-22, [journal](journal/2026-12-22-1-w18-members-can-write.md)): the invite step has the owner give members Write. Passed by Ryan, in its PR on `w18-write-access`.
-- **S2 shaped: private sharing with a partner** (2026-12-22, [journal](journal/2026-12-22-2-s2-plan.md)): ADR-0058 and ADR-0059 are Proposed, waiting for Ryan. **Next:** once accepted, build part 1 of the plan in [S2](stories.md). S1 comes after.
+- **S2 shaped: private sharing with a partner** (2026-12-22, [journal](journal/2026-12-22-2-s2-plan.md)): ADR-0058 and ADR-0059, Accepted. **Next:** build part 1 of the plan in [S2](stories.md). S1 comes after.
 - **UAT #17 built** (2026-12-20, `qs-photo-subject`, passed by Ryan, merged (#146), [journal](journal/2026-12-20-11-qs-photo-subject.md)): the QuickStart asks where an uploaded or found photo's subject is, with Skip.
 - **W11 used for real** (Ryan, 2026-12-20): a post published with a key, *"worked great"*. From it, **W17**, a post's details (its build and the post), built on `post-details`, passed by Ryan, in its PR with auto-merge on ([journal](journal/2026-12-20-12-post-details.md)).
 
