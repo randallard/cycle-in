@@ -1561,7 +1561,7 @@ see what's been done.*
      link: the chores, Done, and nothing else.
   4. **Afterwards.** When the stay ends, what you keep: their check-ins in your log, under their name.
 
-### S2. Share chores or items with your partner, privately: Proposed 2026-12-20, an idea to shape
+### S2. Share chores or items with your partner, privately: Accepted 2026-12-22, building part 1
 *As Ryan, I want my partner and me to share some chores or items in cycle-in, without posting them on
 a public site.*
 - Ryan, 2026-12-20: *"S2 maybe is sharing chores or items with my partner without having to post them
@@ -1574,6 +1574,18 @@ a public site.*
   which is Epic H), and whose name is on each check-in.
 - **Must keep O15's promise:** whatever leaves the device for a partner is only what was chosen to
   share, and the page says where it goes.
+- **The plan, shaped 2026-12-22** ([ADR-0058](adr/0058-shared-items-sync-through-a-private-repo.md),
+  [ADR-0059](adr/0059-a-shared-item-is-done-for-everyone-who-has-it.md)), in three parts, each its
+  own PR:
+  1. **What sharing means, in the core:** the shared events, whose check-in is whose, done for both, and
+     other people's minutes kept out of the balance. Property tests: two logs that exchange events in
+     any order agree on the item, and nothing about an unshared item is ever in what's sent.
+  2. **Syncing:** the private repo, one file per device, the check that it's private, Sync, and waiting
+     while offline. *Where your things are kept* names it.
+  3. **The screens:** Share on an item's page, accepting one, names in History, and a quick start for
+     each side, reusing W18's organization and message.
+- **To try early in part 2:** one real private repo with two keys, since the tests' GitHub is a
+  stand-in and hid W18's write-access gap.
 
 ## Epic H: beyond a static site, hosted or an app
 Ryan, 2026-12-16: *"maybe add 'reminders that push when phone is locked' to future iteration - maybe a
