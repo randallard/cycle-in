@@ -2,7 +2,7 @@ import { parseBundle, serializeBundle } from "../core/bundle";
 import { parseBvConfig } from "../core/bvimport";
 import type { CycleEvent } from "../core/events";
 import { reduce } from "../core/reduce";
-import { isPeriod, minutesByCategory, minutesByCategoryTree } from "../core/rollup";
+import { isPeriod } from "../core/rollup";
 import { GENERAL, ancestors, byTopLevel, categoryName, childrenOf, currentName, matchCategory, withUnder, type CategoryLabel } from "../core/categories";
 import { entriesToMove, moveItem } from "../core/move";
 import type { SelectionEntry } from "../core/select";
@@ -65,7 +65,8 @@ import { SEARCH_START, quickstartHtml, subjectActions } from "./quickstart";
 import { CENTRE, subjectAt } from "../core/backdrop";
 import type { BgSearch } from "./quickstart";
 import { oftenText, catColor, checkinHtml, esc, fmtClock, fmtDay, fmtMin, sameName, wasHtml, daysText, fmtTimeOfDay, howtoHtml } from "./format";
-import { TIME_PERIODS, boardTopHtml, dayBarHtml, doneTimeHtml, yourTimeHtml } from "./board";
+import { TIME_PERIODS, boardTopHtml, dayBarHtml, doneTimeHtml, minutesText, yourTimeHtml } from "./board";
+import { arrangeHtml, categoryTimeHtml, logCategoryHtml } from "./category";
 import { addItemHtml, changeOftenHtml, entryPreview, formCategory } from "./itemform";
 import type { HistKind, HistoryModel } from "./history";
 import type { Backdrop } from "./backdrop";
@@ -171,6 +172,8 @@ interface UiState {
   shareCat?: string;
   /** The category last added to, offered again for the next item until you go somewhere else. */
   addedTo?: string;
+  /** The category whose name, place and kind are being changed. */
+  arrangeCat?: string;
   /** Story S1: the category being handed over. */
   handCat?: string;
   /** Story W15: clearing the old address's copy was asked for, and waits for a yes. */
@@ -603,23 +606,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
   function arrangeForm(cat: string, cats: readonly string[]): string {
     const info = state.categories.byName[cat] ?? {};
     const below = new Set(cats.filter((c) => ancestors(state.categories, c).includes(cat)));
-    const parents = cats.filter((c) => c !== cat && !below.has(c));
-    const opt = (value: string, text: string, selected: boolean): string =>
-      `<option value="${esc(value)}"${selected ? " selected" : ""}>${esc(text)}</option>`;
-    return `
-      <form class="inline-form arrange" data-form="arrange" data-cat="${esc(cat)}" aria-label="Arrange ${esc(cat)}">
-        <label>Label <select name="label">
-          ${opt("", "none", info.label === undefined)}
-          ${opt("skill", "skill: something I practise", info.label === "skill")}
-          ${opt("effort", "effort: something I work on", info.label === "effort")}
-        </select></label>
-        <label>Put under <select name="parent">
-          ${opt("", "nothing (top level)", info.parent === undefined)}
-          ${parents.map((c) => opt(c, c, info.parent === c)).join("")}
-        </select></label>
-        <label>Name <input type="text" name="name" maxlength="${String(MAX_CATEGORY)}" value="${esc(cat)}" required /></label>
-        <button class="do" type="submit">Save</button>
-      </form>`;
+    return arrangeHtml(cat, info, cats.filter((c) => c !== cat && !below.has(c)));
   }
 
   function focusCategory(): string | undefined {
@@ -760,7 +747,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
           : e.reason === "held"
             ? "held here until you release it"
             : oftenText(it.cadence);
-    return `${of !== undefined ? `${of}, ` : ""}${says}`;
+    return of !== undefined ? `${of}, ${says}` : says.charAt(0).toUpperCase() + says.slice(1);
   }
 
   const lateFirst = (all: readonly SelectionEntry[]): SelectionEntry[] => [...all.filter((e) => e.orange), ...all.filter((e) => !e.orange)];
@@ -812,100 +799,65 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
     return e.reason === "held" || e.reason === "overdue" || e.reason === "due-soon" || e.reason === "due-timed";
   }
 
-  /** A category's page: its time, what's due in it, and how it's arranged. */
-  function panelFor(
-    cat: string,
-    entries: SelectionEntry[],
-    cats: readonly string[],
-    now: Date
-  ): string {
-    // Story B2: totals include everything under this category.
-    const tree = (p: Period): number => minutesByCategoryTree(state.logEntries, state.categories, p, now)[cat] ?? 0;
-    const day = tree("day");
-    const week = tree("week");
-    const month = tree("month");
+  /** A category's page: what's due in it first, as on the board; what's changed once in a while is asked for. */
+  function panelFor(cat: string, entries: SelectionEntry[], cats: readonly string[], now: Date): string {
     const info = state.categories.byName[cat];
-    const kids = childrenOf(state.categories, cat);
-    const labelChip = info?.label !== undefined ? `<span class="chip kind">${info.label}</span>` : "";
-    const under =
-      info?.parent !== undefined
-        ? `<small class="under">under <a href="#focus/${encodeURIComponent(info.parent)}">${esc(info.parent)}</a></small>`
-        : "";
-    const ownDay = minutesByCategory(state.logEntries, "day", now)[cat] ?? 0;
-    const includes =
-      kids.length > 0
-        ? `<p class="includes">Includes ${kids.map((k) => `<a href="#focus/${encodeURIComponent(k)}">${esc(k)}</a>`).join(", ")}. ${esc(cat)} on its own: ${fmtMin(ownDay)} today.</p>`
-        : "";
-    const arrange = arrangeForm(cat, cats);
+    const color = catColor(cat, cats);
     const rows = [...lateFirst(entries.filter(isFirst)), ...entries.filter((e) => !isFirst(e))]
-      .map((e) => {
-        const subCat =
-          e.item.subCategory !== undefined ? `, ${e.item.subCategory}` : "";
-        return isFirst(e) ? itemRow(e, firstText(e), true) : itemRow(e, `${oftenText(e.item.cadence)}${subCat}`);
-      })
+      .map((e) => (isFirst(e) ? itemRow(e, firstText(e), true) : itemRow(e, [oftenText(e.item.cadence), e.item.category !== cat ? e.item.category : undefined, e.item.subCategory].filter((x) => x !== undefined).join(", "))))
       .join("");
-    const list =
-      rows !== ""
-        ? `<ul class="items">${rows}</ul>`
-        : `<p class="empty" style="color:var(--ink-3); font-size:0.78rem; margin:0.6rem 0 0.4rem">Caught up here for now.</p>`;
-    // Story T6: on the focus page, today's done items stay, linked, so their time is a tap away.
-    const doneToday = doneOnDay(state, cat, dayKey(now));
-    const doneList =
-      doneToday.length > 0
-        ? `
-        <div class="donetoday">
-          <h3 class="micro">Done today</h3>
-          <ul>${doneToday
-            .map(
-              (d) =>
-                `<li><a href="#item/${encodeURIComponent(d.itemId)}"><span class="name">${esc(d.name)}</span> <span class="mono">${d.minutes > 0 ? fmtMin(d.minutes) : state.items[d.itemId]?.lastDoneBy !== undefined ? `by ${esc(state.items[d.itemId]?.lastDoneBy?.name ?? "")}` : "no time"} ›</span></a></li>`
-            )
-            .join("")}</ul>
-        </div>`
-        : "";
-    // Story B6 (ADR-0062): off the board till its day, so this is where to find it.
-    const later = itemsIn(cat).filter((i) => !i.held && !isItsDay(i, now));
-    const otherDays =
-      later.length > 0
-        ? `
-        <div class="donetoday otherdays">
-          <h3 class="micro">On other days</h3>
-          <ul>${later.map((i) => `<li><a href="#item/${encodeURIComponent(i.id)}"><span class="name">${esc(i.name)}</span> <span class="mono">${esc(daysText(i.cadence))} ›</span></a></li>`).join("")}</ul>
-        </div>`
-        : "";
-    const logForm =
-      ui.logPanelCat === cat
-        ? `
-        <form class="inline-form" data-form="panel-log" data-cat="${esc(cat)}">
-          <label>minutes <input type="number" name="minutes" min="1" max="1440" required /></label>
-          <label>sub-category <input type="text" name="subCategory" maxlength="60" /></label>
-          <label>note <input type="text" name="notes" maxlength="200" /></label>
-          <label>tags <input type="text" name="tags" maxlength="120" placeholder="comma, separated" /></label>
-          <button class="do" type="submit">Save log</button>
-          <button class="do" type="button" data-action="close-forms">Cancel</button>
-        </form>`
-        : `<p class="paneltools"><button class="do" data-action="open-panel-log" data-cat="${esc(cat)}">Log time…</button></p>`;
+    // Story T6: today's done items stay, linked, so their time is a tap away. Story B6 (ADR-0062): and what's
+    // off the board till its day, so this is where to find it.
+    const quiet = (title: string, kind: string, all: readonly { id: string; name: string; says: string }[]): string =>
+      all.length === 0
+        ? ""
+        : `
+          <div class="quiet ${kind}"><h3>${title}</h3>
+            <ul>${all.map((x) => `<li><a href="#item/${encodeURIComponent(x.id)}"><span class="name">${esc(x.name)}</span><span class="says">${esc(x.says)}</span></a></li>`).join("")}</ul></div>`;
+    // As on the board, what's in a category under this one is here too.
+    const within = [...withUnder(state.categories, cat)];
+    const all = within.flatMap(itemsIn);
+    const done = within.flatMap((c) => doneOnDay(state, c, dayKey(now))).map((d) => {
+      const by = state.items[d.itemId]?.lastDoneBy?.name;
+      return { id: d.itemId, name: d.name, says: d.minutes > 0 ? minutesText(d.minutes) : by !== undefined ? `by ${by}` : "no time" };
+    });
+    const other = all.filter((i) => !i.held && !isItsDay(i, now)).map((i) => ({ id: i.id, name: i.name, says: daysText(i.cadence) }));
     return `
-      <section class="panel" style="border-top-color:${catColor(cat, cats)}">
+      <section class="category" style="--c:${color}" aria-labelledby="category-name">
         <header>
-          <span class="dot" style="background:${catColor(cat, cats)}"></span>
-          <h2>${esc(cat)}</h2>
-          ${labelChip}${under}${sharedCategory(cat) !== undefined ? `<span class="chip kind">shared</span>` : ""}
+          <h2 id="category-name"><span class="dot" style="background:${color}"></span>${esc(cat)}</h2>
+          ${info?.label !== undefined ? `<span class="chip kind">${info.label}</span>` : ""}${sharedCategory(cat) !== undefined ? `<span class="chip kind">shared</span>` : ""}
+          ${info?.parent !== undefined ? `<p class="under">part of <a href="#focus/${encodeURIComponent(info.parent)}">${esc(info.parent)}</a></p>` : ""}
         </header>
-        <ul class="stats mono" aria-label="${esc(cat)} minutes">
-          <li><span class="v">${fmtMin(day)}</span><span class="k micro">today</span></li>
-          <li><span class="v">${fmtMin(week)}</span><span class="k micro">week</span></li>
-          <li><span class="v">${fmtMin(month)}</span><span class="k micro">month</span></li>
-        </ul>
-        ${includes}
-        ${list}
-        ${laterHtml(itemsIn(cat), now)}
-        ${doneList}
-        ${otherDays}
-        ${logForm}
-        ${shareCategoryHtml(cat) + handOver(cat)}
-        ${arrange}
+        ${categoryTimeHtml(state, cat, cats, now)}
+        <div class="sheet">
+          ${rows !== "" ? `<ul class="items">${rows}</ul>` : `<p class="caught-up">${all.length > 0 ? "You're caught up here." : `Nothing in ${esc(cat)} yet.`}</p>`}
+          ${laterHtml(all, now)}
+          ${quiet("Done today", "donetoday", done)}
+          ${quiet("On other days", "otherdays", other)}
+        </div>
+        ${
+          ui.logPanelCat === cat
+            ? `<div class="sheet opened">${logCategoryHtml(cat)}</div>`
+            : `<p class="acts"><button class="do" data-action="open-add">Add to ${esc(cat)}</button><button class="do" data-action="open-panel-log" data-cat="${esc(cat)}">Log time…</button></p>`
+        }
+        ${categoryMore(cat, cats)}
       </section>`;
+  }
+
+  /** What's done to a category once in a while: sharing it, handing it over, and what it's called. */
+  function categoryMore(cat: string, cats: readonly string[]): string {
+    const open = ui.arrangeCat === cat ? arrangeForm(cat, cats) : ui.shareCat === cat ? shareAskHtml(cat) : ui.handCat === cat ? handOver(cat) : "";
+    if (open !== "") return `<div class="sheet opened">${open}</div>`;
+    const c = esc(cat);
+    const share =
+      state.sharing === undefined
+        ? `<a class="do" href="#sharing">Share this category…</a>`
+        : sharedCategory(cat) !== undefined
+          ? `<button class="do" data-action="category-unshare" data-cat="${c}">Stop sharing this category</button>`
+          : `<button class="do" data-action="category-share-ask" data-cat="${c}">Share this category…</button>`;
+    const hand = listOf(cat, Object.values(state.items)).items.length > 0 ? `<button class="do" data-action="hand-open" data-cat="${c}">Hand over this list…</button>` : "";
+    return `<p class="acts seldom"><button class="do" data-action="arrange-open" data-cat="${c}">Name and place…</button>${share}${hand}</p>`;
   }
 
   const sharedCategory = (cat: string) => state.sharedCategories.find((g) => g.category === cat);
@@ -916,18 +868,11 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
   /** Story S1 (ADR-0061): giving someone a copy of this category's items. */
   function handOver(cat: string): string {
     const list = listOf(cat, Object.values(state.items));
-    if (list.items.length === 0) return "";
-    return ui.handCat === cat
-      ? handOverHtml(list, handoverMessage(appBase(), list), canShareText())
-      : `<p class="paneltools"><button class="do" data-action="hand-open" data-cat="${esc(cat)}">Hand over this list…</button></p>`;
+    return list.items.length > 0 ? handOverHtml(list, handoverMessage(appBase(), list), canShareText()) : "";
   }
 
   /** Story S3 (ADR-0060): sharing a whole category, on its page, saying first what would go. */
-  function shareCategoryHtml(cat: string): string {
-    if (state.sharing === undefined) return `<p class="paneltools"><a class="do" href="#sharing">Share this category…</a></p>`;
-    if (sharedCategory(cat) !== undefined)
-      return `<p class="paneltools"><button class="do" data-action="category-unshare" data-cat="${esc(cat)}">Stop sharing this category</button></p>`;
-    if (ui.shareCat !== cat) return `<p class="paneltools"><button class="do" data-action="category-share-ask" data-cat="${esc(cat)}">Share this category…</button></p>`;
+  function shareAskHtml(cat: string): string {
     const names = itemsIn(cat).map((i) => i.name);
     const hows = itemsIn(cat).filter((i) => i.howto !== undefined && i.shared !== true);
     const under = childrenOf(state.categories, cat);
@@ -1145,7 +1090,8 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
     const focus = focusCategory();
     const cats = categoriesOf(state);
     // On a category's page, everything due in it; on the board, the first ones, with a way to the rest.
-    const every = selectOptions(state, now, { maxOptions: 500 }, focus).filter((e) => e.reason !== "early");
+    const inFocus = focus !== undefined ? withUnder(state.categories, focus) : undefined;
+    const every = selectOptions(state, now, { maxOptions: 500 }).filter((e) => e.reason !== "early" && (inFocus === undefined || inFocus.has(e.item.category)));
     const selection = focus !== undefined || ui.showAll === true ? every : selectOptions(state, now, {}).filter((e) => e.reason !== "early");
     const anyItems = Object.values(state.items).some((it) => !it.archived);
 
@@ -1170,7 +1116,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
             ? `
         ${
           focus !== undefined
-            ? `<div class="panels">${panelFor(focus, selection, cats, now)}</div>${focusHistory(focus, cats, now)}`
+            ? `${panelFor(focus, selection, cats, now)}${focusHistory(focus, cats, now)}`
             : `<div class="daycols"><div class="day-list">${dayHtml(selection, every.length - selection.length, cats, now)}</div>${yourTimeHtml(state, cats, ui.timePeriod ?? "day", now)}</div>`
         }`
             : `${movedTo === undefined ? firstRun() : ""}${ui.whatNextOpen ? "" : boardCard}`
@@ -3271,6 +3217,18 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
       case "publish-commit":
         void publishWithKey();
         break;
+      case "arrange-open":
+        if (target.dataset["cat"] !== undefined) ui.arrangeCat = target.dataset["cat"];
+        delete ui.shareCat;
+        delete ui.handCat;
+        render();
+        root.querySelector<HTMLElement>('form[data-form="arrange"] [name="name"]')?.focus();
+        break;
+      case "arrange-close":
+        delete ui.arrangeCat;
+        render();
+        root.querySelector<HTMLElement>('[data-action="arrange-open"]')?.focus();
+        break;
       case "hand-open":
         if (target.dataset["cat"] !== undefined) ui.handCat = target.dataset["cat"];
         delete ui.shareCat;
@@ -3957,7 +3915,11 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
       if (parent !== info.parent)
         out.push({ kind: "category-placed", category: cat, ...(parent !== undefined ? { parent } : {}) });
       if (name !== cat) out.push({ kind: "category-renamed", from: cat, to: name });
-      if (out.length === 0) return;
+      delete ui.arrangeCat;
+      if (out.length === 0) {
+        render();
+        return;
+      }
       const merging = name !== cat && categoriesOf(state).includes(name);
       ui.status = merging ? `${cat} is now part of ${name}` : `saved ${name}`;
       ui.statusError = false;
@@ -4248,6 +4210,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
     delete ui.removeDoneAsk;
     delete ui.shareCat;
     delete ui.handCat;
+    delete ui.arrangeCat;
     delete ui.addedTo;
     delete ui.floats;
     delete ui.showAll;

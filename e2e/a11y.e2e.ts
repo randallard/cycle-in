@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { partOf } from "./partof";
+import { nameAndPlace } from "./arrange";
 
 // The QuickStart (O1) opens an empty cycle-in on its welcome. These tests start from the board.
 test.beforeEach(async ({ page }) => {
@@ -114,9 +115,9 @@ test("a category's focus page, labeled an effort with another under it", async (
   await page.goto("./");
   await addItem(page, "Scales");
   await page.goto("./#focus/music");
-  const arrange = page.getByRole("form", { name: "Arrange music" });
-  await arrange.getByLabel("Label").selectOption("effort");
+  const arrange = await nameAndPlace(page);
+  await arrange.getByRole("radio", { name: /effort/i }).check();
   await arrange.getByRole("button", { name: "Save" }).click();
-  await expect(page.locator("section.panel header .chip.kind")).toHaveText("effort");
+  await expect(page.locator(".category > header .chip.kind")).toHaveText("effort");
   await expectNoViolations(page);
 });

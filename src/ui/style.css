@@ -82,7 +82,6 @@ button { font: inherit; }
 .balance .head p { margin: 0; color: var(--ink-2); font-size: 0.85rem; }
 .dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; flex: none; }
 /* ── panels ───────────────────────────────────────────────────────────── */
-.panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0.75rem; margin-top: 1.25rem; }
 .panel {
   background: var(--panel); border: 1px solid var(--line); border-radius: 0.75rem;
   padding: 1rem 1rem 0.75rem; border-top: 3px solid var(--line); min-width: 0;
@@ -93,10 +92,6 @@ button { font: inherit; }
 .panel h2 { font-size: 0.95rem; font-weight: 700; margin: 0; overflow-wrap: anywhere; }
 .panel > header a { margin-left: auto; font-size: 0.72rem; color: var(--ink-3); text-decoration: none; white-space: nowrap; }
 .panel > header a:hover, .panel > header a:focus-visible { color: var(--ink); text-decoration: underline; }
-.stats { display: flex; gap: 1.1rem; margin: 0.6rem 0 0.4rem; padding: 0; list-style: none; }
-.stats li { display: grid; }
-.stats .v { font-size: 0.9rem; font-weight: 600; }
-.stats .k { font-size: 0.62rem; }
 
 .items { list-style: none; margin: 0.4rem 0 0; padding: 0; }
 .chip {
@@ -140,8 +135,6 @@ button.more:hover, button.more:focus-visible { border-color: var(--line); color:
 }
 .inline-form input[type="number"] { width: 5rem; }
 
-.panel .paneltools { margin: 0.5rem 0 0.25rem; }
-.panel .paneltools button { font-size: 0.72rem; }
 
 /* ── planning ─────────────────────────────────────────────────────────── */
 
@@ -332,11 +325,7 @@ footer.page a { color: inherit; text-decoration: underline; }
 .tablewrap td .tags { display: flex; gap: 0.3rem; flex-wrap: wrap; }
 
 /* Story B2: a category's label, its parent, and what it includes. */
-.panel header .under { color: var(--ink-3); font-size: 0.72rem; }
-.panel .includes { color: var(--ink-3); font-size: 0.78rem; margin: 0.3rem 0; }
 /* UAT finding 31: a visited link was the browser's purple on a dark panel. */
-.panel .under a, .panel .includes a { color: inherit; text-underline-offset: 2px; }
-.panel .arrange { margin-top: 0.8rem; border-top: 1px solid var(--line); padding-top: 0.6rem; }
 
 /* ── a photo behind the app (story M1, ADR-0031, ADR-0032) ────────────── */
 /* No photo, or style "none": html has no data-bg and none of this applies. */
@@ -616,16 +605,6 @@ button.do.primary { border-color: #1f62b8; background: #1f62b8; color: #fff; }
   }
 }
 
-/* Story T6: the focus page's "Done today" list. */
-.donetoday { margin: 0.6rem 0 0.4rem; }
-.donetoday h3 { margin: 0 0 0.3rem; color: var(--ink-3); }
-.donetoday ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.15rem; }
-.donetoday li { border-top: 1px solid var(--line); font-size: 0.85rem; }
-.donetoday li a { display: flex; justify-content: space-between; gap: 0.75rem; align-items: baseline; padding: 0.6rem 0; min-height: 2.75rem; box-sizing: border-box;
-  color: var(--ink); text-decoration: none; }
-.donetoday li a .name { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 0.2em; }
-.donetoday li a:hover .name, .donetoday li a:focus-visible .name { text-decoration-color: currentColor; }
-.donetoday .mono { color: var(--ink-3); font-size: 0.78rem; white-space: nowrap; }
 
 /* Ryan's phone run (UAT finding 12): each History row says what happened, first, with the time of
    day. On a computer that's its own column; on a phone each row stacks: what happened · when, with
@@ -859,3 +838,31 @@ html[data-bg="frost"] .floats .status { border: 0; padding: 0; background: none;
 .done-time { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-top: 0.5rem; }
 .done-time .do { min-height: 2.5rem; font-size: 0.9rem; }
 .done-time input { width: 6rem; min-height: 2.5rem; font: inherit; font-size: 1rem; padding: 0.3rem 0.6rem; color: var(--ink); background: var(--panel); border: 1px solid var(--ink-3); border-radius: 0.4rem; }
+
+/* A category's page: the board's rows, its own time in one line, and what's seldom changed out of the way. */
+.category { display: grid; gap: 1rem; margin-top: 1rem; }
+.category > header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; }
+.category > header h2 { display: flex; align-items: center; gap: 0.6rem; margin: 0; font-size: 1.35rem; line-height: 1.25; overflow-wrap: anywhere; }
+.category > header .under { flex-basis: 100%; margin: 0; color: var(--ink-2); font-size: 0.95rem; }
+.category > header .under a { color: var(--ink); }
+.cat-time { display: flex; flex-wrap: wrap; gap: 0.5rem 1.75rem; margin: 0; }
+.cat-time div { display: grid; }
+.cat-time dt { color: var(--ink-2); font-size: 0.85rem; }
+.cat-time dd { margin: 0; font-weight: 600; }
+.category .includes { display: grid; margin: 0; }
+.category .includes .leg + .leg { border-top: 1px solid var(--line); }
+.quiet { border-top: 1px solid var(--line); padding: 0.75rem 0; }
+.quiet h3 { margin: 0; font-size: 0.9rem; font-weight: 600; color: var(--ink-2); }
+.quiet ul { list-style: none; margin: 0; padding: 0; }
+.quiet a { display: flex; gap: 1rem; align-items: center; min-height: 2.5rem; color: inherit; text-decoration: none; }
+.quiet a:is(:hover, :focus-visible) .name { text-decoration: underline; }
+.quiet .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.quiet .says { color: var(--ink-2); font-size: 0.9rem; }
+.acts { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0; }
+.acts .do { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1rem; font-size: 0.95rem; font-weight: 600; line-height: 1.2; color: var(--ink); background: var(--panel-2); border: 1px solid var(--ink-3); border-radius: 0.5rem; text-decoration: none; }
+.acts .do.primary { background: #1f62b8; border-color: #1f62b8; color: #fff; }
+.acts.seldom .do { min-height: 2.5rem; font-weight: 400; font-size: 0.9rem; border-color: var(--line); }
+.sheet.opened { padding: 1rem; }
+.itemform select { width: 100%; min-height: 2.75rem; padding: 0.5rem 0.7rem; font: inherit; font-size: 1rem; color: var(--ink); background: var(--panel-2); border: 1px solid var(--ink-3); border-radius: 0.5rem; }
+html[data-bg="frost"] .category > :is(header, .cat-time, .includes, .acts) { background: color-mix(in srgb, var(--panel) var(--frost-alpha), transparent); -webkit-backdrop-filter: blur(3px) var(--frost-shift); backdrop-filter: blur(3px) var(--frost-shift); border: 1px solid var(--line); border-radius: 0.75rem; padding: 0.6rem 0.9rem; }
+@media (min-width: 56rem) { .category { max-width: 44rem; } }

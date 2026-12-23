@@ -123,18 +123,18 @@ test("what's typed right after a Done is kept when its tick ends", async ({ page
 });
 
 // Story T6, from Ryan's phone run (UAT finding 6): once an item is done it leaves the focus page's
-// list ("Caught up here for now"), so the focus page keeps a "Done today" list, linked to each item.
+// list , so the focus page keeps a "Done today" list, linked to each item.
 test("the focus page keeps today's done items, linked, with their time", async ({ page }) => {
   await page.goto("./");
   await add(page, "Walk the puppy", "farm");
   await add(page, "Feed the chickens", "farm");
   await page.goto("./#focus/farm");
-  const panel = page.locator('section.panel:has(h2:text-is("farm"))');
+  const panel = page.locator(".category");
   await expect(panel.locator(".donetoday")).toHaveCount(0);
   await panel.locator("li.item", { hasText: "Walk the puppy" }).getByRole("button", { name: "Done", exact: true }).click();
   const done = panel.locator(".donetoday");
   await expect(done.getByRole("heading", { name: "Done today" })).toBeVisible();
-  await expect(done.getByRole("listitem")).toHaveText([/Walk the puppy\s+5m ›/]);
+  await expect(done.getByRole("listitem")).toHaveText([/Walk the puppy\s*5 min/]);
   // Still on the list: the one not done.
   await expect(panel.locator("li.item", { hasText: "Feed the chickens" })).toBeVisible();
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
