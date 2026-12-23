@@ -211,6 +211,8 @@ const BACKUP_PENDING_KEY = "cycle-in.backup-pending";
 const DEVICE_KEY = "cycle-in.device";
 /** The private repo a link asked to share through, until it's set up, so going to GitHub can't lose it. */
 const JOINING_KEY = "cycle-in.sharing-join";
+/** This device joined by someone's link, so it isn't asked to invite anyone. */
+const JOINED_KEY = "cycle-in.sharing-joined";
 /** How long after a change to a shared item it's sent, so a few in a row go together. */
 const SYNC_AFTER_MS = 3_000;
 
@@ -342,7 +344,7 @@ export async function startApp(
   /** Story O15: where the "where it's kept" page was opened from in this visit, and how far down. */
   let keptFrom: { url: string; scroll: number } | undefined;
   /** Story S2: how syncing shared items is going, on this visit. */
-  const sync: { busy: boolean; again: boolean; timer?: number; at?: Date; trouble?: string; sent?: string | undefined; keyForm: { error: string; busy: boolean }; setupError: string } = {
+  const sync: { busy: boolean; again: boolean; timer?: number; at?: Date; trouble?: string; waiting?: boolean; sent?: string | undefined; keyForm: { error: string; busy: boolean }; setupError: string } = {
     busy: false,
     again: false,
     keyForm: { error: "", busy: false },
@@ -466,7 +468,9 @@ export async function startApp(
       sync.sent = text;
       sync.at = new Date();
       delete sync.trouble;
+      delete sync.waiting;
     } catch (e: unknown) {
+      sync.waiting = e instanceof GitHubRefused && (e.status === 403 || e.status === 404);
       sync.trouble = syncTrouble(e instanceof RepoIsPublic ? "public" : e instanceof GitHubRefused ? e.status : 0, sharing.repo);
     }
     sync.busy = false;
@@ -986,18 +990,17 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
 
   // ── render ───────────────────────────────────────────────────────────────
 
-  /** What's folded open on the board, which a redraw on the same page keeps open. */
-  const FOLDS = [".more-menu", ".later"] as const;
+  /** What's folded open, which a redraw of the same page keeps open: a sync can finish while it's being read.
+   * Known by its class, or by what it says. */
+  const foldName = (d: HTMLDetailsElement): string => (d.className !== "" ? d.className : (d.querySelector("summary")?.textContent ?? ""));
   let drawnAt: string | undefined;
 
   function render(): void {
-    const open = drawnAt === location.hash ? FOLDS.filter((f) => root.querySelector<HTMLDetailsElement>(f)?.open === true) : [];
+    const folds = (): HTMLDetailsElement[] => [...root.querySelectorAll("details")];
+    const open = new Set(drawnAt === location.hash ? folds().filter((d) => d.open).map(foldName) : []);
     draw();
     drawnAt = location.hash;
-    for (const f of open) {
-      const d = root.querySelector<HTMLDetailsElement>(f);
-      if (d !== null) d.open = true;
-    }
+    for (const d of folds()) if (open.has(foldName(d))) d.open = true;
     for (const f of root.querySelectorAll<HTMLFormElement>("form.itemform")) previewEntry(f);
     hintShared();
   }
@@ -1037,7 +1040,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
     if (isHandover(location.hash)) {
       // Story S1 (ADR-0061): over everything too, since it may be the first thing they see of cycle-in.
       histModel = undefined;
-      root.innerHTML = handedHtml(listFrom(location.hash), new Set(Object.keys(state.items)), now.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }));
+      root.innerHTML = handedHtml(listFrom(location.hash), new Set(Object.keys(state.items)));
       return;
     }
     if (location.hash === "#kept") {
@@ -1637,6 +1640,13 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
       ...(o.howto !== undefined && o.howto !== has.howto ? [{ kind: "item-howto" as const, itemId: o.itemId, text: o.howto }] : []),
       { kind: "item-shared", itemId: o.itemId, name: o.name, cadence: o.cadence, ...(o.howto === undefined && has.howto !== undefined ? { howto: has.howto } : {}), ...(has.lastDoneDay !== undefined ? { lastDoneDay: has.lastDoneDay } : {}) },
     ];
+  }
+
+  /** This device's key is in, so the link that brought someone here has done its work. */
+  function joinedNow(): void {
+    if (readKey(JOINING_KEY) === undefined) return;
+    writeKey(JOINED_KEY, "1");
+    dropKey(JOINING_KEY);
   }
 
   /** Story S2 (ADR-0059): from now on, this item is shared. */
@@ -2287,8 +2297,9 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
     const asking = ui.shareAsk !== undefined ? state.items[ui.shareAsk] : undefined;
     root.innerHTML = sharingHtml(state, {
       now,
-      dateStr: now.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }),
       status: statusHtml(),
+      joined: readKey(JOINED_KEY) !== undefined,
+      waiting: sync.waiting === true,
       hasKey: shareKey() !== undefined,
       same: repo !== undefined && sameAddress(location.href, repo),
       keyForm: sync.keyForm,
@@ -3390,9 +3401,14 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
         if (siteKeys.length > 0) writeKey(SITE_KEY, JSON.stringify(siteKeys));
         else dropKey(SITE_KEY);
         delete sync.trouble;
+        delete sync.waiting;
         delete sync.sent;
         syncSeen.clear();
-        if (action === "sharing-off") void dispatch({ kind: "sharing-set" });
+        if (action === "sharing-off") {
+          dropKey(JOINING_KEY);
+          dropKey(JOINED_KEY);
+          void dispatch({ kind: "sharing-set" });
+        }
         say("This device's key to the private repo is forgotten. Delete it on GitHub too.");
         break;
       }
@@ -3688,7 +3704,6 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
       }
       // The same person as before, if sharing was on once: a new id would double what they've done.
       const was = events.reduce<string | undefined>((id, x) => (x.kind === "sharing-set" ? (x.person ?? id) : id), undefined);
-      dropKey(JOINING_KEY);
       void dispatch({ kind: "sharing-set", repo: repoUrl(repo), person: was ?? newId(), name });
       return;
     }
@@ -3709,6 +3724,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
           sync.keyForm = { error: ok ? "" : syncTrouble("public", repo), busy: false };
           if (ok) {
             siteKeys = withKey(siteKeys, repo, k.key);
+            joinedNow();
             writeKey(SITE_KEY, JSON.stringify(siteKeys));
           }
           render();
@@ -3720,8 +3736,10 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
           const waits = status === 403 || status === 404;
           if (waits) {
             siteKeys = withKey(siteKeys, repo, k.key);
+            joinedNow();
             writeKey(SITE_KEY, JSON.stringify(siteKeys));
             sync.trouble = syncTrouble(status, repo);
+            sync.waiting = true;
           }
           sync.keyForm = { error: waits ? "" : syncTrouble(status, repo), busy: false };
           render();

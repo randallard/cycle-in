@@ -720,11 +720,7 @@ button.do.primary { border-color: #1f62b8; background: #1f62b8; color: #fff; }
 .kept .kept-list li { margin: 0.35rem 0; }
 
 /* Story S2: the Sharing page. Links read as its text does, over a photo too; the item list is tappable. */
-.sharing .panel a:not(.do) { color: inherit; text-decoration: underline; }
-.sharing summary { cursor: pointer; }
-.sharing summary h2 { display: inline; font-size: 1rem; }
 .sharing .pub-steps a.do { padding: 0.4rem 0.8rem; }
-.sharing select { display: block; width: 100%; min-height: 2.75rem; padding: 0.4rem 0.6rem; font: inherit; }
 .others { list-style: none; margin: 0; padding: 0; }
 .others li { padding: 0.5rem 0; border-top: 1px solid var(--line); }
 .others li:first-child { border-top: 0; }
@@ -748,7 +744,7 @@ button.do.primary { border-color: #1f62b8; background: #1f62b8; color: #fff; }
 .itemform legend small { font-weight: 400; color: var(--ink-2); font-size: 0.85rem; }
 .itemform p { margin: 0; color: var(--ink-2); font-size: 0.9rem; }
 .itemform label:not(.pick) { display: grid; gap: 0.4rem; color: var(--ink); font-size: 0.95rem; }
-.itemform input:is([type="text"], [type="date"], [type="time"], [type="number"]) {
+.itemform input:is([type="text"], [type="url"], [type="password"], [type="date"], [type="time"], [type="number"]) {
   width: 100%; min-height: 2.75rem; padding: 0.55rem 0.75rem; font: inherit; font-size: 1rem; font-weight: 400; color: var(--ink);
   background: var(--panel-2); border: 1px solid var(--ink-3); border-radius: 0.5rem;
 }
@@ -920,3 +916,43 @@ html[data-bg="frost"] .floats .status { border: 0; padding: 0; background: none;
 .itemform select { width: 100%; min-height: 2.75rem; padding: 0.5rem 0.7rem; font: inherit; font-size: 1rem; color: var(--ink); background: var(--panel-2); border: 1px solid var(--ink-3); border-radius: 0.5rem; }
 html[data-bg="frost"] .category > :is(header, .cat-time, .includes, .acts) { background: color-mix(in srgb, var(--panel) var(--frost-alpha), transparent); -webkit-backdrop-filter: blur(3px) var(--frost-shift); backdrop-filter: blur(3px) var(--frost-shift); border: 1px solid var(--line); border-radius: 0.75rem; padding: 0.6rem 0.9rem; }
 @media (min-width: 56rem) { .category { max-width: 44rem; } }
+
+/* Sharing (the design pass): a step at a time while it's set up, then what's new before what's kept. */
+.stack { display: grid; gap: 1rem; margin-top: 1rem; max-width: 44rem; }
+.stack h2, .sharing .opened > h2 { margin: 0 0 0.6rem; font-size: 1.15rem; line-height: 1.3; text-wrap: balance; }
+.stack h3 { margin: 1.25rem 0 0.4rem; font-size: 0.95rem; }
+.stack .opened > p { margin: 0 0 0.9rem; color: var(--ink-2); }
+.stack .opened > p b { color: var(--ink); }
+.stack .stage { margin: 0 0 0.15rem; font-size: 0.9rem; }
+.stack a:not(.do) { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.stack .pub-steps { margin: 0 0 1.25rem; }
+.stack .pub-steps a.do { min-height: 2.75rem; margin-top: 0.4rem; width: fit-content; display: flex; border-color: var(--ink-3); }
+.stack .pub-steps p, .plain { color: var(--ink-2); font-size: 0.9rem; }
+.stack summary { cursor: pointer; min-height: 2rem; }
+.plain { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.35rem; }
+.fold > summary { padding: 0.8rem 0; }
+.fold > summary h2 { display: inline; margin: 0; font-size: 1rem; }
+.fold[open] { padding-bottom: 1rem; }
+.fold > p { color: var(--ink-2); margin: 0 0 0.8rem; }
+.synced { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.synced p { margin: 0; color: var(--ink-2); font-size: 0.95rem; }
+.synced .do { min-height: 2.5rem; padding: 0 0.9rem; font-size: 0.9rem; border-color: var(--ink-3); }
+.trouble p { margin: 0 !important; color: var(--ink) !important; }
+.trouble { border-left: 4px solid var(--overdue); }
+.offer + .offer { border-top: 1px solid var(--line); padding-top: 1rem; margin-top: 1rem; }
+.offer ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.5rem; }
+.offer p { color: var(--ink); font-size: 1rem; }
+.mine { list-style: none; margin: 0 0 1rem; padding: 0; }
+.mine li { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0; border-top: 1px solid var(--line); }
+.mine li:first-child { border-top: 0; }
+.mine .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mine small { display: block; color: var(--ink-2); font-size: 0.85rem; }
+.mine .do { min-height: 2.5rem; padding: 0 0.8rem; font-size: 0.85rem; }
+html[data-bg="frost"] .synced { background: color-mix(in srgb, var(--panel) var(--frost-alpha), transparent); -webkit-backdrop-filter: blur(3px) var(--frost-shift); backdrop-filter: blur(3px) var(--frost-shift); border: 1px solid var(--line); border-radius: 0.75rem; padding: 0.6rem 0.9rem; }
+.stack .pub-steps details { margin-top: 0.6rem; }
+.stack .pub-steps details summary { color: var(--ink-2); font-size: 0.9rem; }
+.waiting p { margin: 0 0 0.9rem; }
+.waiting .pub-actions { margin-bottom: 0.9rem; }
+.waiting details p { color: var(--ink-2); margin: 0.5rem 0 0; }
+.stack .opened > .after { margin: 1.1rem 0 0; font-size: 0.9rem; }
+.sharing .form-actions a.do { justify-content: center; min-height: 2.75rem; padding: 0.6rem 1.1rem; font-size: 1rem; }
