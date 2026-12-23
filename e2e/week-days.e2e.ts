@@ -2,6 +2,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { partOf } from "./partof";
 
 async function noViolations(page: Page): Promise<void> {
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
@@ -16,20 +17,21 @@ test("plants on Saturday or Sunday: chosen when adding, off the board till then,
   await page.goto("./");
   await page.getByRole("button", { name: "Add item…" }).click();
   const form = page.locator('form[data-form="add"]');
-  const days = form.getByRole("group", { name: "on (weekly)" });
+  const days = form.getByRole("group", { name: /On certain days/ });
   await expect(days).toBeHidden();
   await form.locator('input[name="name"]').fill("Water the plants");
-  await form.locator('input[name="category"]').fill("House");
-  await form.locator('select[name="kind"]').selectOption("weekly");
+  await partOf(form, "House");
+  await form.locator('[name="kind"][value="weekly"]').check();
   await expect(days).toBeVisible();
   await expect(days.locator(".which")).toBeHidden();
-  await days.getByLabel("Sat").check();
-  await days.getByLabel("Sun").check();
-  await expect(days.locator(".which select")).toHaveValue("any");
+  await days.getByLabel("Saturday").check();
+  await days.getByLabel("Sunday").check();
+  await expect(days.getByRole("radio", { name: "Either day" })).toBeChecked();
+  await expect(form.locator(".preview")).toContainText("Saturday or Sunday");
   await expect(days.locator(".straddle")).toBeHidden();
-  await days.getByLabel("Mon").check();
+  await days.getByLabel("Monday").check();
   await expect(days.locator(".straddle")).toBeVisible();
-  await days.getByLabel("Mon").uncheck();
+  await days.getByLabel("Monday").uncheck();
   await noViolations(page);
   await form.locator('button[type="submit"]').click();
   const row = page.locator("li.item").filter({ hasText: "Water the plants" });
@@ -43,7 +45,7 @@ test("plants on Saturday or Sunday: chosen when adding, off the board till then,
 
   await page.clock.setSystemTime(new Date("2026-12-26T09:00:00"));
   await page.reload();
-  await expect(row.first()).toContainText("weekly · Sat or Sun");
+  await expect(row.first()).toContainText("Saturday or Sunday");
   await row.first().getByRole("button", { name: "Done", exact: true }).click();
   // Saved once it's off the list; a reload before then could beat it.
   await expect(row).toHaveCount(0);
@@ -56,12 +58,12 @@ test("plants on Saturday or Sunday: chosen when adding, off the board till then,
 
   // Changed later: the form holds what it has, and every one of them is a choice.
   await row.first().getByRole("link", { name: "Water the plants" }).click();
-  await page.getByRole("button", { name: "Change cadence…" }).click();
+  await page.getByRole("button", { name: "Change how often…" }).click();
   const change = page.locator('form[data-form="cadence"]');
-  await expect(change.getByLabel("Sat")).toBeChecked();
-  await expect(change.getByLabel("Fri")).not.toBeChecked();
-  await change.locator(".which select").selectOption("every");
+  await expect(change.getByLabel("Saturday")).toBeChecked();
+  await expect(change.getByLabel("Friday")).not.toBeChecked();
+  await change.getByRole("radio", { name: "Both days" }).check();
   await noViolations(page);
   await change.locator('button[type="submit"]').click();
-  await expect(page.locator(".detail")).toContainText("weekly · Sat and Sun");
+  await expect(page.locator(".detail")).toContainText("Every Saturday and Sunday");
 });

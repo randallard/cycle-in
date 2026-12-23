@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { partOf } from "./partof";
 
 const photo = (key: string): string => fileURLToPath(new URL(`../public/backgrounds/${key}.jpg`, import.meta.url));
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
@@ -111,7 +112,7 @@ function contrastOf(a: number[], b: number[]): number {
 async function addItem(page: Page, name: string): Promise<void> {
   await page.getByRole("button", { name: "Add item…" }).click();
   await page.locator('form[data-form="add"] input[name="name"]').fill(name);
-  await page.locator('form[data-form="add"] input[name="category"]').fill("music");
+  await partOf(page.locator('form[data-form="add"]'), "music");
   await page.locator('form[data-form="add"] button[type="submit"]').click();
   await expect(page.getByRole("link", { name })).toBeVisible();
 }
@@ -376,7 +377,7 @@ async function addItemQuick(page: Page, name: string): Promise<void> {
   await page.getByRole("button", { name: "Add item…" }).click();
   const form = page.locator('form[data-form="add"]');
   await form.locator('input[name="name"]').fill(name);
-  await form.locator('input[name="category"]').fill("home");
+  await partOf(form, "home");
   await form.locator('button[type="submit"]').click();
   await expect(page.getByRole("link", { name })).toBeVisible();
 }

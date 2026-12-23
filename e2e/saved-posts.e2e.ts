@@ -3,6 +3,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Browser, Page, TestInfo } from "@playwright/test";
+import { partOf } from "./partof";
 
 const pub = (page: Page) => page.locator("section.publish");
 const saved = (page: Page) => page.getByRole("region", { name: "saved posts" });
@@ -38,7 +39,7 @@ async function device(browser: Browser, info: TestInfo): Promise<Page> {
 async function addItem(page: Page, name: string): Promise<void> {
   await page.getByRole("button", { name: "Add item…" }).click();
   await page.locator('form[data-form="add"] input[name="name"]').fill(name);
-  await page.locator('form[data-form="add"] input[name="category"]').fill("Music");
+  await partOf(page.locator('form[data-form="add"]'), "Music");
   await page.locator('form[data-form="add"] button[type="submit"]').click();
   await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
 }

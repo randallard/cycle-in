@@ -3,6 +3,7 @@
 // opens every view with a field, at a phone's size with touch, and checks each visible field.
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { partOf } from "./partof";
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -30,13 +31,13 @@ test("no field is small enough to make a phone zoom in", async ({ page }) => {
   small.push(...(await smallFields(page, "add form")));
   const form = page.locator('form[data-form="add"]');
   await form.locator('input[name="name"]').fill("Walk the puppy");
-  await form.locator('input[name="category"]').fill("farm");
+  await partOf(form, "farm");
   await form.locator('button[type="submit"]').click();
 
   await page.getByRole("link", { name: "Walk the puppy" }).click();
   await page.getByRole("button", { name: "Log time…" }).first().click();
   small.push(...(await smallFields(page, "log time")));
-  await page.getByRole("button", { name: "Change cadence…" }).click();
+  await page.getByRole("button", { name: "Change how often…" }).click();
   small.push(...(await smallFields(page, "cadence")));
   await page.getByRole("button", { name: "Change category…" }).click();
   small.push(...(await smallFields(page, "category")));
@@ -62,7 +63,7 @@ test("History's filters fit a phone's width, with a long category name", async (
   await page.getByRole("button", { name: "Add item…" }).click();
   const form = page.locator('form[data-form="add"]');
   await form.locator('input[name="name"]').fill("Take Beatrice around the property");
-  await form.locator('input[name="category"]').fill("Take Beatrice around the property");
+  await partOf(form, "Take Beatrice around the property");
   await form.locator('button[type="submit"]').click();
   await page.goto("./#history");
   const show = page.locator("#hist-focus");

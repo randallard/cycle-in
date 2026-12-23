@@ -7,7 +7,7 @@ import { checkinShows } from "../core/checkin";
 import type { ItemChange, ItemRow } from "../core/itemlog";
 import { foldedEntryIds } from "../core/itemlog";
 import type { LogEntryState, State } from "../core/types";
-import { cadenceLabel, catColor, checkinHtml, esc, fmtDay, fmtMin, fmtTimeOfDay, sameName, wasHtml } from "./format";
+import { oftenText, catColor, checkinHtml, esc, fmtDay, fmtMin, fmtTimeOfDay, sameName, wasHtml } from "./format";
 
 /** Story T4: which rows History's list shows. */
 export type HistKind = "all" | "time" | "items";
@@ -491,7 +491,7 @@ export function changeDetail(c: ItemChange): string {
     case "moved":
       return `from ${c.from}`;
     case "cadence":
-      return `${cadenceLabel(c.from)} → ${cadenceLabel(c.to)}`;
+      return `${oftenText(c.from)} → ${oftenText(c.to)}`;
     case "added":
     case "done":
     case "archived":

@@ -4,6 +4,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { partOf } from "./partof";
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -21,14 +22,14 @@ async function add(page: Page, name: string, kind: string, due?: string, lead?: 
   await page.getByRole("button", { name: "Add item…" }).click();
   const form = page.locator('form[data-form="add"]');
   await form.locator('input[name="name"]').fill(name);
-  await form.locator('input[name="category"]').fill("home");
-  await form.locator('select[name="kind"]').selectOption(kind);
+  await partOf(form, "home");
+  await form.locator(`[name="kind"][value="${kind}"]`).check();
   if (due !== undefined) await form.locator('input[name="due"]').fill(due);
   if (lead !== undefined) await form.locator('input[name="lead"]').fill(lead);
   await form.locator('button[type="submit"]').click();
 }
 
-test("dated one-offs lead the board, overdue first, and a repeating item can't take a date", async ({ page }) => {
+test("dated one-offs lead the board, overdue first, and a repeating item isn't asked for a date", async ({ page }) => {
   await page.goto("./");
   await add(page, "Water the plants", "daily");
   await add(page, "Renew licence", "one-off", dayFromToday(20));
@@ -47,16 +48,21 @@ test("dated one-offs lead the board, overdue first, and a repeating item can't t
   // Twenty days out is an ordinary one-off for now, without a due chip.
   await expect(page.getByText("due tomorrow")).toHaveCount(1);
 
-  // A due date on a daily item is refused, and the form stays open.
+  // A due date is only asked for something done once; one typed before changing to daily doesn't count.
   await page.getByRole("button", { name: "Add item…" }).click();
   const form = page.locator('form[data-form="add"]');
   await form.locator('input[name="name"]').fill("Stretch");
-  await form.locator('input[name="category"]').fill("health");
+  await partOf(form, "health");
+  await expect(form.locator('input[name="due"]')).toBeHidden();
+  await form.getByRole("radio", { name: "Once" }).check();
+  await expect(form.getByLabel("Put it on top this many days before")).toBeHidden();
   await form.locator('input[name="due"]').fill(dayFromToday(2));
+  await expect(form.getByLabel("Put it on top this many days before")).toBeVisible();
+  await expect(form.locator(".preview")).toContainText("Once, by");
+  await form.getByRole("radio", { name: "Daily" }).check();
+  await expect(form.locator(".preview")).toContainText("Every day");
   await form.locator('button[type="submit"]').click();
-  await expect(page.getByText("a due date is only for a one-off")).toBeVisible();
-  await expect(form).toBeVisible();
-  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.locator("li.item").filter({ hasText: "Stretch" })).toContainText("Every day");
 
   // Done clears it.
   await cards.first().getByRole("button", { name: "Done" }).click();
