@@ -87,7 +87,7 @@ test("a plain Done after Start logs the time since it, and the button shows a ti
   await page.goto("./");
   await add(page, "Take Beatrice around", "farm");
   await page.getByRole("link", { name: "Take Beatrice around" }).click();
-  await expect(page.locator(".detail .micro")).toHaveText("Item");
+  await expect(page.locator(".item-detail .detname")).toContainText("Take Beatrice around");
   await page.getByRole("button", { name: "Start", exact: true }).click();
   await page.clock.fastForward("35:00");
   await page.getByRole("button", { name: "Done", exact: true }).click();
@@ -114,7 +114,7 @@ test("what's typed right after a Done is kept when its tick ends", async ({ page
   await page.getByRole("link", { name: "Take Beatrice around" }).click();
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await expect(page.getByRole("button", { name: "Done ✓", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Add check-in…" }).click();
+  await page.getByRole("button", { name: "Log time…" }).click();
   const note = page.locator('form[data-form="checkin"] input[name="notes"]');
   await note.fill("she found the creek");
   await page.clock.fastForward(2000);

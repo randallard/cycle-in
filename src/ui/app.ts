@@ -12,7 +12,7 @@ import type { CadenceRefusal, CadenceResult } from "../core/cadence";
 import { MAX_LEAD_DAYS, cadenceFrom, isItsDay, isUpcoming } from "../core/cadence";
 import type { DueStatus } from "../core/due";
 import { MAX_DONE_MINUTES, doneOnDay, minutesLogged, plainDoneMinutes, sinceStartMinutes, undoDone } from "../core/donetime";
-import { doneEventIds, itemHistory } from "../core/itemlog";
+import { doneEventIds, itemHistory, type ItemRow } from "../core/itemlog";
 import type { Visit } from "../core/visits";
 import { deriveVisits, visitedToday } from "../core/visits";
 import type { Period } from "../core/rollup";
@@ -67,7 +67,7 @@ import type { BgSearch } from "./quickstart";
 import { oftenText, catColor, checkinHtml, esc, fmtClock, fmtDay, fmtMin, sameName, wasHtml, daysText, fmtTimeOfDay, howtoHtml } from "./format";
 import { TIME_PERIODS, boardTopHtml, dayBarHtml, doneTimeHtml, minutesText, yourTimeHtml } from "./board";
 import { arrangeHtml, categoryTimeHtml, logCategoryHtml } from "./category";
-import { addItemHtml, changeOftenHtml, entryPreview, formCategory } from "./itemform";
+import { addItemHtml, changeOftenHtml, entryPreview, formCategory, partOfHtml } from "./itemform";
 import type { HistKind, HistoryModel } from "./history";
 import type { Backdrop } from "./backdrop";
 import { chartSvg, entriesHtml, historyHtml, historyModel, tooltipHtml } from "./history";
@@ -105,9 +105,11 @@ interface UiState {
   checkinItem?: string;
   /** Story T5: the Done (its event id) whose History row asks "Remove this Done?". */
   removeDoneAsk?: string;
-  /** Story T5 (ADR-0047): the Entries gear menu, and Remove a Done chosen from it. */
+  /** Story T5 (ADR-0047): the Entries gear menu; ADR-0070: Fix entries chosen from it, and the row
+   * (`rowKey` in history.ts: an entry id or a Done's event id) whose edit box is open. */
   histMenu?: boolean;
-  histRemoving?: boolean;
+  histFixing?: boolean;
+  histEdit?: string;
   /** Story W12: choosing what to post about, from the same gear. */
   histPosting?: boolean;
   /** Story W13: another post was asked for while one is unfinished. */
@@ -209,6 +211,8 @@ const BACKUP_PENDING_KEY = "cycle-in.backup-pending";
 const DEVICE_KEY = "cycle-in.device";
 /** The private repo a link asked to share through, until it's set up, so going to GitHub can't lose it. */
 const JOINING_KEY = "cycle-in.sharing-join";
+/** This device joined by someone's link, so it isn't asked to invite anyone. */
+const JOINED_KEY = "cycle-in.sharing-joined";
 /** How long after a change to a shared item it's sent, so a few in a row go together. */
 const SYNC_AFTER_MS = 3_000;
 
@@ -340,7 +344,7 @@ export async function startApp(
   /** Story O15: where the "where it's kept" page was opened from in this visit, and how far down. */
   let keptFrom: { url: string; scroll: number } | undefined;
   /** Story S2: how syncing shared items is going, on this visit. */
-  const sync: { busy: boolean; again: boolean; timer?: number; at?: Date; trouble?: string; sent?: string | undefined; keyForm: { error: string; busy: boolean }; setupError: string } = {
+  const sync: { busy: boolean; again: boolean; timer?: number; at?: Date; trouble?: string; waiting?: boolean; sent?: string | undefined; keyForm: { error: string; busy: boolean }; setupError: string } = {
     busy: false,
     again: false,
     keyForm: { error: "", busy: false },
@@ -464,7 +468,9 @@ export async function startApp(
       sync.sent = text;
       sync.at = new Date();
       delete sync.trouble;
+      delete sync.waiting;
     } catch (e: unknown) {
+      sync.waiting = e instanceof GitHubRefused && (e.status === 403 || e.status === 404);
       sync.trouble = syncTrouble(e instanceof RepoIsPublic ? "public" : e instanceof GitHubRefused ? e.status : 0, sharing.repo);
     }
     sync.busy = false;
@@ -898,9 +904,12 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
 
   /** The gear's choices, on whichever list is showing. */
   function histWith(model: HistoryModel): HistoryModel {
-    if (ui.removeDoneAsk !== undefined) model.confirmRemove = ui.removeDoneAsk;
     if (ui.histMenu === true) model.menuOpen = true;
-    if (ui.histRemoving === true) model.removing = true;
+    if (ui.histFixing === true) {
+      model.fixing = true;
+      const form = ui.histEdit !== undefined ? histEditForm(ui.histEdit) : "";
+      if (ui.histEdit !== undefined && form !== "") model.editing = { row: ui.histEdit, form };
+    }
     if (ui.histPosting === true) model.posting = true;
     const form = fromSaved() ? "" : publishPanel();
     if (form !== "") model.writing = { row: (ui.publishAsk ?? ui.publish)?.row ?? "", form };
@@ -981,18 +990,17 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
 
   // ── render ───────────────────────────────────────────────────────────────
 
-  /** What's folded open on the board, which a redraw on the same page keeps open. */
-  const FOLDS = [".more-menu", ".later"] as const;
+  /** What's folded open, which a redraw of the same page keeps open: a sync can finish while it's being read.
+   * Known by its class, or by what it says. */
+  const foldName = (d: HTMLDetailsElement): string => (d.className !== "" ? d.className : (d.querySelector("summary")?.textContent ?? ""));
   let drawnAt: string | undefined;
 
   function render(): void {
-    const open = drawnAt === location.hash ? FOLDS.filter((f) => root.querySelector<HTMLDetailsElement>(f)?.open === true) : [];
+    const folds = (): HTMLDetailsElement[] => [...root.querySelectorAll("details")];
+    const open = new Set(drawnAt === location.hash ? folds().filter((d) => d.open).map(foldName) : []);
     draw();
     drawnAt = location.hash;
-    for (const f of open) {
-      const d = root.querySelector<HTMLDetailsElement>(f);
-      if (d !== null) d.open = true;
-    }
+    for (const d of folds()) if (open.has(foldName(d))) d.open = true;
     for (const f of root.querySelectorAll<HTMLFormElement>("form.itemform")) previewEntry(f);
     hintShared();
   }
@@ -1032,7 +1040,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
     if (isHandover(location.hash)) {
       // Story S1 (ADR-0061): over everything too, since it may be the first thing they see of cycle-in.
       histModel = undefined;
-      root.innerHTML = handedHtml(listFrom(location.hash), new Set(Object.keys(state.items)), now.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }));
+      root.innerHTML = handedHtml(listFrom(location.hash), new Set(Object.keys(state.items)));
       return;
     }
     if (location.hash === "#kept") {
@@ -1383,13 +1391,13 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
         const coords = stepCoords(s);
         const ctl = on
           ? `<span class="chip step">current</span>`
-          : `<button class="do" data-action="set-step" data-item="${esc(item.id)}" data-node="${esc(s.nodeId)}">go here</button>`;
+          : `<button class="do" data-action="set-step" data-item="${esc(item.id)}" data-node="${esc(s.nodeId)}">Go here</button>`;
         // Story C2: one step at a time can be the one Start opens on a loop.
         const looping = item.loop?.nodeId === s.nodeId;
         const loopCtl = looping
           ? `<span class="chip step">⟲ looping</span>`
           : `<button class="do" data-action="open-loop" data-item="${esc(item.id)}" data-node="${esc(s.nodeId)}"
-              aria-label="loop this step: ${esc(s.title)}">loop this</button>`;
+              aria-label="loop this step: ${esc(s.title)}">Loop this</button>`;
         const form =
           ui.loopForm?.itemId === item.id && ui.loopForm.nodeId === s.nodeId ? loopForm(item, s) : "";
         return `
@@ -1418,7 +1426,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
         : "";
     return `
       <section class="panel steps">
-        <header><h2>steps</h2><span class="sub">${where}</span></header>
+        <header><h2>Steps</h2><span class="sub">${where}</span></header>
         <ol class="detsteps">${rows}</ol>
         <p class="paneltools">${advance}${loopTools}</p>
       </section>`;
@@ -1451,7 +1459,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
         const to = v.end === undefined ? from : hm(v.end);
         const when = to === from ? from : `${from}–${to}`;
         const how = v.opened ? ` <span class="chip">opened</span>` : "";
-        return `<li><span class="when mono">${esc(dayKey(new Date(v.start)))}</span> <span class="what">${esc(when)}</span>${how}</li>`;
+        return `<li><span class="when">${esc(fmtDay(dayKey(new Date(v.start))))}</span> <span class="what">${esc(when)}</span>${how}</li>`;
       })
       .join("");
     return `<ul class="detlog visits">${rows}</ul>`;
@@ -1477,19 +1485,19 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
       const amount = entryAmount(l);
       const what = `<span class="what">${checkinHtml(checkinShows(l, visits))}</span>`;
       if (removedIds.has(l.id)) {
-        return `<li class="removed"><span class="when mono">${esc(l.effectiveDay)}</span> ${what}${
+        return `<li class="removed"><span class="when mono">${esc(fmtDay(l.effectiveDay))}</span> ${what}${
           amount !== "" ? ` <s class="amount mono">${esc(amount)}</s>` : ""
         } <span class="chip">removed</span> <button class="do small" data-action="put-back" data-entry="${esc(l.id)}" aria-label="Put back ${esc(entryWhat(l))}">Put back</button></li>`;
       }
       const editing = ui.editEntry === l.id;
-      return `<li><span class="when mono">${esc(l.effectiveDay)}</span>${wasHtml(
-        l.was?.effectiveDay
+      return `<li><span class="when mono">${esc(fmtDay(l.effectiveDay))}</span>${wasHtml(
+        l.was?.effectiveDay !== undefined ? fmtDay(l.was.effectiveDay) : undefined
       )} ${what}${amount !== "" ? ` <span class="amount mono">${esc(amount)}</span>${wasHtml(l.was?.minutes !== undefined ? fmtMin(l.was.minutes) : undefined)}` : ""}${wasHtml(
         l.was?.category
       )}${
         editing
           ? editEntryForm(l)
-          : ` <button class="do small" data-action="edit-entry" data-entry="${esc(l.id)}" aria-label="Edit ${esc(entryWhat(l))}">edit</button>${
+          : ` <button class="do small" data-action="edit-entry" data-entry="${esc(l.id)}" aria-label="Edit ${esc(entryWhat(l))}">Edit…</button>${
               // Story W2: a check-in with something to say can be its own post.
               l.link !== undefined || l.notes !== undefined
                 ? ` <button class="do small" data-action="publish-open" data-item="${esc(item.id)}" data-entry="${esc(l.id)}" aria-label="Create post about ${esc(entryWhat(l))}">create post</button>`
@@ -1529,18 +1537,60 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
     return `${owner}'s ${amount !== "" ? amount : "check-in"} on ${fmtDay(l.effectiveDay)}`;
   }
 
-  /** Story T2: the edit box for one entry: its minutes and its day, Save, Remove, Cancel. */
-  function editEntryForm(l: LogEntryState): string {
+  /** Story T2: the edit box for one entry: its minutes and its day, Save and Cancel, and the removing
+   * action set apart below them (design pass, 2026-12-22). ADR-0070: History opens the same box; for
+   * a Done's own minutes it has no day (a Done's day isn't changed) and removes the Done instead. */
+  function editEntryForm(l: LogEntryState, done?: ItemRow): string {
     return `
-      <form class="inline-form" data-form="edit-entry" data-entry="${esc(l.id)}">
-        <label>minutes <input type="number" name="minutes" min="1" max="1440" step="1" value="${
-          l.minutes !== undefined ? String(l.minutes) : ""
-        }"${l.minutes !== undefined ? " required" : ""} /></label>
-        <label>day <input type="date" name="day" value="${esc(l.effectiveDay)}" max="${esc(dayKey(new Date()))}" required /></label>
-        <button class="do" type="submit">Save</button>
-        <button class="do" type="button" data-action="remove-entry" data-entry="${esc(l.id)}">Remove</button>
-        <button class="do" type="button" data-action="close-forms">Cancel</button>
+      <form class="inline-form entry-edit" data-form="edit-entry" data-entry="${esc(l.id)}">
+        <div class="fields">
+          <label>Minutes <input type="number" name="minutes" min="1" max="1440" step="1" value="${
+            l.minutes !== undefined ? String(l.minutes) : ""
+          }"${l.minutes !== undefined ? " required" : ""} /></label>${
+            done !== undefined
+              ? ""
+              : `
+          <label>Day <input type="date" name="day" value="${esc(l.effectiveDay)}" max="${esc(dayKey(new Date()))}" required /></label>`
+          }
+        </div>
+        <div class="acts">
+          <button class="do primary" type="submit">Save</button>
+          <button class="do" type="button" data-action="close-forms">Cancel</button>
+        </div>
+        <div class="takeback">${
+          done !== undefined
+            ? removeDoneHtml(done)
+            : `<button class="do" type="button" data-action="remove-entry" data-entry="${esc(l.id)}">Remove entry</button>`
+        }</div>
       </form>`;
+  }
+
+  /** ADR-0070: removing a Done, from its edit box: one step to confirm, inside the box. */
+  function removeDoneHtml(row: ItemRow): string {
+    const minutes = row.change.kind === "done" ? row.change.minutes : undefined;
+    if (ui.removeDoneAsk !== row.eventId)
+      return `<button class="do" type="button" data-action="remove-done-ask" data-event="${esc(row.eventId)}" aria-label="Remove ${esc(row.name)}'s Done on ${esc(fmtDay(row.day))}…">Remove this Done…</button>`;
+    return `<span class="confirm" role="group" aria-label="Remove this Done?">Remove this Done${minutes !== undefined ? ` and its ${esc(fmtMin(minutes))}` : ""}?
+            <button class="do" type="button" data-action="remove-done" data-event="${esc(row.eventId)}">Remove</button>
+            <button class="do" type="button" data-action="remove-done-keep">Keep</button></span>`;
+  }
+
+  /** ADR-0070: the box under a History row: a time entry's, or a Done's (its minutes, if it logged
+   * any, and Remove this Done…). "" when the row has gone. */
+  function histEditForm(row: string): string {
+    const entry = state.logEntries.find((l) => l.id === row);
+    if (entry !== undefined) return editEntryForm(entry);
+    const done = itemHistory(events, state).find((r) => r.eventId === row);
+    if (done === undefined || done.change.kind !== "done") return "";
+    const entryId = done.change.entryId;
+    const own = entryId !== undefined ? state.logEntries.find((l) => l.id === entryId) : undefined;
+    if (own !== undefined) return editEntryForm(own, done);
+    return `
+      <div class="inline-form entry-edit" role="group" aria-label="Edit ${esc(done.name)}'s Done on ${esc(fmtDay(done.day))}">
+        <p class="fields">Done on ${esc(fmtDay(done.day))}, with no time logged.</p>
+        <div class="acts"><button class="do" type="button" data-action="close-forms">Cancel</button></div>
+        <div class="takeback">${removeDoneHtml(done)}</div>
+      </div>`;
   }
 
   /** The step a new check-in documents: the looping step when the item loops one it still has
@@ -1561,18 +1611,21 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
   /** The check-in capture form (a `time-logged` with a link + the step it documents, see
    * `checkinStep`); shown when its item's form is open. */
   function checkinForm(item: ItemState): string {
+    // Ryan's design pass (2026-12-23): Log time… and Add check-in… were two forms writing the same entry;
+    // on the item's page they are this one.
     const step = checkinStep(item);
-    const target = step !== undefined ? `attaches to ${esc(step.label)}` : "attaches to this item";
     return `
-      <form class="inline-form" data-form="checkin" data-item="${esc(item.id)}">
-        <label>link <input type="url" name="link" pattern="https?://.*"
-          title="optional: a web address starting with http:// or https://" placeholder="https://… (optional)" /></label>
-        <label>note <input type="text" name="notes" maxlength="200" /></label>
-        <label>minutes <input type="number" name="minutes" min="1" max="1440" /></label>
-        <button class="do" type="submit">Save check-in</button>
-        <button class="do" type="button" data-action="close-forms">Cancel</button>
-        <span class="checkin-hint micro">${target} · a link, a note, both or neither</span>
-        ${sharedHint(item)}
+      <form class="itemform logform" data-form="checkin" data-item="${esc(item.id)}">
+        <label>How many minutes? <input type="number" name="minutes" min="1" max="1440" step="1" inputmode="numeric" /></label>
+        <label>A note <input type="text" name="notes" maxlength="200" autocomplete="off" placeholder="e.g. She liked the new food" /></label>
+        <label>A link <input type="url" name="link" pattern="https?://.*"
+          title="a web address starting with http:// or https://" placeholder="https://…" /></label>
+        <details class="more-fields"><summary>More</summary>
+          <label>Tags <input type="text" name="tags" maxlength="120" autocomplete="off" placeholder="comma, separated" /></label></details>
+        <p>${step !== undefined ? `It goes with ${esc(step.label)}. ` : ""}Any of these, or none, to say you did it.</p>
+        ${item.shared === true ? `<p>Shared: your note and minutes go to the others too.</p>` : ""}
+        <p class="form-error" role="alert"></p>
+        <p class="form-actions"><button class="do primary" type="submit">Save</button><button class="do" type="button" data-action="close-forms">Cancel</button></p>
       </form>`;
   }
 
@@ -1587,6 +1640,13 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
       ...(o.howto !== undefined && o.howto !== has.howto ? [{ kind: "item-howto" as const, itemId: o.itemId, text: o.howto }] : []),
       { kind: "item-shared", itemId: o.itemId, name: o.name, cadence: o.cadence, ...(o.howto === undefined && has.howto !== undefined ? { howto: has.howto } : {}), ...(has.lastDoneDay !== undefined ? { lastDoneDay: has.lastDoneDay } : {}) },
     ];
+  }
+
+  /** This device's key is in, so the link that brought someone here has done its work. */
+  function joinedNow(): void {
+    if (readKey(JOINING_KEY) === undefined) return;
+    writeKey(JOINED_KEY, "1");
+    dropKey(JOINING_KEY);
   }
 
   /** Story S2 (ADR-0059): from now on, this item is shared. */
@@ -1646,11 +1706,8 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
     root.innerHTML = `
       <div class="board">
         ${topBar}
-        <section class="balance detail">
-          <div class="head">
-            <span class="micro">Item</span>
-            ${item.archived ? `<span class="chip">archived</span>` : ""}
-          </div>
+        <section class="balance detail item-detail">
+          ${item.archived ? `<div class="head"><span class="chip">archived</span></div>` : ""}
           <h2 class="detname">
             <span class="dot" style="background:${catColor(item.category, cats)}"></span>
             ${esc(item.name)}
@@ -1658,43 +1715,43 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
           <p class="detmeta">${sameName(item.name, item.category) && sub === "" ? "" : `${esc(item.category)}${sub} · `}${esc(oftenText(item.cadence))} ${show}</p>
           ${item.howto !== undefined ? `<p class="detmeta">${howtoHtml(item.howto)}</p>` : ""}
           ${item.shared === true ? `<p class="detmeta">Shared${item.lastDoneDay !== undefined ? ` · ${esc(lastDoneText(item, state, new Date()))}` : ""}</p>` : ""}
-          <div class="allverbs">
+          <!-- Ryan's design pass (2026-12-23): doing it first, then changing it, then the rest, each
+               form opening under the row it came from. -->
+          <div class="verbs-do">
             ${doneControl(item)}
             <button class="do" data-action="start" data-item="${esc(item.id)}">Start</button>
-            ${holdVerb}
-            <button class="do" data-action="open-log" data-item="${esc(item.id)}">Log time…</button>
-            <button class="do" data-action="open-cadence" data-item="${esc(item.id)}">Change how often…</button>
-            <button class="do" data-action="open-category" data-item="${esc(item.id)}">Change category…</button>
-            <button class="do" data-action="open-howto" data-item="${esc(item.id)}">${item.howto !== undefined ? "Change" : "Write"} how-to…</button>
-            <button class="do" data-action="publish-open" data-item="${esc(item.id)}">Create a post…</button>
-            ${shareVerb(item)}
-            ${archiveVerb}
+            <button class="do" data-action="open-checkin" data-item="${esc(item.id)}">Log time…</button>
+          </div>
+          ${ui.checkinItem === item.id ? checkinForm(item) : ""}
+          <div class="verbs-change" role="group" aria-labelledby="change-${esc(item.id)}">
+            <span class="verbs-label" id="change-${esc(item.id)}">Change</span>
+            <button class="do" data-action="open-cadence" data-item="${esc(item.id)}" aria-label="Change how often…">How often…</button>
+            <button class="do" data-action="open-category" data-item="${esc(item.id)}" aria-label="Change category…">Category…</button>
+            <button class="do" data-action="open-howto" data-item="${esc(item.id)}" aria-label="${item.howto !== undefined ? "Change" : "Write"} how-to…">How-to…</button>
           </div>
           ${categoryForm(item, cats)}
           ${howtoForm(item)}
           ${verbsFor(item)}
+          <div class="verbs-rest">
+            ${holdVerb}
+            ${shareVerb(item)}
+            <button class="do" data-action="publish-open" data-item="${esc(item.id)}">Create a post…</button>
+            ${archiveVerb}
+          </div>
         </section>
         ${publishPanel()}
         ${savedHtml(state.savedPosts.filter((p) => p.itemId === item.id))}
         ${postsHtml(state.posts.filter((p) => p.itemId === item.id), postSite, state.sites.length > 1)}
         ${stepsPanel(item)}
         ${othersPanel(item.id)}
-        <section class="panel">
-          <header>
-            <h2>logged time &amp; check-ins</h2>
-            ${
-              ui.checkinItem === item.id
-                ? ""
-                : `<button class="do" data-action="open-checkin" data-item="${esc(item.id)}">Add check-in…</button>`
-            }
-          </header>
-          ${ui.checkinItem === item.id ? checkinForm(item) : ""}
+        <section class="panel item-log" aria-labelledby="item-log">
+          <header><h2 id="item-log">Time and notes</h2></header>
           ${itemLogList(item)}
         </section>
-        <section class="panel">
-          <header><h2>visits</h2><span class="sub">recorded when you open, start or finish it</span></header>
+        <details class="panel item-visits">
+          <summary><h2>Visits</h2> <span class="sub">when you opened, started or finished it</span></summary>
           ${visitList(deriveVisits(events).get(item.id) ?? [])}
-        </section>
+        </details>
       </div>`;
   }
 
@@ -1702,11 +1759,10 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
   function howtoForm(item: ItemState): string {
     if (ui.howtoItem !== item.id) return "";
     return `
-      <form class="inline-form" data-form="howto" data-item="${esc(item.id)}">
-        <label class="howto-label">how to do it <textarea name="howto" rows="3" maxlength="${String(MAX_HOWTO)}" placeholder="e.g. Two scoops. The bag is in the pantry.">${esc(item.howto ?? "")}</textarea></label>
-        <span class="checkin-hint micro">${item.shared === true ? "Shared: the others see this too, and can change it" : "It goes along if you share this or hand it over"}</span>
-        <button class="do" type="submit">Save</button>
-        <button class="do" type="button" data-action="close-forms">Cancel</button>
+      <form class="itemform" data-form="howto" data-item="${esc(item.id)}">
+        <label>How do you do it? <textarea name="howto" rows="3" maxlength="${String(MAX_HOWTO)}" placeholder="e.g. Two scoops. The bag is in the pantry.">${esc(item.howto ?? "")}</textarea></label>
+        <p>${item.shared === true ? "Shared: the others see this too, and can change it." : "It goes along if you share this or hand it over."}</p>
+        <p class="form-actions"><button class="do primary" type="submit">Save</button><button class="do" type="button" data-action="close-forms">Cancel</button></p>
       </form>`;
   }
 
@@ -1718,14 +1774,13 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
     const bring =
       ids.size === 0
         ? ""
-        : `<label class="bring"><input type="checkbox" name="bring" checked /> bring what it logged along${minutes > 0 ? ` (${esc(fmtMin(minutes))})` : ""}</label>`;
+        : `<label class="pick-line"><input type="checkbox" name="bring" checked /> bring what it logged along${minutes > 0 ? ` (${esc(fmtMin(minutes))})` : ""}</label>`;
     return `
-      <form class="inline-form" data-form="category" data-item="${esc(item.id)}">
-        <label>category <input type="text" name="category" list="move-cats" required maxlength="${String(MAX_CATEGORY)}" placeholder="${esc(item.category)}" autocomplete="off" /></label>
-        <datalist id="move-cats">${cats.filter((c) => c !== item.category).map((c) => `<option value="${esc(c)}"></option>`).join("")}</datalist>
+      <form class="itemform" data-form="category" data-item="${esc(item.id)}">
+        ${partOfHtml(cats, item.category, [], "")}
         ${bring}
-        <button class="do" type="submit">Change</button>
-        <button class="do" type="button" data-action="close-forms">Cancel</button>
+        <p class="form-error" role="alert"></p>
+        <p class="form-actions"><button class="do primary" type="submit">Save</button><button class="do" type="button" data-action="close-forms">Cancel</button></p>
       </form>`;
   }
 
@@ -2242,8 +2297,9 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
     const asking = ui.shareAsk !== undefined ? state.items[ui.shareAsk] : undefined;
     root.innerHTML = sharingHtml(state, {
       now,
-      dateStr: now.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }),
       status: statusHtml(),
+      joined: readKey(JOINED_KEY) !== undefined,
+      waiting: sync.waiting === true,
       hasKey: shareKey() !== undefined,
       same: repo !== undefined && sameAddress(location.href, repo),
       keyForm: sync.keyForm,
@@ -2293,7 +2349,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
       day: "numeric",
     });
     root.innerHTML = `
-      <div class="board">
+      <div class="board history">
         <div class="top">
           <h1><a href="#">cycle-in</a></h1>
           <span class="date">${esc(dateStr)} · history</span>
@@ -2493,6 +2549,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
     delete ui.logPanelCat;
     delete ui.doneTime;
     delete ui.editEntry;
+    delete ui.histEdit;
     delete ui.publishAsk;
     delete ui.histPosting;
     delete ui.postDetail;
@@ -2707,20 +2764,33 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
         ui.histMenu = ui.histMenu !== true;
         render();
         break;
-      case "hist-removing":
+      // ADR-0070: Fix entries… shows Edit… on each time and Done row, on any of the three lists.
+      case "hist-fixing":
         delete ui.histMenu;
         delete ui.histPosting;
-        ui.histRemoving = ui.histRemoving !== true;
-        // Time only shows no Dones: show the item changes, where they are.
-        if (ui.histRemoving && ui.histKind === "time") ui.histKind = "items";
-        if (!ui.histRemoving) delete ui.removeDoneAsk;
+        ui.histFixing = ui.histFixing !== true;
+        if (!ui.histFixing) {
+          delete ui.histEdit;
+          delete ui.removeDoneAsk;
+        }
         render();
-        root.querySelector<HTMLElement>(ui.histRemoving ? ".removing-note button" : "button.gear")?.focus();
+        root.querySelector<HTMLElement>(ui.histFixing ? ".removing-note button" : "button.gear")?.focus();
         break;
+      case "hist-edit": {
+        const row = target.dataset["row"];
+        if (row === undefined) break;
+        closeForms();
+        delete ui.removeDoneAsk;
+        ui.histEdit = row;
+        render();
+        root.querySelector<HTMLElement>('.entry-edit input[name="minutes"], .entry-edit button')?.focus();
+        break;
+      }
       // Story W12: choose a row to write a post about.
       case "hist-posting":
         delete ui.histMenu;
-        delete ui.histRemoving;
+        delete ui.histFixing;
+        delete ui.histEdit;
         delete ui.removeDoneAsk;
         ui.histPosting = ui.histPosting !== true;
         render();
@@ -2731,8 +2801,9 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
         render();
         root.querySelector<HTMLElement>("button.gear")?.focus();
         break;
-      case "hist-removing-off":
-        delete ui.histRemoving;
+      case "hist-fixing-off":
+        delete ui.histFixing;
+        delete ui.histEdit;
         delete ui.removeDoneAsk;
         render();
         root.querySelector<HTMLElement>("button.gear")?.focus();
@@ -2741,6 +2812,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
         const ev = target.dataset["event"];
         if (ev !== undefined) ui.removeDoneAsk = ev;
         render();
+        root.querySelector<HTMLElement>('[data-action="remove-done-keep"]')?.focus();
         break;
       }
       case "remove-done-keep":
@@ -2750,6 +2822,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
       case "remove-done": {
         const row = itemHistory(events, state).find((r) => r.eventId === target.dataset["event"]);
         delete ui.removeDoneAsk;
+        delete ui.histEdit;
         if (row === undefined || row.change.kind !== "done") {
           render();
           break;
@@ -2941,7 +3014,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
         closeForms();
         if (itemId !== undefined) ui.categoryItem = itemId;
         render();
-        root.querySelector<HTMLInputElement>('form[data-form="category"] input[name="category"]')?.focus();
+        root.querySelector<HTMLInputElement>('form[data-form="category"] input[name="cat"]:checked, form[data-form="category"] input[name="category"]')?.focus();
         break;
       case "open-howto":
         closeForms();
@@ -2968,6 +3041,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
         closeForms();
         if (itemId !== undefined) ui.checkinItem = itemId;
         render();
+        root.querySelector<HTMLInputElement>('form[data-form="checkin"] input[name="minutes"]')?.focus();
         break;
       case "open-panel-log":
         closeForms();
@@ -3327,9 +3401,14 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
         if (siteKeys.length > 0) writeKey(SITE_KEY, JSON.stringify(siteKeys));
         else dropKey(SITE_KEY);
         delete sync.trouble;
+        delete sync.waiting;
         delete sync.sent;
         syncSeen.clear();
-        if (action === "sharing-off") void dispatch({ kind: "sharing-set" });
+        if (action === "sharing-off") {
+          dropKey(JOINING_KEY);
+          dropKey(JOINED_KEY);
+          void dispatch({ kind: "sharing-set" });
+        }
         say("This device's key to the private repo is forgotten. Delete it on GitHub too.");
         break;
       }
@@ -3625,7 +3704,6 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
       }
       // The same person as before, if sharing was on once: a new id would double what they've done.
       const was = events.reduce<string | undefined>((id, x) => (x.kind === "sharing-set" ? (x.person ?? id) : id), undefined);
-      dropKey(JOINING_KEY);
       void dispatch({ kind: "sharing-set", repo: repoUrl(repo), person: was ?? newId(), name });
       return;
     }
@@ -3646,6 +3724,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
           sync.keyForm = { error: ok ? "" : syncTrouble("public", repo), busy: false };
           if (ok) {
             siteKeys = withKey(siteKeys, repo, k.key);
+            joinedNow();
             writeKey(SITE_KEY, JSON.stringify(siteKeys));
           }
           render();
@@ -3657,8 +3736,10 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
           const waits = status === 403 || status === 404;
           if (waits) {
             siteKeys = withKey(siteKeys, repo, k.key);
+            joinedNow();
             writeKey(SITE_KEY, JSON.stringify(siteKeys));
             sync.trouble = syncTrouble(status, repo);
+            sync.waiting = true;
           }
           sync.keyForm = { error: waits ? "" : syncTrouble(status, repo), busy: false };
           render();
@@ -3971,7 +4052,8 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
         sayInPlace("minutes is a whole number from 1 to 1440");
         return;
       }
-      const day = str("day");
+      // ADR-0070: a Done's own minutes are edited without a day.
+      const day = form.querySelector('[name="day"]') !== null ? str("day") : entry.effectiveDay;
       if (!isDayKey(day) || day > dayKey(new Date())) {
         sayInPlace("choose a day up to today");
         return;
@@ -4013,7 +4095,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
       void dispatch({ kind: "cadence-changed", itemId, cadence: cad });
     } else if (kind === "category") {
       const item = state.items[form.dataset["item"] ?? ""];
-      const category = categoryName(matchCategory(str("category"), categoriesOf(state)));
+      const category = categoryName(matchCategory(formCategory(form), categoriesOf(state)));
       if (item === undefined || category === undefined) return;
       const out = moveItem(state, item, category, data.get("bring") !== null);
       closeForms();
@@ -4125,7 +4207,10 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
         return;
       }
       const nodeId = checkinStep(item)?.nodeId;
+      const tags = [...new Set(str("tags").split(",").map((t) => t.trim()).filter((t) => t !== ""))];
       closeForms();
+      ui.status = minutes !== undefined ? `logged ${fmtMin(minutes)} to ${item.name}` : `saved to ${item.name}'s log`;
+      ui.statusError = false;
       void dispatch({
         kind: "time-logged",
         entryId: newId(),
@@ -4134,11 +4219,11 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
         effectiveDate: dayKey(now),
         ...checkin.fields,
         ...(nodeId !== undefined ? { nodeId } : {}),
+        ...(tags.length > 0 ? { tags } : {}),
         ...(item.subCategory !== undefined
           ? { subCategory: item.subCategory }
           : {}),
       });
-      say("check-in saved");
     }
   });
 
@@ -4205,7 +4290,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
     // Story O13 opens a publish form and moves to its item's page: keep that form.
     if ((ui.publishAsk ?? ui.publish)?.place !== location.hash) closeForms();
     delete ui.histMenu;
-    delete ui.histRemoving;
+    delete ui.histFixing;
     delete ui.histPosting;
     delete ui.removeDoneAsk;
     delete ui.shareCat;
