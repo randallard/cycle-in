@@ -420,8 +420,8 @@ research site's `research.json` is how cycle-in will read the outcome (kiss-ai's
 step 9). R3, R4 and R5 still stand, reading research from there instead of from an in-app
 notebook. The decision and its reasons are in `work/kiss-ai`'s journal for 2026-12-14 and 12-15.
 
-**2026-12-23: the way in from cycle-in** ([ADR-0068](adr/0068-an-effort-links-to-its-research.md), on
-`research-quickstart`). **Research an effort** is on What next? once there's an effort, and *Research
+**2026-12-23: the way in from cycle-in** ([ADR-0068](adr/0068-an-effort-links-to-its-research.md),
+#180). **Research an effort** is on What next? once there's an effort, and *Research
 it…* is on the effort's page: what research is, the walkthrough, and the address of the research once
 it has one, which the effort's page then links to (B2's link to research). Reading `research.json` is
 still to come.
@@ -1145,6 +1145,9 @@ public first, and have it on my site in one commit.*
   gathers them.
 - **cycle-in records that it was published** (an event with the post's path), so the item shows
   "published" and links to the post. Nothing is ever published without this step.
+- *2026-12-23 (the design pass, #181):* the preview ends in two numbered steps, **Open GitHub to
+  commit** and **I've committed it**. Once GitHub has been opened, the second is the main button. Edit,
+  Save for later and Cancel are quiet links under them.
 - *Built 2026-12-14:* the preview shows the fields and the exact file; the post is recorded when Ryan
   presses "I've committed it" (ADR-0042), not on opening GitHub. The video shows as its link in the
   preview; the site embeds it. A post too long for a link is copied and pasted instead. Images wait
