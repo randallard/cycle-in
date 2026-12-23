@@ -188,6 +188,8 @@ test("the quick start: set up, invite by a link, share from the item's page, and
   await ryan.getByRole("button", { name: "Next" }).click();
   await addKey(ryan);
   await expect(ryan.getByRole("link", { name: "Open Member privileges" })).toHaveAttribute("href", "https://github.com/organizations/our-farm/settings/member_privileges");
+  await expect(ryan.getByText("Step 3 of 3")).toBeVisible();
+  await ryan.getByText("Read it first").click();
   const message = await ryan.locator(".qs-message").innerText();
   await noViolations(ryan);
   await ryan.setViewportSize({ width: 360, height: 740 });
@@ -208,6 +210,7 @@ test("the quick start: set up, invite by a link, share from the item's page, and
   const sam = await open(browser, info, hub);
   await sam.addInitScript(() => { localStorage.removeItem("cycle-in.quickstart-seen"); });
   await sam.goto(link);
+  await expect(sam.getByText("Step 1 of 2")).toBeVisible();
   await expect(sam.getByText("would like to share items with you")).toBeVisible();
   expect(new URL(sam.url()).search).toBe("");
   await noViolations(sam);
@@ -365,11 +368,11 @@ test("a key waiting for the owner's approval is kept, and works once it's approv
   hub.waiting = true;
   const sam = await person(browser, info, hub, "Sam");
   await addKey(sam);
-  await expect(sam.getByRole("alert")).toContainText("they have to approve it first");
+  await expect(sam.getByRole("region", { name: "Your key needs a yes first" })).toContainText("asks the owner of our-farm to approve it");
   await expect(sam.getByLabel("The key")).toHaveCount(0);
   await noViolations(sam);
   hub.waiting = false;
-  await syncNow(sam);
+  await sam.getByRole("button", { name: "Check again" }).click();
   await expect(sam.getByText("Last synced")).toBeVisible();
   await expect(sam.getByRole("alert")).toHaveCount(0);
 });
@@ -422,6 +425,7 @@ test("stopping, then setting it up again, keeps you the same person", async ({ b
   await soon.poll(() => hub.puts).toBe(1);
   const who = () => new Set([...[...hub.files.values()].join("").matchAll(/"by":\{"id":"([^"]+)"/g)].map((m) => m[1]));
   const before = who();
+  await page.getByText("About this sharing").click();
   await page.getByRole("button", { name: "Stop using this repo" }).click();
   await page.getByLabel("Private repo's address").fill("https://github.com/our-farm/shared");
   await page.getByLabel("Your name, as they'll see it").fill("Ryan K");
@@ -582,4 +586,25 @@ test("a how-to (S4): written on the item, seen before it goes, and there for who
   await ryan.goto("./#focus/House");
   await ryan.getByRole("link", { name: "Feed the dog", exact: true }).first().click();
   await expect(ryan.locator(".detail .howto")).toHaveText("Three scoops now.");
+});
+
+test("the Sharing page over a photo: every word is backed, and what's folded open stays open through a sync", async ({ browser }, info) => {
+  const hub = new Hub();
+  const page = await person(browser, info, hub, "Ryan");
+  await addKey(page);
+  await expect(page.getByText("Step 3 of 3")).toBeVisible();
+  await page.getByText("About this sharing").click();
+  await expect(page.getByText("Nothing else in cycle-in is sent.")).toBeVisible();
+  await page.getByText("Read it first").click();
+  await syncNow(page);
+  await expect(page.getByText("Nothing else in cycle-in is sent.")).toBeVisible();
+  await expect(page.locator(".qs-message")).toBeVisible();
+  await noViolations(page);
+  // Over a photo, as the board is: nothing sits straight on it.
+  await page.evaluate(() => { document.documentElement.dataset["bg"] = "frost"; });
+  await noViolations(page);
+  const bare = await page.locator(".stack").evaluate((stack) =>
+    [...stack.children].filter((c) => getComputedStyle(c).backgroundColor === "rgba(0, 0, 0, 0)").map((c) => c.className)
+  );
+  expect(bare).toEqual([]);
 });
