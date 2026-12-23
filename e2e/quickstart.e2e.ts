@@ -5,6 +5,7 @@ import type { Page } from "@playwright/test";
 import { partOf } from "./partof";
 import { addThing } from "./walkthrough";
 import { openMore } from "./more";
+import { nameAndPlace } from "./arrange";
 
 const card = (page: Page) => page.locator(".qs-card");
 const heading = (page: Page) => card(page).getByRole("heading").first();
@@ -354,8 +355,9 @@ test("Ukulele goes under Music, whose balance counts its time; each card says wh
   await choose(page, "Go to my list");
   // Ukulele goes under Music from its own page.
   await page.goto("./#focus/Ukulele");
-  await page.locator('form[data-form="arrange"] select[name="parent"]').selectOption("Music");
-  await page.locator('form[data-form="arrange"]').getByRole("button", { name: "Save" }).click();
+  const place = await nameAndPlace(page);
+  await place.getByLabel("Is it part of something bigger?").selectOption("Music");
+  await place.getByRole("button", { name: "Save" }).click();
   await page.goto("./#");
   await page.locator("li.item", { hasText: "Once a week" }).getByRole("button", { name: "Done", exact: true }).click();
 

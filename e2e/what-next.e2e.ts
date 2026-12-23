@@ -6,6 +6,7 @@ import type { Page } from "@playwright/test";
 import { partOf } from "./partof";
 import { addThing } from "./walkthrough";
 import { openMore } from "./more";
+import { nameAndPlace } from "./arrange";
 
 const card = (page: Page) => page.locator(".qs-card");
 const heading = (page: Page) => card(page).getByRole("heading").first();
@@ -90,9 +91,10 @@ test("another device: back up here, the steps for there, then it's ticked and th
 
   // An effort ticks itself from the log (B2's label).
   await page.goto("./#focus/Music");
-  await page.locator('form[data-form="arrange"] select[name="label"]').selectOption("effort");
-  await page.locator('form[data-form="arrange"]').getByRole("button", { name: "Save" }).click();
-  await expect(page.locator(".panel header .chip.kind")).toHaveText("effort"); // saved before leaving
+  const place = await nameAndPlace(page);
+  await place.getByRole("radio", { name: "An effort I work on" }).check();
+  await place.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator(".category > header .chip.kind")).toHaveText("effort"); // saved before leaving
   await page.goto("./");
   await expect(board(page).locator("li.done b")).toHaveText(["Start an effort", "Use it on another device"]);
 });
@@ -158,8 +160,8 @@ test("start an effort: name it, put what's there under it, add a first task, and
   await choose(page, "Go to my list");
 
   await page.goto("./#focus/Staying%20limber");
-  await expect(page.locator(".panel").first()).toContainText("effort");
-  await expect(page.locator(".panel .includes").first()).toContainText("Includes Music.");
+  await expect(page.locator(".category > header")).toContainText("effort");
+  await expect(page.locator(".category .includes")).toContainText("Music");
 });
 
 test("an effort can start with no task yet; Back from the first task returns to what goes under it", async ({ page }) => {

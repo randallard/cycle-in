@@ -6,9 +6,12 @@ import { expect, test } from "@playwright/test";
 import type { Browser, Page, Route, TestInfo } from "@playwright/test";
 import { partOf } from "./partof";
 import { openMore } from "./more";
+import { nameAndPlace } from "./arrange";
 
 /** A change is sent three seconds after it's made, which leaves the usual five little to spare. */
 const soon = expect.configure({ timeout: 15_000 });
+// Two people and several of those waits: the longest takes most of the usual half minute on a quiet machine.
+test.describe.configure({ timeout: 90_000 });
 const REPO = "/repos/our-farm/shared";
 const KEY = `github_pat_${"A1b2".repeat(20)}`;
 
@@ -312,7 +315,7 @@ test("putting something in a shared category says so first, from the QuickStart,
   await partOf(page.locator('form[data-form="add"]'), "Yard");
   await page.locator('form[data-form="add"] button[type="submit"]').click();
   await page.goto("./#focus/Yard");
-  const arrange = page.locator('form[data-form="arrange"]');
+  const arrange = await nameAndPlace(page);
   await expect(said).toHaveCount(0);
   await arrange.locator('input[name="name"]').fill("House");
   await expect(said).toContainText("House is shared");

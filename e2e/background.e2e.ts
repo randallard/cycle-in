@@ -603,3 +603,21 @@ test("More opens in front of the page over a photo, stays open through a redraw,
   await page.mouse.click(12, 400); // the page's own edge, clear of the menu
   await expect(more).not.toHaveAttribute("open");
 });
+
+test("a category's page over a photo: every word is backed, folded and with each form open", async ({ page }) => {
+  await page.goto("./");
+  await addItem(page, "Scales");
+  await upload(page, "animal-2");
+  const dialog = page.getByRole("dialog", { name: "Background" });
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await settled(page);
+  await page.locator(".group h3").getByRole("link").first().click();
+  await expect(page.locator(".category h2")).toBeVisible();
+  for (const open of [undefined, "Name and place…", "Hand over this list…", "Log time…"]) {
+    if (open !== undefined) await page.getByRole("button", { name: open }).click();
+    expect(await textNotCovered(page, PHOTO_INKS[scheme()] ?? [])).toEqual([]);
+    await expectNoViolations(page);
+    if (open !== undefined) await page.locator(".opened").getByRole("button", { name: /^(Cancel|Close)$/ }).click();
+  }
+});
