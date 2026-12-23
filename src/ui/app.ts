@@ -1500,7 +1500,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
           : ` <button class="do small" data-action="edit-entry" data-entry="${esc(l.id)}" aria-label="Edit ${esc(entryWhat(l))}">Edit…</button>${
               // Story W2: a check-in with something to say can be its own post.
               l.link !== undefined || l.notes !== undefined
-                ? ` <button class="do small" data-action="publish-open" data-item="${esc(item.id)}" data-entry="${esc(l.id)}" aria-label="Create post about ${esc(entryWhat(l))}">create post</button>`
+                ? ` <button class="do small" data-action="publish-open" data-item="${esc(item.id)}" data-entry="${esc(l.id)}" aria-label="Create post about ${esc(entryWhat(l))}">Create post…</button>`
                 : ""
             }${state.posts.some((p) => p.entryId === l.id) ? ` <span class="chip">published</span>` : ""}`
       }</li>`;
@@ -3249,7 +3249,12 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
         }
         break;
       case "publish-opened":
-        // The link opens GitHub in a new tab; nothing is recorded until "I've committed it".
+        // The link opens GitHub in a new tab; nothing is recorded until "I've committed it", which is
+        // now the next thing to press. Drawn after the click, so the link still opens.
+        if (ui.publish !== undefined && ui.publish.opened !== true) {
+          ui.publish = { ...ui.publish, opened: true };
+          setTimeout(render, 0);
+        }
         break;
       case "publish-copy": {
         const v = ui.publish?.preview;
@@ -3684,7 +3689,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
       const preview = makePreview(p);
       if (preview === undefined) return;
       dropFiles(p);
-      ui.publish = typeof preview === "string" ? { ...p, error: preview } : { ...p, stage: "preview", error: "", preview };
+      ui.publish = typeof preview === "string" ? { ...p, error: preview } : { ...p, stage: "preview", error: "", preview, opened: false };
       render();
       return;
     }

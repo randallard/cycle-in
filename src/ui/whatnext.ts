@@ -157,7 +157,7 @@ function siteInner(step: SiteStep, opts: DeviceOpts): string {
         }
         <form data-form="site" class="qs-form">
           <label>Repo address <input type="url" name="repo" value="${esc(s !== undefined ? repoUrl(s) : opts.prefill !== undefined ? repoUrl(opts.prefill) : "")}" placeholder="e.g. https://github.com/you/my-cycle-in" autocomplete="off" /></label>
-          <label>Your name on posts <small>(optional)</small> <input type="text" name="author" value="${esc(opts.author ?? "")}" maxlength="${String(MAX_AUTHOR)}" autocomplete="name" /></label>
+          <label><span>Your name on posts <small>(optional)</small></span> <input type="text" name="author" value="${esc(opts.author ?? "")}" maxlength="${String(MAX_AUTHOR)}" autocomplete="name" /></label>
           <p class="qs-hint">For a site you share: each post you publish is signed with it. Leave it empty and your posts are signed with the name in your site's settings.</p>
           <p class="qs-actions"><button class="do primary" type="submit">Save</button></p>
         </form>`;
