@@ -11,7 +11,7 @@ const ryan: Person = { id: "p-ryan", name: "Ryan" };
 const sam: Person = { id: "p-sam", name: "Sam" };
 const at = (n: number): string => new Date(Date.UTC(2026, 11, 1, 18, n)).toISOString();
 const daily: Cadence = { kind: "daily" };
-const weekly: Cadence = { kind: "weekly" };
+const weekly: Cadence = { kind: "weekly", days: [6, 0] };
 const DAYS = ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"] as const;
 
 const added = (n: number, item: string, name: string, category: string, who = "r"): CycleEvent => ({

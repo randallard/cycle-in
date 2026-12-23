@@ -63,6 +63,9 @@ const fmtSec = (s: number | undefined): string => {
   return `${String(m)}:${String(sec).padStart(2, "0")}`;
 };
 
+/** Story B6: days are one screen more than most people need here. */
+const DAYS_LATER = `<p class="qs-hint">Only on certain days, like Saturday or Sunday? Choose Every week, then set the days with <b>Change cadence…</b> on its page.</p>`;
+
 function oftenChoices(current: string): string {
   return OFTEN.map(([kind, label]) => btn(`often:${kind}`, label, kind === current)).join("");
 }
@@ -272,7 +275,7 @@ function body(w: Walk, o: QuickOpts): string {
     case "skill-often":
       return `
         <h2>How often do you want to come back to ${esc(a.practice ?? a.skill ?? "it")}?</h2>
-        <p class="qs-actions">${oftenChoices(a.skillOften)}</p>`;
+        <p class="qs-actions">${oftenChoices(a.skillOften)}</p>${DAYS_LATER}`;
     case "skill-shape":
       return shapeHtml(a.skillInParts);
     case "skill-parts":
@@ -294,7 +297,7 @@ function body(w: Walk, o: QuickOpts): string {
     case "task-often":
       return `
         <h2>How often?</h2>
-        <p class="qs-actions">${oftenChoices(a.taskOften)}</p>`;
+        <p class="qs-actions">${oftenChoices(a.taskOften)}</p>${DAYS_LATER}`;
     case "task-shape":
       return shapeHtml(a.inParts);
     case "task-parts":

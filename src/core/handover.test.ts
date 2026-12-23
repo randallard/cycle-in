@@ -8,7 +8,7 @@ const item = (over: Partial<ItemState>): ItemState => ({ id: "a", name: "Hens", 
 const words = fc.string({ unit: "grapheme", minLength: 1, maxLength: 30 }).filter((s) => s.trim() !== "" && s.length <= 60);
 const list: fc.Arbitrary<HandedList> = fc.record({
   category: words,
-  items: fc.uniqueArray(fc.record({ id: fc.uuid(), name: words, cadence: fc.constantFrom({ kind: "daily" as const, atTime: { hour: 7, minute: 30 } }, { kind: "weekly" as const }, { kind: "one-off" as const, due: "2026-12-30" }) }), { minLength: 1, maxLength: 12, selector: (i) => i.id }),
+  items: fc.uniqueArray(fc.record({ id: fc.uuid(), name: words, cadence: fc.constantFrom({ kind: "daily" as const, atTime: { hour: 7, minute: 30 } }, { kind: "weekly" as const }, { kind: "weekly" as const, days: [1, 3, 5], everyDay: true as const }, { kind: "weekly" as const, days: [6, 0] }, { kind: "one-off" as const, due: "2026-12-30" }) }), { minLength: 1, maxLength: 12, selector: (i) => i.id }),
 });
 const hashOf = (l: HandedList): string => new URL(handoverUrl("https://a.example/cycle-in/?x=1#y", l)).hash;
 

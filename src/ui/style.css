@@ -743,3 +743,12 @@ button.do.primary { border-color: #1f62b8; background: #1f62b8; color: #fff; }
 .shared-too { margin: 0.2rem 0 0; font-size: 0.85rem; color: var(--ink-2); }
 .share-ask { border-top: 1px solid var(--line); padding: 0.6rem 0; }
 .paneltools a.do { display: inline-flex; align-items: center; text-decoration: none; }
+
+/* Story B6 (ADR-0062): a weekly item's days, shown while weekly is chosen. */
+.week-days { display: none; flex-basis: 100%; flex-wrap: wrap; gap: 0.3rem 0.8rem; align-items: center; margin: 0; padding: 0.5rem 0.7rem; border: 1px solid var(--line); border-radius: 0.4rem; }
+form:has(select[name="kind"] option[value="weekly"]:checked) .week-days { display: flex; }
+.week-days label { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 2rem; }
+.week-days small { flex-basis: 100%; color: var(--ink-2); }
+.week-days .which, .week-days .straddle { display: none; }
+.week-days:has(input:checked) .which { display: inline-flex; }
+.week-days:has([value="0"]:checked):has([value="1"]:checked):has([value="any"]:checked) .straddle { display: block; }

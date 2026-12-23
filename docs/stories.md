@@ -377,12 +377,12 @@ so it rises to the top as the date nears and stands out once it's overdue.*
 - **Open question:** a static site can only remind while it's open (ADR-0005's foreground reminders).
   Is that enough, or does this need a push service?
 
-### B6. Days for a weekly item: Accepted 2026-12-22, building
+### B6. Days for a weekly item: Built 2026-12-22 ([journal](journal/2026-12-22-11-b6-days.md))
 *As Ryan, I want to say which days a weekly thing is for, like watering plants on Saturday or Sunday, so it
 shows then and not all week.*
 - From setting up a real list for a house sitter (S1). Ryan wants both kinds: any one of its days, and every one.
 - **The plan** ([ADR-0062](adr/0062-a-weekly-item-can-have-days.md)): days on Add item, Change cadence and
-  the QuickStart; the board, and what's shared or handed over, follow.
+  the video form; the board, and what's shared or handed over, follow. The QuickStart says where to set them.
 
 ### B5. Bring the personal-backlog list over: Accepted 2026-11-22
 *As Ryan, I want the items captured in `work/personal-backlog` moved into cycle-in once B1 and B3

@@ -9,7 +9,7 @@ import type { SelectionEntry } from "../core/select";
 import { selectOptions } from "../core/select";
 import { stepProgress } from "../core/steps";
 import type { CadenceRefusal } from "../core/cadence";
-import { MAX_LEAD_DAYS, cadenceFrom, dueDate, leadDays } from "../core/cadence";
+import { MAX_LEAD_DAYS, cadenceFrom, dueDate, leadDays, isItsDay } from "../core/cadence";
 import type { DueStatus } from "../core/due";
 import { MAX_DONE_MINUTES, doneChoices, doneOnDay, minutesLogged, plainDoneMinutes, sinceStartMinutes, undoDone } from "../core/donetime";
 import { doneEventIds, itemHistory } from "../core/itemlog";
@@ -63,7 +63,7 @@ import { searchPhotos } from "../shell/openverse";
 import { SEARCH_START, quickstartHtml, subjectActions } from "./quickstart";
 import { CENTRE, subjectAt } from "../core/backdrop";
 import type { BgSearch } from "./quickstart";
-import { cadenceLabel, catColor, checkinHtml, esc, fmtClock, fmtDay, fmtMin, sameName, wasHtml } from "./format";
+import { cadenceLabel, catColor, checkinHtml, esc, fmtClock, fmtDay, fmtMin, sameName, wasHtml, daysField, daysText } from "./format";
 import type { HistKind, HistoryModel } from "./history";
 import type { Backdrop } from "./backdrop";
 import { chartSvg, entriesHtml, historyHtml, historyModel, tooltipHtml } from "./history";
@@ -422,7 +422,7 @@ export async function startApp(
     const at = document.activeElement;
     const fields = [...root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea")];
     if (at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement || at instanceof HTMLSelectElement) return;
-    if (fields.some((f) => f.type !== "file" && f.value !== f.defaultValue)) return;
+    if (fields.some((f) => (f.type === "checkbox" && f instanceof HTMLInputElement ? f.checked !== f.defaultChecked : f.type !== "file" && f.value !== f.defaultValue))) return;
     render();
   }
 
@@ -720,6 +720,7 @@ export async function startApp(
       return `
         <form class="inline-form" data-form="cadence" data-item="${esc(item.id)}">
           <label>cadence <select name="kind">${opts}</select></label>
+          ${daysField(item.cadence)}
           <label>at <input type="time" name="time" value="${timeVal}" /></label>
           <label>due (one-off) <input type="date" name="due" value="${esc(dueDate(item.cadence) ?? "")}" /></label>
           <label>days before <input type="number" name="lead" min="0" max="${String(MAX_LEAD_DAYS)}" step="1" inputmode="numeric" placeholder="${String(DEFAULT_CONFIG.dueSoonDays)}" value="${String(leadDays(item.cadence) ?? "")}"
@@ -901,6 +902,16 @@ export async function startApp(
             .join("")}</ul>
         </div>`
         : "";
+    // Story B6 (ADR-0062): off the board till its day, so this is where to find it.
+    const later = focusCategory() === cat ? itemsIn(cat).filter((i) => !i.held && !isItsDay(i, now)) : [];
+    const otherDays =
+      later.length > 0
+        ? `
+        <div class="donetoday otherdays">
+          <h3 class="micro">On other days</h3>
+          <ul>${later.map((i) => `<li><a href="#item/${encodeURIComponent(i.id)}"><span class="name">${esc(i.name)}</span> <span class="mono">${esc(daysText(i.cadence))} ›</span></a></li>`).join("")}</ul>
+        </div>`
+        : "";
     const logForm =
       ui.logPanelCat === cat
         ? `
@@ -929,6 +940,7 @@ export async function startApp(
         ${includes}
         ${list}
         ${doneList}
+        ${otherDays}
         ${logForm}
         ${focusCategory() === cat ? shareCategoryHtml(cat) + handOver(cat) : ""}
         ${arrange}
@@ -1013,6 +1025,7 @@ export async function startApp(
             <option value="monthly">monthly</option>
             <option value="one-off">one-off</option>
           </select></label>
+          ${daysField()}
           <label>at <input type="time" name="time" /></label>
           <label>due (one-off) <input type="date" name="due" /></label>
           <label>days before <input type="number" name="lead" min="0" max="${String(MAX_LEAD_DAYS)}" step="1" inputmode="numeric" placeholder="${String(DEFAULT_CONFIG.dueSoonDays)}"
@@ -3635,6 +3648,8 @@ export async function startApp(
       say(`"${v}" isn't a cadence this app knows`, true);
       return undefined;
     };
+    /** The days ticked for a weekly item. */
+    const days = (): number[] => data.getAll("day").map(Number);
     const num = (name: string): number | undefined => {
       const v = Number(str(name));
       return Number.isFinite(v) && v > 0 ? v : undefined;
@@ -4034,7 +4049,7 @@ export async function startApp(
       if (itemId === undefined) return;
       const cadKind = cadenceKind();
       if (cadKind === undefined) return;
-      const made = cadenceFrom(cadKind, timeOf("time"), str("due"), str("lead"));
+      const made = cadenceFrom(cadKind, timeOf("time"), str("due"), str("lead"), days(), str("which") === "every");
       if (!made.ok) {
         sayInPlace(cadenceRefusal(made.reason));
         return;
@@ -4065,13 +4080,14 @@ export async function startApp(
       const addKind = cadenceKind();
       if (addKind === undefined) return;
       const subCategory = str("subCategory") !== "" ? str("subCategory") : undefined;
-      const made = cadenceFrom(addKind, timeOf("time"), str("due"), str("lead"));
+      const made = cadenceFrom(addKind, timeOf("time"), str("due"), str("lead"), days(), str("which") === "every");
       if (!made.ok) {
         sayInPlace(cadenceRefusal(made.reason));
         return;
       }
       closeForms();
-      ui.status = `added "${name}" to ${category}`;
+      const when = daysText(made.cadence);
+      ui.status = `added "${name}" to ${category}${when !== "" ? `. It shows on ${when}` : ""}`;
       ui.statusError = false;
       ui.addedTo = category;
       void dispatch({
@@ -4094,7 +4110,8 @@ export async function startApp(
       if (pickKind === undefined) return;
       const subCategory =
         str("subCategory") !== "" ? str("subCategory") : undefined;
-      const atTime = timeOf("time");
+      const made = cadenceFrom(pickKind, timeOf("time"), "", "", days(), str("which") === "every");
+      if (!made.ok) return; // only a due date can be refused, and this form has none
       const steps = pickerSteps(p);
       delete ui.picker;
       closeForms();
@@ -4104,10 +4121,7 @@ export async function startApp(
           id: newId(),
           name,
           category,
-          cadence: {
-            kind: pickKind,
-            ...(atTime !== undefined ? { atTime } : {}),
-          },
+          cadence: made.cadence,
           ...(subCategory !== undefined ? { subCategory } : {}),
           // Always carried, even with no steps chosen: this came from a video,
           // and the provenance is worth keeping (an empty `steps` just means
