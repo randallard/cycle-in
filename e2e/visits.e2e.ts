@@ -44,7 +44,7 @@ test("at phone width, the visits heading keeps its word whole", async ({ page })
   await partOf(page.locator('form[data-form="add"]'), "farm");
   await page.locator('form[data-form="add"] button[type="submit"]').click();
   await page.getByRole("link", { name: "Take Beatrice around the property" }).click();
-  const h2 = page.locator("section.panel > header h2", { hasText: "visits" });
+  const h2 = page.locator("details.item-visits > summary h2", { hasText: "Visits" });
   await expect(h2).toBeVisible();
   const lines = await h2.evaluate((el) => {
     const r = document.createRange();

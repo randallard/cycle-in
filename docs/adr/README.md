@@ -141,6 +141,7 @@ That's the valuable part, and it's exactly what an in-place edit destroys.
 | [0066](0066-how-long-a-done-took-is-chosen-after-it.md) | How long a Done took is chosen after it | Accepted |
 | [0067](0067-the-board-is-what-to-do-first-then-your-time.md) | The board is what to do first, then your time | Accepted |
 | [0070](0070-the-entries-gear-turns-on-fix-entries.md) | The Entries gear turns on Fix entries, which edits or removes any entry from History | Accepted |
+| [0071](0071-an-items-page-logs-time-and-notes-with-one-form.md) | An item's page logs time and notes with one form | Accepted |
 | [1000](1000-template-standards-adrs-are-inherited.md) | Template standards ADRs are inherited, numbered 1000 and up | Accepted |
 | [1001](1001-project-conventions-is-the-canonical-standard.md) | project-conventions is the canonical provable-code standard | Accepted |
 | [1002](1002-provable-is-a-four-rung-ladder.md) | "Provable" means a four-rung ladder, and a project claims only the rungs CI enforces | Accepted |
