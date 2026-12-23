@@ -3,6 +3,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { partOf } from "./partof";
 
 // The QuickStart (O1) opens an empty cycle-in on its welcome. These tests start from the board.
 test.beforeEach(async ({ page }) => {
@@ -24,7 +25,7 @@ async function expectNoViolations(page: Page): Promise<void> {
 async function addItem(page: Page, name: string): Promise<void> {
   await page.getByRole("button", { name: "Add item…" }).click();
   await page.locator('form[data-form="add"] input[name="name"]').fill(name);
-  await page.locator('form[data-form="add"] input[name="category"]').fill("music");
+  await partOf(page.locator('form[data-form="add"]'), "music");
   await page.locator('form[data-form="add"] button[type="submit"]').click();
   await expect(page.getByRole("link", { name })).toBeVisible();
 }

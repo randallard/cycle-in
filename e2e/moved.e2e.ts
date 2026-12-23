@@ -3,6 +3,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { partOf } from "./partof";
 
 const NEW = "https://ab-cycle-in.github.io/cycle-in/";
 const notice = (page: Page) => page.getByRole("region", { name: "cycle-in has moved" });
@@ -23,7 +24,7 @@ async function oldAddress(page: Page): Promise<void> {
 async function addItem(page: Page, name: string): Promise<void> {
   await page.getByRole("button", { name: "Add item…" }).click();
   await page.locator('form[data-form="add"] input[name="name"]').fill(name);
-  await page.locator('form[data-form="add"] input[name="category"]').fill("Pets");
+  await partOf(page.locator('form[data-form="add"]'), "Pets");
   await page.locator('form[data-form="add"] button[type="submit"]').click();
   await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
 }

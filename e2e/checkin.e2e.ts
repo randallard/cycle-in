@@ -1,6 +1,7 @@
 // Story C4: a check-in's link is optional. A link, a note, both or neither all
 // save; a link that isn't http(s) is still refused.
 import { expect, test } from "@playwright/test";
+import { partOf } from "./partof";
 
 // The QuickStart (O1) opens an empty cycle-in on its welcome. These tests start from the board.
 test.beforeEach(async ({ page }) => {
@@ -13,7 +14,7 @@ test("a check-in saves with a link, a note, or nothing, and refuses a non-web li
   await page.goto("./");
   await page.getByRole("button", { name: "Add item…" }).click();
   await page.locator('form[data-form="add"] input[name="name"]').fill("Cello");
-  await page.locator('form[data-form="add"] input[name="category"]').fill("music");
+  await partOf(page.locator('form[data-form="add"]'), "music");
   await page.locator('form[data-form="add"] button[type="submit"]').click();
   await page.getByRole("link", { name: "Cello" }).click();
 

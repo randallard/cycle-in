@@ -4,7 +4,10 @@ import { createHash } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Browser, Page, Route, TestInfo } from "@playwright/test";
+import { partOf } from "./partof";
 
+/** A change is sent three seconds after it's made, which leaves the usual five little to spare. */
+const soon = expect.configure({ timeout: 15_000 });
 const REPO = "/repos/our-farm/shared";
 const KEY = `github_pat_${"A1b2".repeat(20)}`;
 
@@ -72,7 +75,7 @@ async function addItem(page: Page, name: string): Promise<void> {
   await page.goto("./#");
   await page.getByRole("button", { name: "Add item…" }).click();
   await page.locator('form[data-form="add"] input[name="name"]').fill(name);
-  await page.locator('form[data-form="add"] input[name="category"]').fill("House");
+  await partOf(page.locator('form[data-form="add"]'), "House");
   await page.locator('form[data-form="add"] button[type="submit"]').click();
   await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
   await page.goto("./#sharing");
@@ -102,7 +105,7 @@ test("one shares, the other accepts and does it, and it's done for both; nothing
   await addItem(ryan, "Dishes");
   await shareIt(ryan, "Dishes");
   // It goes by itself, a moment after.
-  await expect.poll(() => hub.puts).toBe(1);
+  await soon.poll(() => hub.puts).toBe(1);
 
   const sam = await person(browser, info, hub, "Sam");
   await addKey(sam);
@@ -114,7 +117,7 @@ test("one shares, the other accepts and does it, and it's done for both; nothing
   await expect(offer).toHaveCount(0);
   await sam.goto("./#");
   await sam.getByRole("button", { name: /^Done/ }).first().click();
-  await expect.poll(() => [...hub.files.values()].join("")).toContain('"kind":"done"');
+  await soon.poll(() => [...hub.files.values()].join("")).toContain('"kind":"done"');
 
   await syncNow(ryan);
   await expect(ryan.getByRole("region", { name: "What you share" })).toContainText("by Sam");
@@ -151,7 +154,7 @@ test("someone who started from a copy of your backup already has the item: they'
   const [ryan, sam] = people;
   await addKey(ryan);
   await shareIt(ryan, "Walk the puppy");
-  await expect.poll(() => hub.puts).toBe(1);
+  await soon.poll(() => hub.puts).toBe(1);
   await addKey(sam);
   const offer = sam.getByRole("form", { name: "Walk the puppy" });
   await expect(offer).toContainText("You already have it");
@@ -159,7 +162,7 @@ test("someone who started from a copy of your backup already has the item: they'
   await expect(sam.getByRole("button", { name: "Stop sharing Walk the puppy" })).toBeVisible();
   await sam.goto("./#");
   await sam.getByRole("button", { name: /^Done/ }).first().click();
-  await expect.poll(() => [...hub.files.values()].join("")).toContain('"kind":"done"');
+  await soon.poll(() => [...hub.files.values()].join("")).toContain('"kind":"done"');
   // Coming back to the board, it says who did it, since the item has just left the list.
   await ryan.goto("./#");
   await ryan.evaluate(() => window.dispatchEvent(new Event("online")));
@@ -193,7 +196,7 @@ test("the quick start: set up, invite by a link, share from the item's page, and
   await ryan.getByRole("button", { name: "Add check-in…" }).click();
   await expect(ryan.locator('form[data-form="checkin"]')).toContainText("go to the others too");
   await ryan.getByRole("button", { name: "Cancel" }).click();
-  await expect.poll(() => hub.puts).toBe(1);
+  await soon.poll(() => hub.puts).toBe(1);
 
   // Their side: a new cycle-in, still on its welcome, opened by the link; then away to GitHub and back.
   const link = /https?:\/\/\S+\?share=\S+/.exec(message)?.[0] ?? "";
@@ -214,7 +217,7 @@ test("the quick start: set up, invite by a link, share from the item's page, and
   await expect(sam.getByRole("button", { name: "Stop sharing Dishes" })).toBeVisible();
   await sam.goto("./#");
   await sam.getByRole("button", { name: /^Done/ }).first().click();
-  await expect.poll(() => [...hub.files.values()].join("")).toContain('"kind":"done"');
+  await soon.poll(() => [...hub.files.values()].join("")).toContain('"kind":"done"');
 
   // It's in History under their name, apart from your own time.
   await ryan.goto("./#history");
@@ -251,7 +254,7 @@ test("a whole category (S3): shared after saying what goes, warned about when ad
   await noViolations(ryan);
   await ask.getByRole("button", { name: "Share it" }).click();
   await expect(ryan.getByRole("button", { name: "Stop sharing this category" })).toBeVisible();
-  await expect.poll(() => [...hub.files.values()].join("")).toContain("Bins");
+  await soon.poll(() => [...hub.files.values()].join("")).toContain("Bins");
 
   const sam = await person(browser, info, hub, "Sam");
   await addKey(sam);
@@ -269,15 +272,15 @@ test("a whole category (S3): shared after saying what goes, warned about when ad
   await ryan.getByRole("button", { name: "Add item…" }).click();
   const form = ryan.locator('form[data-form="add"]');
   await form.locator('input[name="name"]').fill("Sweep");
-  await form.locator('input[name="category"]').fill("house");
+  await partOf(form, "house");
   await expect(form).toContainText("House is shared, so this will be too.");
-  await form.locator('input[name="category"]').fill("Music");
+  await partOf(form, "Music");
   await expect(form).not.toContainText("is shared");
-  await form.locator('input[name="category"]').fill("house");
+  await partOf(form, "house");
   await noViolations(ryan);
   await form.locator('button[type="submit"]').click();
   await expect(ryan.locator(".shared-too")).toContainText("Sweep");
-  await expect.poll(() => [...hub.files.values()].join("")).toContain("Sweep");
+  await soon.poll(() => [...hub.files.values()].join("")).toContain("Sweep");
   await syncNow(sam);
   await expect(sam.getByRole("button", { name: "Stop sharing Sweep" })).toBeVisible();
   await sam.goto("./#focus/Chores");
@@ -304,7 +307,7 @@ test("putting something in a shared category says so first, from the QuickStart,
   await page.goto("./#");
   await page.getByRole("button", { name: "Add item…" }).click();
   await page.locator('form[data-form="add"] input[name="name"]').fill("Rake");
-  await page.locator('form[data-form="add"] input[name="category"]').fill("Yard");
+  await partOf(page.locator('form[data-form="add"]'), "Yard");
   await page.locator('form[data-form="add"] button[type="submit"]').click();
   await page.goto("./#focus/Yard");
   const arrange = page.locator('form[data-form="arrange"]');
@@ -386,7 +389,7 @@ test("a sync while you're typing leaves what you typed", async ({ browser }, inf
   await addKey(ryan);
   await addItem(ryan, "Dishes");
   await shareIt(ryan, "Dishes");
-  await expect.poll(() => hub.puts).toBe(1);
+  await soon.poll(() => hub.puts).toBe(1);
   await ryan.goto("./#");
   await ryan.getByRole("button", { name: "Add item…" }).click();
   const name = ryan.locator('form[data-form="add"] input[name="name"]');
@@ -409,7 +412,7 @@ test("stopping, then setting it up again, keeps you the same person", async ({ b
   await addKey(page);
   await addItem(page, "Dishes");
   await shareIt(page, "Dishes");
-  await expect.poll(() => hub.puts).toBe(1);
+  await soon.poll(() => hub.puts).toBe(1);
   const who = () => new Set([...[...hub.files.values()].join("").matchAll(/"by":\{"id":"([^"]+)"/g)].map((m) => m[1]));
   const before = who();
   await page.getByRole("button", { name: "Stop using this repo" }).click();
@@ -417,7 +420,7 @@ test("stopping, then setting it up again, keeps you the same person", async ({ b
   await page.getByLabel("Your name, as they'll see it").fill("Ryan K");
   await page.getByRole("button", { name: "Next" }).click();
   await addKey(page);
-  await expect.poll(() => [...hub.files.values()].join("")).toContain("Ryan K");
+  await soon.poll(() => [...hub.files.values()].join("")).toContain("Ryan K");
   expect(who()).toEqual(before);
 });
 
@@ -472,7 +475,7 @@ test("handing over a list (S1): theirs with nothing set up, sent again adds only
   await ryan.goto("./#focus/House");
   await ryan.getByRole("button", { name: "Share this category…" }).click();
   await ryan.getByRole("button", { name: "Share it", exact: true }).click();
-  await expect.poll(() => hub.puts).toBe(1);
+  await soon.poll(() => hub.puts).toBe(1);
   await sam.goto("./#sharing");
   await sam.getByLabel("Private repo's address").fill("https://github.com/our-farm/shared");
   await sam.getByLabel("Your name, as they'll see it").fill("Sam");
@@ -484,7 +487,7 @@ test("handing over a list (S1): theirs with nothing set up, sent again adds only
   await card.getByRole("button", { name: "Share them too" }).click();
   for (const n of ["Hens", "Water the beds", "Post"]) await expect(sam.getByRole("button", { name: `Stop sharing ${n}` })).toBeVisible();
   await addItem(ryan, "Bins");
-  await expect.poll(() => [...hub.files.values()].join("")).toContain("Bins");
+  await soon.poll(() => [...hub.files.values()].join("")).toContain("Bins");
   await syncNow(sam);
   await expect(sam.getByRole("button", { name: "Stop sharing Bins" })).toBeVisible();
 });
@@ -553,7 +556,7 @@ test("a how-to (S4): written on the item, seen before it goes, and there for who
   await noViolations(ryan);
   expect(hub.puts).toBe(0);
   await ask.getByRole("button", { name: "Share it" }).click();
-  await expect.poll(() => hub.puts).toBe(1);
+  await soon.poll(() => hub.puts).toBe(1);
   const sam = await person(browser, info, hub, "Sam");
   await addKey(sam);
   const offer = sam.getByRole("form", { name: "Feed the dog" });
@@ -566,7 +569,7 @@ test("a how-to (S4): written on the item, seen before it goes, and there for who
   await expect(sam.locator('form[data-form="howto"]')).toContainText("the others see this too");
   await sam.getByLabel("how to do it").fill("Three scoops now.");
   await sam.locator('form[data-form="howto"]').getByRole("button", { name: "Save" }).click();
-  await expect.poll(() => [...hub.files.values()].join("")).toContain("Three scoops now.");
+  await soon.poll(() => [...hub.files.values()].join("")).toContain("Three scoops now.");
   await syncNow(ryan);
   await ryan.goto("./#focus/House");
   await ryan.getByRole("link", { name: "Feed the dog", exact: true }).first().click();

@@ -744,14 +744,60 @@ button.do.primary { border-color: #1f62b8; background: #1f62b8; color: #fff; }
 .share-ask { border-top: 1px solid var(--line); padding: 0.6rem 0; }
 .paneltools a.do { display: inline-flex; align-items: center; text-decoration: none; }
 
-/* Story B6 (ADR-0062): a weekly item's days, shown while weekly is chosen. */
-.week-days { display: none; flex-basis: 100%; flex-wrap: wrap; gap: 0.3rem 0.8rem; align-items: center; margin: 0; padding: 0.5rem 0.7rem; border: 1px solid var(--line); border-radius: 0.4rem; }
-form:has(select[name="kind"] option[value="weekly"]:checked) .week-days { display: flex; }
-.week-days label { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 2rem; }
-.week-days small { flex-basis: 100%; color: var(--ink-2); }
-.week-days .which, .week-days .straddle { display: none; }
-.week-days:has(input:checked) .which { display: inline-flex; }
-.week-days:has([value="0"]:checked):has([value="1"]:checked):has([value="any"]:checked) .straddle { display: block; }
+/* Adding an item, and how often (itemform.ts): one question under another, what applies only, and the entry
+ * as it will be. Choices are real radios and boxes, drawn as buttons. */
+.itemcard h2 { margin: 0 0 1rem; font-size: 1.25rem; line-height: 1.25; text-wrap: balance; }
+.itemform { display: grid; gap: 1.25rem; flex-basis: 100%; min-width: 0; max-width: 34rem; padding: 0.25rem 0; }
+.itemform fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 0.6rem; }
+.itemform legend, .itemform .what { font-weight: 600; font-size: 0.95rem; color: var(--ink); padding: 0; }
+.itemform legend { margin-bottom: 0.45rem; }
+.itemform .week-days legend { font-weight: 400; }
+.itemform legend small { font-weight: 400; color: var(--ink-2); font-size: 0.85rem; }
+.itemform p { margin: 0; color: var(--ink-2); font-size: 0.9rem; }
+.itemform label:not(.pick) { display: grid; gap: 0.4rem; color: var(--ink); font-size: 0.95rem; }
+.itemform input:is([type="text"], [type="date"], [type="time"], [type="number"]) {
+  width: 100%; min-height: 2.75rem; padding: 0.55rem 0.75rem; font: inherit; font-size: 1rem; font-weight: 400; color: var(--ink);
+  background: var(--panel-2); border: 1px solid var(--ink-3); border-radius: 0.5rem;
+}
+.itemform input:is([type="date"], [type="time"], [type="number"]) { max-width: 12rem; }
+.picks { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.pick { position: relative; display: block; }
+.pick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.pick span { display: grid; place-items: center; min-height: 2.75rem; padding: 0.4rem 0.85rem; font-weight: 600; font-size: 0.95rem; color: var(--ink); background: var(--panel-2); border: 1px solid var(--ink-3); border-radius: 0.5rem; }
+.pick input:checked + span { background: #1f62b8; border-color: #1f62b8; color: #fff; }
+.pick input:focus-visible + span { outline: 2px solid var(--ink-2); outline-offset: 2px; }
+.kinds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; }
+.kinds .pick span { padding: 0.4rem 0; border-radius: 0; }
+.kinds .pick:first-child span { border-radius: 0.5rem 0 0 0.5rem; }
+.kinds .pick:last-child span { border-radius: 0 0.5rem 0.5rem 0; }
+.kinds .pick + .pick { margin-left: -1px; }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.3rem; }
+.days .pick span { padding: 0.4rem 0; font-size: 0.9rem; }
+.itemform :is(.week-days, .once, .which, .straddle, .other), .itemform:not(.has-due) .lead { display: none; }
+form:has([name="kind"][value="weekly"]:checked) .week-days, form:has([name="kind"][value="one-off"]:checked) .once { display: grid; gap: 0.6rem; }
+.itemform.many-days .which { display: flex; }
+.itemform:has([name="day"][value="0"]:checked):has([name="day"][value="1"]:checked):has([name="which"][value="any"]:checked) .straddle { display: block; color: var(--ink-2); }
+.itemform:has([name="cat"][value=""]:checked) .other { display: block; }
+.more-fields summary { cursor: pointer; color: var(--ink-2); font-size: 0.9rem; padding: 0.25rem 0; }
+.more-fields[open] summary { margin-bottom: 0.5rem; }
+.entry { border-left: 4px solid var(--c); background: var(--panel-2); border-radius: 0 0.5rem 0.5rem 0; padding: 0.75rem 0.9rem; display: grid; gap: 0.15rem; overflow-wrap: anywhere; }
+.entry .entry-says, .entry .entry-often { color: var(--ink-2); font-size: 0.875rem; }
+.entry .entry-says { margin-bottom: 0.25rem; }
+.entry .entry-name, .entry .entry-often { margin-left: 1rem; }
+.entry .open { color: var(--ink-2); border: 1px dashed var(--ink-3); border-radius: 0.3rem; padding: 0 0.45rem; }
+/* On a wide window the entry takes shape beside the questions, not under them. */
+@media (min-width: 56rem) {
+  .itemform[data-form="add"] { max-width: none; grid-template-columns: minmax(0, 34rem) minmax(0, 1fr); column-gap: 3rem; }
+  .itemform[data-form="add"] > * { grid-column: 1; }
+  .itemform[data-form="add"] > .preview { grid-column: 2; grid-row: 1 / span 3; align-self: start; max-width: 26rem; }
+}
+.allverbs ~ .itemform { margin-top: 1.1rem; }
+.itemform .often-now { color: var(--ink); font-weight: 600; }
+.itemform .form-error { color: var(--overdue); font-weight: 600; }
+.itemform .form-error:empty, .itemform .shared-slot:empty { display: none; }
+.form-actions { display: flex; gap: 0.6rem; }
+.itemform .form-actions .do { font-size: 1rem; min-height: 2.75rem; padding: 0.6rem 1.1rem; }
+.itemform .form-actions .primary { flex: 1; background: #1f62b8; border-color: #1f62b8; color: #fff; }
 
 /* Story S4 (ADR-0063): how an item is done. */
 .howto { display: block; white-space: pre-line; overflow-wrap: anywhere; font-size: 0.95rem; line-height: 1.45; color: var(--ink); margin: 0.2rem 0; }

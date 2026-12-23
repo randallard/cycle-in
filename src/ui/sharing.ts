@@ -6,7 +6,7 @@ import { NEW_ORG_URL, membersUrl, peopleUrl, repoUrl, type Site } from "../core/
 import { repoName } from "../core/sitekey";
 import { dayKey } from "../core/time";
 import type { ItemState, State } from "../core/types";
-import { cadenceLabel, esc, fmtDay, fmtTimeOfDay, howtoHtml } from "./format";
+import { oftenText, esc, fmtDay, fmtTimeOfDay, howtoHtml } from "./format";
 import { SAME_ADDRESS, keyFormHtml } from "./sitekey";
 
 export interface SharingOpts {
@@ -119,7 +119,7 @@ function inviteHtml(repo: Site, o: SharingOpts, open: boolean): string {
 /** What's offered: a category shared as a whole is one card with one yes; other items have one each. */
 function offersHtml(state: State, o: SharingOpts): string {
   const about = (f: SharedOffer): string =>
-    `${esc(cadenceLabel(f.cadence))}${f.lastDoneDay !== undefined ? `, last done ${esc(f.lastDoneDay === dayKey(o.now) ? "today" : fmtDay(f.lastDoneDay))}` : ""}`;
+    `${esc(oftenText(f.cadence))}${f.lastDoneDay !== undefined ? `, last done ${esc(f.lastDoneDay === dayKey(o.now) ? "today" : fmtDay(f.lastDoneDay))}` : ""}`;
   // An item you already have asks by itself, since saying yes changes it.
   const groups = new Map<string, SharedOffer[]>();
   const have = new Map<string, SharedOffer[]>();

@@ -1,6 +1,7 @@
 // Story B2 (ADR-0025): a category can be labeled, put under another, and renamed, and its totals
 // include everything under it.
 import { expect, test, type Page } from "@playwright/test";
+import { partOf } from "./partof";
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -11,7 +12,7 @@ test.beforeEach(async ({ page }) => {
 async function addItem(page: Page, name: string, category: string): Promise<void> {
   await page.getByRole("button", { name: "Add item…" }).click();
   await page.locator('form[data-form="add"] input[name="name"]').fill(name);
-  await page.locator('form[data-form="add"] input[name="category"]').fill(category);
+  await partOf(page.locator('form[data-form="add"]'), category);
   await page.locator('form[data-form="add"] button[type="submit"]').click();
 }
 
