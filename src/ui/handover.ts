@@ -27,32 +27,31 @@ export function handOverHtml(list: HandedList, message: string, canShare: boolea
 }
 
 /** A list a link opened. `have`: the ids already in this cycle-in, which stay as they are. */
-export function handedHtml(list: HandedList | undefined, have: ReadonlySet<string>, dateStr: string): string {
+export function handedHtml(list: HandedList | undefined, have: ReadonlySet<string>): string {
   const fresh = list?.items.filter((i) => !have.has(i.id)) ?? [];
   const old = (list?.items.length ?? 0) - fresh.length;
+  const back = (text: string): string => `<p class="form-actions"><a class="do" href="#">${text}</a></p>`;
   const body =
     list === undefined
-      ? `<header><h2 id="handed">This list didn't arrive whole</h2></header>
+      ? `<h2 id="handed">This list didn't arrive whole</h2>
           <p>The link may have been cut short on the way. Ask for it again, and open it from the message itself.</p>
-          <p class="pub-actions"><a class="do" href="#">Go to cycle-in</a></p>`
+          ${back("Go to cycle-in")}`
       : fresh.length === 0
-        ? `<header><h2 id="handed">${esc(list.category)}</h2></header>
+        ? `<h2 id="handed">${esc(list.category)}</h2>
           <p>You already have everything on this list.</p>
-          <p class="pub-actions"><a class="do" href="#">Go to cycle-in</a></p>`
-        : `<header><h2 id="handed">A list for you: ${esc(list.category)}</h2></header>
-          <ul>${fresh.map((i) => `<li><b>${esc(i.name)}</b> <span class="sub">${esc(oftenText(i.cadence))}</span>${howtoHtml(i.howto)}</li>`).join("")}</ul>
+          ${back("Go to your list")}`
+        : `<h2 id="handed">A list for you: ${esc(list.category)}</h2>
+          <p>cycle-in shows what's due and keeps up with what you've done. It's free, with nothing to sign up for.</p>
+          <ul class="mine">${fresh.map((i) => `<li><span class="name"><b>${esc(i.name)}</b><small>${esc(oftenText(i.cadence))}</small>${howtoHtml(i.howto)}</span></li>`).join("")}</ul>
           ${old > 0 ? `<p>You already have ${String(old)} more from it, which ${old === 1 ? "stays as it is" : "stay as they are"}.</p>` : ""}
-          <form data-form="handed" class="pub-form">
+          <form data-form="handed" class="itemform">
             <label>Put them in <input type="text" name="category" required maxlength="${String(MAX_CATEGORY)}" value="${esc(list.category)}" autocomplete="off" /></label>
-            <p class="pub-actions"><button class="do primary" type="submit">Add ${fresh.length === 1 ? "it" : `all ${String(fresh.length)}`}</button><a class="do" href="#">No thanks</a></p>
+            <p class="form-actions"><button class="do primary" type="submit">Add ${fresh.length === 1 ? "it" : `all ${String(fresh.length)}`}</button><a class="do" href="#">No thanks</a></p>
           </form>
-          <p class="sub">cycle-in shows what's due and keeps up with what you've done. It's free, with nothing to sign up for. The list is yours once you add it: change it as you like, and nothing goes back to whoever sent it. <a href="#kept">Where your things are kept</a></p>`;
+          <p class="after">The list is yours once you add it: change it as you like, and nothing goes back to whoever sent it. <a href="#kept">Where your things are kept</a></p>`;
   return `
-      <div class="board kept sharing">
-        <div class="top">
-          <h1><a href="#">cycle-in</a></h1>
-          <span class="date">${esc(dateStr)} · a list for you</span>
-        </div>
-        <section class="panel" aria-labelledby="handed">${body}</section>
+      <div class="board sharing">
+        <div class="top"><h1><a href="#">cycle-in</a></h1></div>
+        <div class="stack"><section class="sheet opened" aria-labelledby="handed">${body}</section></div>
       </div>`;
 }
