@@ -5,10 +5,10 @@ import { handoverUrl, listFrom, listOf, type HandedList } from "./handover";
 import type { ItemState } from "./types";
 
 const item = (over: Partial<ItemState>): ItemState => ({ id: "a", name: "Hens", category: "Farm", cadence: { kind: "daily" }, held: false, archived: false, ...over });
-const words = fc.string({ unit: "grapheme", minLength: 1, maxLength: 30 }).filter((s) => s.trim() !== "" && s.length <= 60);
+const words = fc.string({ unit: "grapheme", minLength: 1, maxLength: 30 }).filter((s) => s.trim() === s && s !== "" && !s.includes("\r") && s.length <= 60);
 const list: fc.Arbitrary<HandedList> = fc.record({
   category: words,
-  items: fc.uniqueArray(fc.record({ id: fc.uuid(), name: words, cadence: fc.constantFrom({ kind: "daily" as const, atTime: { hour: 7, minute: 30 } }, { kind: "weekly" as const }, { kind: "weekly" as const, days: [1, 3, 5], everyDay: true as const }, { kind: "weekly" as const, days: [6, 0] }, { kind: "one-off" as const, due: "2026-12-30" }) }), { minLength: 1, maxLength: 12, selector: (i) => i.id }),
+  items: fc.uniqueArray(fc.record({ id: fc.uuid(), name: words, cadence: fc.constantFrom({ kind: "daily" as const, atTime: { hour: 7, minute: 30 } }, { kind: "weekly" as const }, { kind: "weekly" as const, days: [1, 3, 5], everyDay: true as const }, { kind: "weekly" as const, days: [6, 0] }, { kind: "one-off" as const, due: "2026-12-30" }), howto: words }, { requiredKeys: ["id", "name", "cadence"] }), { minLength: 1, maxLength: 12, selector: (i) => i.id }),
 });
 const hashOf = (l: HandedList): string => new URL(handoverUrl("https://a.example/cycle-in/?x=1#y", l)).hash;
 
@@ -30,11 +30,11 @@ describe("a list in a link (ADR-0061)", () => {
   });
   it("holds only names and how often, of what's still to do in that category", () => {
     const l = listOf("Farm", [
-      item({ id: "a", subCategory: "SECRET", lastDoneDay: "2026-12-01", shared: true }),
+      item({ id: "a", howto: "Two scoops", subCategory: "SECRET", lastDoneDay: "2026-12-01", shared: true }),
       item({ id: "b", name: "Put away", archived: true }),
       item({ id: "c", name: "Done once", cadence: { kind: "one-off" }, lastDoneDay: "2026-12-01" }),
       item({ id: "d", name: "Cello", category: "Music" }),
     ]);
-    expect(l).toEqual({ category: "Farm", items: [{ id: "a", name: "Hens", cadence: { kind: "daily" } }] });
+    expect(l).toEqual({ category: "Farm", items: [{ id: "a", name: "Hens", cadence: { kind: "daily" }, howto: "Two scoops" }] });
   });
 });

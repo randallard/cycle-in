@@ -1,4 +1,5 @@
 // Story S1 (ADR-0061): a category's items handed over as a copy, inside a link. Pure.
+import { cleanHowto } from "./howto";
 import { MAX_CATEGORY } from "./quickstart";
 import { parseCadence } from "./shared";
 import type { Cadence, ItemState } from "./types";
@@ -8,6 +9,8 @@ export interface HandedItem {
   id: string;
   name: string;
   cadence: Cadence;
+  /** Story S4 (ADR-0063). */
+  howto?: string;
 }
 
 export interface HandedList {
@@ -29,13 +32,13 @@ export function listOf(category: string, items: readonly ItemState[]): HandedLis
     category,
     items: items
       .filter((i) => i.category === category && !i.archived && !(i.cadence.kind === "one-off" && i.lastDoneDay !== undefined))
-      .map(({ id, name, cadence }) => ({ id, name, cadence })),
+      .map(({ id, name, cadence, howto }) => ({ id, name, cadence, ...(howto !== undefined ? { howto } : {}) })),
   };
 }
 
 /** cycle-in's address with the list after the `#`, which browsers don't send to the site. */
 export function handoverUrl(appBase: string, list: HandedList): string {
-  const text = JSON.stringify([1, list.category, list.items.map((i) => [i.id, i.name, i.cadence])]);
+  const text = JSON.stringify([1, list.category, list.items.map((i) => [i.id, i.name, i.cadence, ...(i.howto !== undefined ? [i.howto] : [])])]);
   const b64 = btoa(Array.from(new TextEncoder().encode(text), (b) => String.fromCharCode(b)).join(""));
   const u = new URL(appBase);
   u.search = "";
@@ -64,10 +67,12 @@ export function listFrom(hash: string): HandedList | undefined {
   for (const one of list) {
     if (!Array.isArray(one)) return undefined;
     const parts: unknown[] = one;
-    const [id, name, how] = parts;
+    const [id, name, how, words] = parts;
+    const howto = words === undefined ? "" : cleanHowto(words);
+    if (howto === undefined) return undefined;
     const cadence = parseCadence(how);
     if (typeof id !== "string" || id === "" || typeof name !== "string" || name.trim() === "" || name.length > MAX_NAME || cadence === undefined) return undefined;
-    if (!items.has(id)) items.set(id, { id, name, cadence });
+    if (!items.has(id)) items.set(id, { id, name, cadence, ...(howto !== "" ? { howto } : {}) });
   }
   return items.size > 0 ? { category, items: [...items.values()] } : undefined;
 }

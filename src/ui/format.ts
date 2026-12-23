@@ -106,6 +106,9 @@ export function fmtDay(key: string): string {
   return fromDayKey(key).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
+/** Story S4 (ADR-0063): an item's how-to, wherever it's shown; "" without one. */
+export const howtoHtml = (text: string | undefined): string => (text !== undefined ? `<span class="howto">${esc(text)}</span>` : "");
+
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 
 /** Story B6 (ADR-0062): "Sat or Sun", "Mon, Wed and Fri", or "" without days. */

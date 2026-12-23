@@ -6,7 +6,7 @@ import { NEW_ORG_URL, membersUrl, peopleUrl, repoUrl, type Site } from "../core/
 import { repoName } from "../core/sitekey";
 import { dayKey } from "../core/time";
 import type { ItemState, State } from "../core/types";
-import { cadenceLabel, esc, fmtDay, fmtTimeOfDay } from "./format";
+import { cadenceLabel, esc, fmtDay, fmtTimeOfDay, howtoHtml } from "./format";
 import { SAME_ADDRESS, keyFormHtml } from "./sitekey";
 
 export interface SharingOpts {
@@ -29,10 +29,12 @@ export interface SharingOpts {
   canShare: boolean;
   /** Category names to pick from when adding an item. */
   categories: readonly string[];
+  /** An item picked to share that has a how-to, which is shown first (S4). */
+  asking?: ItemState;
 }
 
 const WARN =
-  "Everyone who can open the repo can read what's shared, and GitHub keeps a copy, even of what you later undo or stop sharing. Time and notes on a shared item go too, and a category's name if you share all of it. Nothing else in cycle-in does.";
+  "Everyone who can open the repo can read what's shared, and GitHub keeps a copy, even of what you later undo or stop sharing. Its how-to, and your time and notes on it, go too, and a category's name if you share all of it. Nothing else in cycle-in does.";
 
 /** When someone did it: "today at 12:52 PM", or the day it was for and when they said so. */
 export function whenDone(c: { at: string; day: string }, now: Date): string {
@@ -132,7 +134,7 @@ function offersHtml(state: State, o: SharingOpts): string {
     const name = last?.group?.name ?? "";
     return `<form data-form="group-accept" data-group="${esc(id)}" class="pub-form" aria-label="${esc(name)}">
             <p><b>${esc(last?.by.name ?? "")}</b> shared all of <b>${esc(name)}</b>, ${all.length === 1 ? "1 item" : `${String(all.length)} items`}:</p>
-            <ul>${all.map((f) => `<li><b>${esc(f.name)}</b> <span class="sub">${about(f)}</span></li>`).join("")}</ul>
+            <ul>${all.map((f) => `<li><b>${esc(f.name)}</b> <span class="sub">${about(f)}</span>${howtoHtml(f.howto)}</li>`).join("")}</ul>
             <label>Your category for them <input type="text" name="category" required value="${esc(name)}" list="share-cats" autocomplete="off" /></label>
             <p class="sub">What they add to it later joins yours by itself. What you add isn't shared back.</p>
             <p class="pub-actions"><button class="do primary" type="submit">Add ${all.length === 1 ? "it" : "them all"}</button><button class="do" type="button" data-action="group-no" data-group="${esc(id)}">No thanks</button></p>
@@ -153,7 +155,7 @@ function offersHtml(state: State, o: SharingOpts): string {
             <ul>${all
               .map((f) => {
                 const mine = state.items[f.itemId]?.name;
-                return `<li><b>${esc(f.name)}</b> <span class="sub">${about(f)}${mine !== f.name ? `; yours is called ${esc(mine ?? "")}` : ""}</span></li>`;
+                return `<li><b>${esc(f.name)}</b> <span class="sub">${about(f)}${mine !== f.name ? `; yours is called ${esc(mine ?? "")}` : ""}</span>${howtoHtml(f.howto)}</li>`;
               })
               .join("")}</ul>
             <p>Share them too, and each is done for both of you when either does it. They stay in your category, and take these names and how often.${alone ? " What they add to it later joins yours by itself." : ""}</p>
@@ -164,7 +166,7 @@ function offersHtml(state: State, o: SharingOpts): string {
   const each = single.map((f) => {
     const mine = state.items[f.itemId]?.name;
     return `<form data-form="share-accept" data-item="${esc(f.itemId)}" class="pub-form" aria-label="${esc(f.name)}">
-            <p><b>${esc(f.by.name)}</b> shared <b>${esc(f.name)}</b>: ${about(f)}.</p>
+            <p><b>${esc(f.by.name)}</b> shared <b>${esc(f.name)}</b>: ${about(f)}.${howtoHtml(f.howto)}</p>
             ${
               f.have === true
                 ? `<p>You already have it${mine !== f.name ? `, as <b>${esc(mine ?? "")}</b>` : ""}. Share it too, and it's done for both of you when either does it. It takes their name and how often.</p>`
@@ -224,7 +226,10 @@ export function sharingHtml(state: State, o: SharingOpts): string {
               : `<p>Nothing yet.</p>`
           }
           ${
-            others.length > 0
+            o.asking !== undefined
+              ? `<div class="share-ask" role="group" aria-label="Share ${esc(o.asking.name)}"><p><b>Share ${esc(o.asking.name)}?</b> Its how-to goes with it:${howtoHtml(o.asking.howto)}</p>
+            <p class="pub-actions"><button class="do primary" data-action="share-start" data-item="${esc(o.asking.id)}">Share it</button><button class="do" data-action="share-ask-cancel">Cancel</button></p></div>`
+              : others.length > 0
               ? `<form data-form="share-item" class="pub-form">
             <label>Share an item <select name="item">${others.map((i) => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join("")}</select></label>
             <p class="pub-actions"><button class="do" type="submit">Share it</button></p>

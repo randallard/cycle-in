@@ -23,6 +23,8 @@ export type CycleEvent = EventBase &
       }
     /** The promote/demote flow — first-class, per ADR-0003. */
     | { kind: "cadence-changed"; itemId: string; cadence: Cadence }
+    /** Story S4 (ADR-0063): how it's done, in a few words; "" takes it away. */
+    | { kind: "item-howto"; itemId: string; text: string }
     | { kind: "item-archived"; itemId: string }
     | { kind: "item-unarchived"; itemId: string }
     | { kind: "item-held"; itemId: string }
@@ -134,6 +136,8 @@ export type CycleEvent = EventBase &
      * wins; without a repo, sharing is off. */
     | { kind: "sharing-set"; repo?: string; person?: string; name?: string }
     | { kind: "item-shared"; itemId: string; name: string; cadence: Cadence; lastDoneDay?: string;
+        /** Story S4 (ADR-0063): its how-to then, if it had one. */
+        howto?: string;
         /** Story S3 (ADR-0060): the shared category it went with, and that category's name then. */
         group?: { id: string; name: string } }
     /** Story S3 (ADR-0060): this category is shared as a whole, so an item put in it later is too. */

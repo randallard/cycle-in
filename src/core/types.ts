@@ -110,6 +110,8 @@ export interface ItemState {
   archived: boolean;
   /** Latest effective day ("YYYY-MM-DD") a done was recorded for, if any. */
   lastDoneDay?: string;
+  /** Story S4 (ADR-0063): how it's done, in a few words. */
+  howto?: string;
   /** Every day it was done, by anyone (story B6): a weekly item with days asks which of them it was. */
   doneDays?: string[];
   /** Story S2: who did it that day, when it was someone else you share it with and not you. */

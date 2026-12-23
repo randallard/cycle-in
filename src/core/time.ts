@@ -97,3 +97,12 @@ export function seededShuffle<T>(items: readonly T[], seed: number): T[] {
   }
   return out;
 }
+
+/** The time for a new event: now, or just after the last one when they'd be the same. Events sort by time and
+ * then by a random id, so two made in one go (an item and its how-to) could otherwise swap. A clock that was
+ * put back more than a second is believed. */
+export function nextAt(now: Date, last: string | undefined): string {
+  const was = last !== undefined ? Date.parse(last) : NaN;
+  const t = now.getTime();
+  return new Date(was >= t && was - t < 1_000 ? was + 1 : t).toISOString();
+}

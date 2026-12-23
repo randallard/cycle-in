@@ -489,9 +489,86 @@ test("handing over a list (S1): theirs with nothing set up, sent again adds only
   await expect(sam.getByRole("button", { name: "Stop sharing Bins" })).toBeVisible();
 });
 
+test("every item of a long list arrives with its how-to (S4)", async ({ browser }, info) => {
+  const items = Array.from({ length: 20 }, (_, i) => [`id-${String(i)}`, `Chore ${String(i)}`, { kind: "daily" }, `How ${String(i)}`]);
+  const page = await open(browser, info, new Hub());
+  await page.goto(`./#list=${Buffer.from(JSON.stringify([1, "House", items])).toString("base64url")}`);
+  await page.getByRole("button", { name: "Add all 20" }).click();
+  await expect(page.locator("#app p.status")).toContainText("Added 20 things");
+  await page.getByRole("button", { name: "Back up" , exact: true }).waitFor();
+  for (let i = 0; i < 20; i++) {
+    await page.goto(`./#item/id-${String(i)}`);
+    await expect(page.locator(".detail .howto")).toHaveText(`How ${String(i)}`);
+  }
+});
+
 test("a list's link cut short says so, and adds nothing", async ({ browser }, info) => {
   const page = await open(browser, info, new Hub());
   await page.goto("./#list=WzEsIkhvdXNlIixbWyJ");
   await expect(page.getByRole("heading", { name: "This list didn't arrive whole" })).toBeVisible();
   await noViolations(page);
+});
+
+test("a how-to (S4): written on the item, seen before it goes, and there for whoever it's given to", async ({ browser }, info) => {
+  const hub = new Hub();
+  const ryan = await person(browser, info, hub, "Ryan");
+  await addKey(ryan);
+  await addItem(ryan, "Feed the dog");
+  await ryan.goto("./#");
+  await ryan.getByRole("link", { name: "Feed the dog", exact: true }).click();
+  await ryan.getByRole("button", { name: "Write how-to…" }).click();
+  const form = ryan.locator('form[data-form="howto"]');
+  await expect(form).toContainText("It goes along if you share this or hand it over");
+  await form.getByLabel("how to do it").fill("Two scoops.\nThe bag is in the pantry.");
+  await noViolations(ryan);
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(ryan.locator(".detail .howto")).toHaveText("Two scoops.\nThe bag is in the pantry.");
+  // On the list, in the ⋯ menu.
+  await ryan.goto("./#");
+  const row = ryan.locator("li.item").filter({ hasText: "Feed the dog" }).first();
+  await expect(row).toContainText("how-to in ⋯");
+  await row.getByRole("button", { name: "More actions for Feed the dog" }).click();
+  await expect(row.locator(".howto")).toContainText("Two scoops");
+  await noViolations(ryan);
+
+  // Handed over: shown before it's sent, and to whoever opens it.
+  await ryan.goto("./#focus/House");
+  await ryan.getByRole("button", { name: "Hand over this list…" }).click();
+  const hand = ryan.getByRole("group", { name: "Hand over House" });
+  await expect(hand.locator(".howto")).toContainText("in the pantry");
+  const link = /https?:\/\/\S+#list=\S+/.exec(await hand.locator(".qs-message").innerText())?.[0] ?? "";
+  const pat = await open(browser, info, hub);
+  await pat.goto(link);
+  await expect(pat.locator(".howto")).toContainText("Two scoops");
+  await pat.getByRole("button", { name: "Add it" }).click();
+  await pat.getByRole("link", { name: "Feed the dog", exact: true }).click();
+  await expect(pat.locator(".detail .howto")).toContainText("Two scoops");
+
+  // Shared from the Sharing page: seen first, then the other person has it and can change it for both.
+  await ryan.goto("./#sharing");
+  await ryan.getByLabel("Share an item").selectOption({ label: "Feed the dog" });
+  await ryan.getByRole("button", { name: "Share it" }).click();
+  const ask = ryan.getByRole("group", { name: "Share Feed the dog" });
+  await expect(ask.locator(".howto")).toContainText("in the pantry");
+  await noViolations(ryan);
+  expect(hub.puts).toBe(0);
+  await ask.getByRole("button", { name: "Share it" }).click();
+  await expect.poll(() => hub.puts).toBe(1);
+  const sam = await person(browser, info, hub, "Sam");
+  await addKey(sam);
+  const offer = sam.getByRole("form", { name: "Feed the dog" });
+  await expect(offer.locator(".howto")).toContainText("Two scoops");
+  await offer.getByLabel("Your category for it").fill("Chores");
+  await offer.getByRole("button", { name: "Add it" }).click();
+  await sam.goto("./#");
+  await sam.getByRole("link", { name: "Feed the dog", exact: true }).click();
+  await sam.getByRole("button", { name: "Change how-to…" }).click();
+  await expect(sam.locator('form[data-form="howto"]')).toContainText("the others see this too");
+  await sam.getByLabel("how to do it").fill("Three scoops now.");
+  await sam.locator('form[data-form="howto"]').getByRole("button", { name: "Save" }).click();
+  await expect.poll(() => [...hub.files.values()].join("")).toContain("Three scoops now.");
+  await syncNow(ryan);
+  await ryan.goto("./#focus/House");
+  await ryan.getByRole("link", { name: "Feed the dog", exact: true }).first().click();
+  await expect(ryan.locator(".detail .howto")).toHaveText("Three scoops now.");
 });

@@ -3,6 +3,7 @@
 import type { CycleEvent } from "./events";
 import { compareEvents } from "./events";
 import { weekDays } from "./cadence";
+import { cleanHowto } from "./howto";
 import { dayKey } from "./time";
 import { isCadenceKind, type Cadence, type ItemState, type State } from "./types";
 
@@ -25,13 +26,15 @@ export interface SharedCategory {
 
 /** One thing said about a shared item. Never its tags, nor its category unless that's shared as a whole (ADR-0060). */
 export type SharedFact =
-  | { kind: "offer"; name: string; cadence: Cadence; lastDoneDay?: string; group?: SharedGroup }
+  | { kind: "offer"; name: string; cadence: Cadence; lastDoneDay?: string; howto?: string; group?: SharedGroup }
   | { kind: "stop" }
   | { kind: "done"; day: string }
   | { kind: "log"; entryId: string; day: string; minutes?: number; notes?: string }
   | { kind: "fix"; entryId: string; day?: string; minutes?: number; notes?: string; removed?: boolean }
   | { kind: "rename"; name: string }
   | { kind: "cadence"; cadence: Cadence }
+  /** Story S4 (ADR-0063): "" when it was taken away. */
+  | { kind: "howto"; text: string }
   /** Takes back the fact made from that event. Only its maker's own. */
   | { kind: "undo"; target: string };
 
@@ -65,6 +68,7 @@ export interface SharedOffer {
   name: string;
   cadence: Cadence;
   lastDoneDay?: string;
+  howto?: string;
   /** You already have this item, from a backup of theirs or the other way round, but don't share it. */
   have?: true;
   /** The category it was shared with, when that was shared as a whole. */
@@ -107,6 +111,17 @@ export function parseCadence(v: unknown): Cadence | undefined {
   };
 }
 
+const howtoOf = (v: unknown): { howto?: string } => {
+  const how = cleanHowto(v);
+  return how !== undefined && how !== "" ? { howto: how } : {};
+};
+
+/** Give an item its how-to, or take it away with "". */
+export function setHowto(it: { howto?: string }, text: string): void {
+  if (text !== "") it.howto = text;
+  else delete it.howto;
+}
+
 function parseFact(v: unknown): SharedFact | undefined {
   const name = text(get(v, "name"));
   const cadence = parseCadence(get(v, "cadence"));
@@ -124,7 +139,7 @@ function parseFact(v: unknown): SharedFact | undefined {
       const gid = text(get(get(v, "group"), "id"));
       const gname = text(get(get(v, "group"), "name"));
       return name !== undefined && cadence !== undefined
-        ? { kind: "offer", name, cadence, ...(last !== undefined ? { lastDoneDay: last } : {}), ...(gid !== undefined && gname !== undefined ? { group: { id: gid, name: gname } } : {}) }
+        ? { kind: "offer", name, cadence, ...(last !== undefined ? { lastDoneDay: last } : {}), ...howtoOf(get(v, "howto")), ...(gid !== undefined && gname !== undefined ? { group: { id: gid, name: gname } } : {}) }
         : undefined;
     }
     case "stop":
@@ -143,6 +158,10 @@ function parseFact(v: unknown): SharedFact | undefined {
       return name !== undefined ? { kind: "rename", name } : undefined;
     case "cadence":
       return cadence !== undefined ? { kind: "cadence", cadence } : undefined;
+    case "howto": {
+      const how = cleanHowto(get(v, "text"));
+      return how !== undefined ? { kind: "howto", text: how } : undefined;
+    }
     case "undo": {
       const target = text(get(v, "target"));
       return target !== undefined ? { kind: "undo", target } : undefined;
@@ -192,6 +211,7 @@ export function outgoing(events: readonly CycleEvent[], me: Person): SharedEvent
           name: e.name,
           cadence: e.cadence,
           ...(e.lastDoneDay !== undefined ? { lastDoneDay: e.lastDoneDay } : {}),
+          ...howtoOf(e.howto),
           ...(e.group !== undefined ? { group: e.group } : {}),
         });
         break;
@@ -235,6 +255,11 @@ export function outgoing(events: readonly CycleEvent[], me: Person): SharedEvent
       case "cadence-changed":
         if (on.has(e.itemId)) say(e, e.itemId, { kind: "cadence", cadence: e.cadence });
         break;
+      case "item-howto": {
+        const how = cleanHowto(e.text);
+        if (on.has(e.itemId) && how !== undefined) say(e, e.itemId, { kind: "howto", text: how });
+        break;
+      }
       case "event-retracted": {
         const itemId = sent.get(e.targetEventId);
         // Undoing the share itself goes even though it's no longer on.
@@ -313,6 +338,7 @@ export function foldShared(
   const mine = new Set(events.map((e) => e.id));
   const named = new Map<string, { at: string; id: string }>();
   const timed = new Map<string, { at: string; id: string }>();
+  const told = new Map<string, { at: string; id: string }>();
   /** When you last said no to an item, or stopped sharing it. */
   const declined = new Map<string, string>();
   const everShared = new Set<string>();
@@ -320,6 +346,7 @@ export function foldShared(
   for (const e of events) {
     if (e.kind === "item-renamed") named.set(e.itemId, e);
     else if (e.kind === "cadence-changed") timed.set(e.itemId, e);
+    else if (e.kind === "item-howto") told.set(e.itemId, e);
     else if (e.kind === "share-declined") declined.set(e.itemId, e.at);
     else if (e.kind === "item-shared" || e.kind === "item-unshared") {
       if (e.kind === "item-shared") everShared.add(e.itemId);
@@ -365,9 +392,11 @@ export function foldShared(
     switch (fact.kind) {
       case "offer":
         if (by.id !== me && has?.shared !== true)
-          offers.set(itemId, { ...(has !== undefined ? { have: true as const } : {}), itemId, by, at, name: fact.name, cadence: fact.cadence, ...(fact.group !== undefined ? { group: fact.group } : {}), ...(fact.lastDoneDay !== undefined ? { lastDoneDay: fact.lastDoneDay } : {}) });
+          offers.set(itemId, { ...(has !== undefined ? { have: true as const } : {}), itemId, by, at, name: fact.name, cadence: fact.cadence, ...howtoOf(fact.howto), ...(fact.group !== undefined ? { group: fact.group } : {}), ...(fact.lastDoneDay !== undefined ? { lastDoneDay: fact.lastDoneDay } : {}) });
         // On an item you share, only when it was last done is news; the name and cadence may be older.
         if (it !== undefined && fact.lastDoneDay !== undefined) did(fact.lastDoneDay);
+        // A how-to only they had, unless one was ever written here.
+        if (it !== undefined && it.howto === undefined && fact.howto !== undefined && !told.has(itemId)) it.howto = fact.howto;
         break;
       case "stop":
         if (offer?.by.id === by.id) offers.delete(itemId);
@@ -407,6 +436,10 @@ export function foldShared(
         if (it !== undefined && later({ at, id }, timed.get(itemId))) it.cadence = fact.cadence;
         if (offer !== undefined) offer.cadence = fact.cadence;
         break;
+      case "howto":
+        if (it !== undefined && later({ at, id }, told.get(itemId))) setHowto(it, fact.text);
+        if (offer !== undefined) setHowto(offer, fact.text);
+        break;
       case "undo":
         break; // applied above
     }
@@ -441,7 +474,7 @@ export function foldGroups(events: readonly CycleEvent[], nameNow: (category: st
   };
 }
 
-type ShareInput = { kind: "item-shared"; itemId: string; name: string; cadence: Cadence; lastDoneDay?: string; group?: SharedGroup };
+type ShareInput = { kind: "item-shared"; itemId: string; name: string; cadence: Cadence; lastDoneDay?: string; howto?: string; group?: SharedGroup };
 
 /** What sharing an item puts in the log: how it is now. When it was last done goes only if that was you;
  * otherwise they already know. */
@@ -452,8 +485,28 @@ export function shareInput(it: ItemState, group?: SharedCategory): ShareInput {
     name: it.name,
     cadence: it.cadence,
     ...(it.lastDoneDay !== undefined && it.lastDoneBy === undefined ? { lastDoneDay: it.lastDoneDay } : {}),
+    ...howtoOf(it.howto),
     ...(group !== undefined ? { group: { id: group.id, name: group.category } } : {}),
   };
+}
+
+type TakenInput =
+  | ShareInput
+  | { kind: "item-added"; item: { id: string; name: string; category: string; cadence: Cadence } }
+  | { kind: "item-howto"; itemId: string; text: string };
+
+/** Taking an item given to you, in a category of yours; the how-to it came with is yours too. */
+export function addInputs(i: { id: string; name: string; cadence: Cadence; howto?: string }, category: string): TakenInput[] {
+  return [
+    { kind: "item-added", item: { id: i.id, name: i.name, category, cadence: i.cadence } },
+    ...(i.howto !== undefined ? [{ kind: "item-howto" as const, itemId: i.id, text: i.howto }] : []),
+  ];
+}
+
+/** Yes to a shared item you didn't have. */
+export function takeInputs(o: SharedOffer, category: string): TakenInput[] {
+  const { itemId, name, cadence } = o;
+  return [...addInputs({ id: itemId, name, cadence, ...howtoOf(o.howto) }, category), { kind: "item-shared", itemId, name, cadence }];
 }
 
 /** Story S3 (ADR-0060): what should follow from how things are now, however they got that way. An item in a
@@ -461,7 +514,7 @@ export function shareInput(it: ItemState, group?: SharedCategory): ShareInput {
  * joins yours. Applied, there's nothing left to follow. */
 export function shareFollowUps(
   state: Pick<State, "items" | "sharing" | "sharedOffers" | "sharedCategories" | "joinedGroups">
-): (ShareInput | { kind: "item-added"; item: { id: string; name: string; category: string; cadence: Cadence } })[] {
+): TakenInput[] {
   if (state.sharing === undefined) return [];
   const mine = Object.values(state.items).flatMap((it) => {
     const group = state.sharedCategories.find((g) => g.category === it.category);
@@ -471,11 +524,7 @@ export function shareFollowUps(
     const category = o.group !== undefined ? state.joinedGroups[o.group.id] : undefined;
     // One you already have still asks: saying yes changes its name and how often it's due.
     if (category === undefined || o.have === true) return [];
-    const { itemId, name, cadence } = o;
-    return [
-      { kind: "item-added" as const, item: { id: itemId, name, category, cadence } },
-      { kind: "item-shared" as const, itemId, name, cadence },
-    ];
+    return takeInputs(o, category);
   });
   return [...mine, ...theirs];
 }
