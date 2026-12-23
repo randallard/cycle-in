@@ -30,8 +30,8 @@ test("no question before there's anything to lose; Not now puts it off until tom
 
   await addItem(page, "Walk the dogs");
   await expect(choice(page).getByRole("heading")).toHaveText("Keep this safe");
-  await expect(choice(page).getByRole("radio", { name: /Email it to yourself \(recommended\)/ })).toBeChecked();
-  await expect(choice(page).getByRole("radio", { name: /Once a day \(recommended\)/ })).toBeChecked();
+  await expect(choice(page).getByRole("radio", { name: /Email it to yourself/ })).toBeChecked();
+  await expect(choice(page).getByRole("radio", { name: /Once a day/ })).toBeChecked();
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
 
@@ -102,8 +102,8 @@ test("where the device can share files, the share sheet takes it; putting it awa
   });
   await page.goto("./");
   await addItem(page, "Walk the dogs");
-  await choice(page).getByRole("radio", { name: /Save it to a folder you sync/ }).check();
-  await choice(page).getByRole("radio", { name: /After every 10 changes/ }).check();
+  await choice(page).getByRole("radio", { name: /A folder you sync/ }).check();
+  await choice(page).getByRole("radio", { name: /Every 10 changes/ }).check();
   await page.evaluate(() => {
     (window as unknown as { refuse: boolean }).refuse = true;
   });

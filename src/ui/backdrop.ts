@@ -92,9 +92,9 @@ const STYLE_LABEL: Record<BackdropStyle, string> = {
   none: "None",
 };
 const STYLE_HINT: Record<BackdropStyle, string> = {
-  frost: "the photo fills the screen; panels are frosted glass",
-  window: "the photo in a frame: a band across the top on a phone, a column on a computer",
-  none: "no photo on this device",
+  frost: "The photo fills the screen, and the panels are frosted glass over it.",
+  window: "The photo sits in a frame: a band across the top on a phone, a column on a computer.",
+  none: "No photo on this device.",
 };
 const NUDGE = 0.05;
 const SHOWN_KEY = "cycle-in.backdrop-shown";
@@ -378,16 +378,16 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
     render();
   }
 
-  function describe(p: StoredPhoto): string {
-    // The time as well as the day: several photos are often added on the same day, and the list's
-    // buttons are named by this (seen in Chrome, 2026-12-13).
+  /** A photo in words. The buttons are named by it in full, with the year and seconds, since several
+   * photos are often added on the same day (seen in Chrome, 2026-12-13); what's shown under the photo
+   * (`short`) leaves those out (design pass, 2026-12-23). */
+  function describe(p: StoredPhoto, short = false): string {
     const when = new Date(p.addedAt).toLocaleString(undefined, {
       month: "short",
       day: "numeric",
-      year: "numeric",
+      ...(short ? {} : { year: "numeric", second: "2-digit" }),
       hour: "numeric",
       minute: "2-digit",
-      second: "2-digit",
     });
     const c = p.credit;
     if (c !== undefined) return `${c.title ?? "A photo"}${c.by !== undefined ? ` by ${c.by}` : ""}, from ${c.site}, ${when}`;
@@ -570,9 +570,9 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
       .map((p) => {
         const linkOnly = p.blob === undefined;
         return `
-          <li>
+          <li${shown === p.id ? ` class="shown"` : ""}>
             <img src="${esc(srcOf(p))}" alt="" />
-            <span class="bgd-what">${esc(describe(p))}${shown === p.id ? " · showing now" : ""}
+            <span class="bgd-what">${shown === p.id ? `<b>Showing now</b>` : ""}<span>${esc(describe(p, true))}</span>
               ${linkOnly ? `<small>Shown from its link, so it may stop working. To keep it, save it and upload it.</small>` : ""}</span>
             <span class="bgd-acts">
               <button type="button" class="do" data-bg="edit" data-id="${esc(p.id)}" aria-label="Set the subject of the photo ${esc(describe(p))}">Subject…</button>
@@ -581,15 +581,12 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
           </li>`;
       })
       .join("");
-    const radios = BACKDROP_STYLES.map(
-      (s) => `
-        <label><input type="radio" name="bg-style" value="${s}"${s === style ? " checked" : ""} />
-          <b>${STYLE_LABEL[s]}</b> <small>${STYLE_HINT[s]}</small></label>`
-    ).join("");
-    const changes = (["open", "day"] as const).map(
-      (c) => `
-        <label><input type="radio" name="bg-change" value="${c}"${c === change ? " checked" : ""} /> <b>${CHANGE_LABEL[c]}</b></label>`
-    ).join("");
+    // Ryan's design pass (2026-12-23): photos first, then how this device shows them, then backing up.
+    const pickOf = (name: string, value: string, text: string, on: boolean): string =>
+      `<label class="pick"><input type="radio" name="${name}" value="${value}"${on ? " checked" : ""} /><span>${esc(text)}</span></label>`;
+    const styles = BACKDROP_STYLES.map((s) => pickOf("bg-style", s, STYLE_LABEL[s], s === style)).join("");
+    const styleSays = BACKDROP_STYLES.map((s) => `<p class="says says-${s}">${esc(STYLE_HINT[s])}</p>`).join("");
+    const changes = (["open", "day"] as const).map((c) => pickOf("bg-change", c, CHANGE_LABEL[c], c === change)).join("");
     const msg = ds.message;
     dialog.innerHTML = `
       <div class="bgd-head">
@@ -598,19 +595,10 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
       </div>
       <p class="qs-hint">A photo of your own behind cycle-in, to keep you going. Photos stay on this device.</p>
       ${editing !== undefined ? editor(editing) : ""}
-      <fieldset class="bgd-style">
-        <legend>Style on this device</legend>
-        ${radios}
-      </fieldset>
-      <fieldset class="bgd-style">
-        <legend>Changing photos on this device</legend>
-        ${changes}
-        <label><input type="checkbox" name="bg-fade"${fade ? " checked" : ""} /> <b>Fade photos in</b></label>
-      </fieldset>
       <section aria-labelledby="bgd-add-title">
         <h3 id="bgd-add-title">Add a photo</h3>
         <p class="bgd-add">
-          <label class="do bgd-upload">Upload a photo…<input type="file" accept="image/*" data-bg="upload" ${ds.busy ? "disabled" : ""} /></label>
+          <label class="do primary bgd-upload">Upload a photo…<input type="file" accept="image/*" data-bg="upload" ${ds.busy ? "disabled" : ""} /></label>
         </p>
         <form class="bgd-link" data-bg="link">
           <label>or paste a link to a photo <input type="url" name="url" required placeholder="https://…" ${ds.busy ? "disabled" : ""} /></label>
@@ -618,7 +606,21 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
         </form>
       </section>
       <p class="status${msg?.error === true ? " error" : ""}" role="status">${esc(msg?.text ?? "")}</p>
+      ${photos.length > 0 ? `<h3>Your photos <small>(${String(photos.length)} of ${String(MAX_PHOTOS)})</small></h3><ul class="bgd-list">${list}</ul>` : ""}
       ${askHtml()}
+      <section aria-labelledby="bgd-device-title" class="bgd-device">
+        <h3 id="bgd-device-title">On this device</h3>
+        <fieldset class="bgd-style">
+          <legend>Style</legend>
+          <div class="picks">${styles}</div>
+          ${styleSays}
+        </fieldset>
+        <fieldset class="bgd-style">
+          <legend>A new photo</legend>
+          <div class="picks">${changes}</div>
+          <label class="bgd-fade"><input type="checkbox" name="bg-fade"${fade ? " checked" : ""} /> Fade photos in</label>
+        </fieldset>
+      </section>
       <section aria-labelledby="bgd-backup-title" class="bgd-backup">
         <h3 id="bgd-backup-title">Back up and move</h3>
         ${changed() ? `<p class="bgd-changed"><b>Your photos changed. Back them up?</b></p>` : ""}
@@ -627,8 +629,7 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
           <button type="button" class="do" data-bg="export" ${(photos.length === 0 && (ofPosts?.ids().length ?? 0) === 0) || ds.busy ? "disabled" : ""}>Back up photos</button>
           <label class="do bgd-upload">Import photos…<input type="file" accept=".json,application/json" data-bg="import" ${ds.busy ? "disabled" : ""} /></label>
         </p>
-      </section>
-      ${photos.length > 0 ? `<h3>Your photos <small>(${String(photos.length)} of ${String(MAX_PHOTOS)})</small></h3><ul class="bgd-list">${list}</ul>` : ""}`;
+      </section>`;
   }
 
   type Made = { photo?: StoredPhoto; note?: string; fail?: string };
