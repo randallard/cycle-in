@@ -3,6 +3,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page, Route } from "@playwright/test";
+import { openMore } from "./more";
 
 const pub = (page: Page) => page.locator("section.publish");
 const status = (page: Page) => page.locator("#app p.status");
@@ -109,6 +110,7 @@ test("adding a key: GitHub's form filled in, a bad paste refused, a good one che
   // Never in a backup.
   await page.goto("./");
   const saving = page.waitForEvent("download");
+  await openMore(page);
   await page.locator(".top nav").getByRole("button", { name: "Back up" }).click();
   const file = await (await saving).path();
   expect((await import("node:fs")).readFileSync(file, "utf8")).not.toContain("github_pat_");
@@ -169,6 +171,7 @@ test("the quick starts: O11's last step adds a key, and O13 says which way this 
   await github(page);
   const card = page.locator(".qs-card");
   await page.getByRole("link", { name: "← board" }).click();
+  await openMore(page);
   await page.locator(".top nav").getByRole("button", { name: "What next?" }).click();
   await page.getByRole("button", { name: "Start: Publish your first post" }).click();
   await expect(card).toContainText("nothing is published until you commit it on GitHub");
@@ -178,6 +181,7 @@ test("the quick starts: O11's last step adds a key, and O13 says which way this 
   await expect(card.getByRole("button", { name: "Add a key…" })).toBeFocused();
   await page.locator(".quickstart nav").getByRole("button", { name: "Close" }).click();
 
+  await openMore(page);
   await page.locator(".top nav").getByRole("button", { name: "What next?" }).click();
   await page.getByRole("button", { name: "Again: Start your public site" }).click();
   await card.getByRole("button", { name: /^Change / }).click(); // W20: change it, or add another
@@ -193,6 +197,7 @@ test("the quick starts: O11's last step adds a key, and O13 says which way this 
   await noViolations(page);
   await card.getByRole("button", { name: "Done" }).click();
 
+  await openMore(page);
   await page.locator(".top nav").getByRole("button", { name: "What next?" }).click();
   await page.getByRole("button", { name: "Start: Publish your first post" }).click();
   await expect(card).toContainText("until you press Publish, which puts it on your site in one commit");

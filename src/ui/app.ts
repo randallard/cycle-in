@@ -2,16 +2,16 @@ import { parseBundle, serializeBundle } from "../core/bundle";
 import { parseBvConfig } from "../core/bvimport";
 import type { CycleEvent } from "../core/events";
 import { reduce } from "../core/reduce";
-import { isPeriod, minutesByCategory, minutesByCategoryTree } from "../core/rollup";
+import { isPeriod } from "../core/rollup";
 import { GENERAL, ancestors, byTopLevel, categoryName, childrenOf, currentName, matchCategory, withUnder, type CategoryLabel } from "../core/categories";
 import { entriesToMove, moveItem } from "../core/move";
 import type { SelectionEntry } from "../core/select";
 import { selectOptions } from "../core/select";
 import { stepProgress } from "../core/steps";
 import type { CadenceRefusal, CadenceResult } from "../core/cadence";
-import { MAX_LEAD_DAYS, cadenceFrom, isItsDay } from "../core/cadence";
+import { MAX_LEAD_DAYS, cadenceFrom, isItsDay, isUpcoming } from "../core/cadence";
 import type { DueStatus } from "../core/due";
-import { MAX_DONE_MINUTES, doneChoices, doneOnDay, minutesLogged, plainDoneMinutes, sinceStartMinutes, undoDone } from "../core/donetime";
+import { MAX_DONE_MINUTES, doneOnDay, minutesLogged, plainDoneMinutes, sinceStartMinutes, undoDone } from "../core/donetime";
 import { doneEventIds, itemHistory } from "../core/itemlog";
 import type { Visit } from "../core/visits";
 import { deriveVisits, visitedToday } from "../core/visits";
@@ -64,7 +64,9 @@ import { searchPhotos } from "../shell/openverse";
 import { SEARCH_START, quickstartHtml, subjectActions } from "./quickstart";
 import { CENTRE, subjectAt } from "../core/backdrop";
 import type { BgSearch } from "./quickstart";
-import { oftenText, catColor, checkinHtml, esc, fmtClock, fmtDay, fmtMin, sameName, wasHtml, daysText, howtoHtml } from "./format";
+import { oftenText, catColor, checkinHtml, esc, fmtClock, fmtDay, fmtMin, sameName, wasHtml, daysText, fmtTimeOfDay, howtoHtml } from "./format";
+import { TIME_PERIODS, boardTopHtml, dayBarHtml, doneTimeHtml, minutesText, yourTimeHtml } from "./board";
+import { arrangeHtml, categoryTimeHtml, logCategoryHtml } from "./category";
 import { addItemHtml, changeOftenHtml, entryPreview, formCategory } from "./itemform";
 import type { HistKind, HistoryModel } from "./history";
 import type { Backdrop } from "./backdrop";
@@ -101,8 +103,6 @@ interface UiState {
   /** Story S4: an item picked on the Sharing page, whose how-to is shown before it's shared. */
   shareAsk?: string;
   checkinItem?: string;
-  /** The item whose Done menu is open, and whether its "other…" minutes box is showing (story T1). */
-  doneMenu?: { itemId: string; other: boolean };
   /** Story T5: the Done (its event id) whose History row asks "Remove this Done?". */
   removeDoneAsk?: string;
   /** Story T5 (ADR-0047): the Entries gear menu, and Remove a Done chosen from it. */
@@ -123,10 +123,19 @@ interface UiState {
   /** Story T3 (ADR-0030): the last Done, for the status line's Undo. Shown only while the status
    * line still says what that Done wrote (`status`), so any later message hides it. */
   undo?: { status: string; label: string } & (
-    | { kind: "done"; ids: string[]; itemId: string; minutes?: number }
+    /** `timeId`: the event its time is in; `since`: the minutes since its Start, to choose again (ADR-0066). */
+    | { kind: "done"; ids: string[]; itemId: string; day: string; minutes?: number; timeId?: string; since?: number }
     /** Story T2: a removed entry, put back by a `log-corrected` (ADR-0029), not a retraction. */
     | { kind: "remove"; entryId: string; what: string }
   );
+  /** How long the last Done took is being chosen; `other` once a number is asked for (ADR-0066). */
+  doneTime?: { other: boolean };
+  /** The last Done's line is at the foot of the screen, where the thumb is, for a while. */
+  floats?: boolean;
+  /** Your time is shown for this long. */
+  timePeriod?: Period;
+  /** Everything due, not only the first ones. */
+  showAll?: boolean;
   /** Story T2: the log entry whose edit box is open. */
   editEntry?: string;
   /** Story T2: History lists every entry in the period, not only the 15 most recent. */
@@ -163,6 +172,8 @@ interface UiState {
   shareCat?: string;
   /** The category last added to, offered again for the next item until you go somewhere else. */
   addedTo?: string;
+  /** The category whose name, place and kind are being changed. */
+  arrangeCat?: string;
   /** Story S1: the category being handed over. */
   handCat?: string;
   /** Story W15: clearing the old address's copy was asked for, and waits for a yes. */
@@ -179,6 +190,8 @@ interface UiState {
  * Settings of this browser, not facts for the log. */
 /** How long Done shows its tick after a Done. */
 const DONE_FLASH_MS = 1500;
+/** How long the line after a Done, with Undo and Change time, stays at the foot of the screen. */
+const FLOAT_MS = 12_000;
 const BACKUP_KEY = "cycle-in.backup";
 /** Story O8: quick starts finished on this device, and whether the card was put away. */
 /** Story W13 (ADR-0050): the post being written, on this device. */
@@ -491,7 +504,10 @@ export async function startApp(
         : "";
     const d = ui.statusDetail;
     const more = d !== undefined && d.status === ui.status && !ui.statusError ? ` <button class="undo" data-action="post-detail" data-dir="${esc(d.dir)}">Details</button>` : "";
-    return `${movedBlock()}<p class="status${ui.statusError ? " error" : ""}" role="status">${esc(ui.status)}${undo}${more}</p>${ui.sharedToo !== undefined ? `<p class="shared-too">Shared with its category: ${esc(ui.sharedToo.join(", "))}.</p>` : ""}${postDetailBlock()}${publishTop()}`;
+const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u : undefined;
+    const change =
+      done !== undefined ? ` <button class="undo" data-action="done-time" aria-expanded="${String(ui.doneTime !== undefined)}" aria-label="Change time for ${esc(state.items[done.itemId]?.name ?? "it")}">Change time</button>` : "";
+        return `${movedBlock()}<div class="said${done !== undefined && ui.floats === true ? " floats" : ""}"><p class="status${ui.statusError ? " error" : ""}" role="status">${esc(ui.status)}${change}${undo}${more}</p>${done !== undefined && ui.doneTime !== undefined ? doneTimeHtml(state.items[done.itemId]?.name ?? "it", done.since, ui.doneTime.other) : ""}</div>${ui.sharedToo !== undefined ? `<p class="shared-too">Shared with its category: ${esc(ui.sharedToo.join(", "))}.</p>` : ""}${postDetailBlock()}${publishTop()}`;
   }
 
   /** A published post's details, under the status line on any page. */
@@ -590,23 +606,7 @@ export async function startApp(
   function arrangeForm(cat: string, cats: readonly string[]): string {
     const info = state.categories.byName[cat] ?? {};
     const below = new Set(cats.filter((c) => ancestors(state.categories, c).includes(cat)));
-    const parents = cats.filter((c) => c !== cat && !below.has(c));
-    const opt = (value: string, text: string, selected: boolean): string =>
-      `<option value="${esc(value)}"${selected ? " selected" : ""}>${esc(text)}</option>`;
-    return `
-      <form class="inline-form arrange" data-form="arrange" data-cat="${esc(cat)}" aria-label="Arrange ${esc(cat)}">
-        <label>Label <select name="label">
-          ${opt("", "none", info.label === undefined)}
-          ${opt("skill", "skill: something I practise", info.label === "skill")}
-          ${opt("effort", "effort: something I work on", info.label === "effort")}
-        </select></label>
-        <label>Put under <select name="parent">
-          ${opt("", "nothing (top level)", info.parent === undefined)}
-          ${parents.map((c) => opt(c, c, info.parent === c)).join("")}
-        </select></label>
-        <label>Name <input type="text" name="name" maxlength="${String(MAX_CATEGORY)}" value="${esc(cat)}" required /></label>
-        <button class="do" type="submit">Save</button>
-      </form>`;
+    return arrangeHtml(cat, info, cats.filter((c) => c !== cat && !below.has(c)));
   }
 
   function focusCategory(): string | undefined {
@@ -711,207 +711,153 @@ export async function startApp(
       </span>`;
   }
 
-  /** Done as a split button (story T1, ADR-0028): Done logs the default minutes, and ▾ opens a menu
-   * to choose the time. */
+  /** Done, which logs the usual time; the line after it says how long, and can change it (ADR-0066). */
   function doneControl(item: ItemState): string {
-    const open = ui.doneMenu?.itemId === item.id;
-    const flash = ui.doneFlash === item.id;
-    return `<span class="donesplit"><button class="do" data-action="done" data-item="${esc(item.id)}">${flash ? "Done ✓" : "Done"}</button><button class="do caret"
-      data-action="toggle-done-menu" data-item="${esc(item.id)}" aria-expanded="${String(open)}"
-      aria-label="Choose how long ${esc(item.name)} took">▾</button></span>`;
-  }
-
-  /** The open Done menu for `item`, or "" (story T1, ADR-0028). */
-  function doneMenuFor(item: ItemState): string {
-    const menu = ui.doneMenu;
-    if (menu?.itemId !== item.id) return "";
-    if (menu.other) {
-      return `
-        <form class="inline-form donemenu" data-form="done-other" data-item="${esc(item.id)}">
-          <label>minutes <input type="number" name="minutes" min="1" max="${String(MAX_DONE_MINUTES)}" step="1" required /></label>
-          <button class="do" type="submit">Done</button>
-          <button class="do" type="button" data-action="close-forms">Cancel</button>
-        </form>`;
-    }
-    const since = sinceStartMinutes(events, item.id, new Date(), DEFAULT_CONFIG.sinceStartCapMinutes);
-    const buttons = doneChoices(since)
-      .map((c) => {
-        switch (c.kind) {
-          case "since-start":
-            return `<button class="do" data-action="done-with" data-item="${esc(item.id)}" data-minutes="${String(c.minutes)}">since Start · ${fmtMin(c.minutes)}</button>`;
-          case "amount":
-            return `<button class="do" data-action="done-with" data-item="${esc(item.id)}" data-minutes="${String(c.minutes)}">${fmtMin(c.minutes)}</button>`;
-          case "none":
-            return `<button class="do" data-action="done-with" data-item="${esc(item.id)}" data-minutes="0">no time</button>`;
-          case "other":
-            return `<button class="do" data-action="done-other" data-item="${esc(item.id)}">other…</button>`;
-        }
-      })
-      .join("");
-    return `<span class="allverbs donemenu" role="group" aria-label="How long ${esc(item.name)} took">${buttons}</span>`;
+    return `<button class="do done" data-action="done" data-item="${esc(item.id)}">${ui.doneFlash === item.id ? "Done ✓" : "Done"}</button>`;
   }
 
   /** What else there is to know about an item, after how often. */
   const marks = (it: ItemState): string => `${it.shared === true ? " · shared" : ""}${it.howto !== undefined ? " · how-to in ⋯" : ""}`;
 
-  function itemRow(entry: SelectionEntry, sub: string): string {
+  /** A row: what it is, then Done. `first`: among what comes first, which says why instead of a chip. */
+  function itemRow(entry: SelectionEntry, sub: string, first = false): string {
     const it = entry.item;
     return `
-      <li class="item">
-        ${doneControl(it)}
+      <li class="item${first && entry.orange ? " late" : ""}">
         <span class="name"><a class="itemlink" href="#item/${encodeURIComponent(it.id)}"><b>${esc(it.name)}</b></a><small>${esc(sub)}${marks(it)}</small></span>
         ${stepChip(it)}
-        ${chipFor(entry)}
+        ${first ? "" : chipFor(entry)}
+        ${doneControl(it)}
         <button class="more" data-action="toggle-verbs" data-item="${esc(it.id)}"
           aria-label="More actions for ${esc(it.name)}" aria-expanded="${String(ui.openItem === it.id)}">⋯</button>
         ${verbsFor(it)}
-        ${doneMenuFor(it)}
       </li>`;
   }
 
-  function balanceBar(cats: readonly string[], now: Date): string {
-    if (cats.length === 0) return "";
-    // UAT finding 29: one share per top-level category, with what's under it counted in and listed
-    // below it, so this agrees with the panels' totals (story B2).
-    const tree = (p: Period) => minutesByCategoryTree(state.logEntries, state.categories, p, now);
-    const day = tree("day");
-    const week = tree("week");
-    const month = tree("month");
-    const groups = byTopLevel(state.categories, cats);
-    const tops = groups.map((g) => g.top);
-    const total = tops.reduce((a, c) => a + (day[c] ?? 0), 0);
+  /** Why an item comes first, and which one it is: two can both be called "Morning" (UAT finding 30). */
+  function firstText(e: SelectionEntry): string {
+    const it = e.item;
+    const of = it.subCategory ?? (sameName(it.name, it.category) || focusCategory() === it.category ? undefined : it.category);
+    const t = it.cadence.atTime;
+    const says =
+      e.due.kind === "overdue" || e.due.kind === "soon"
+        ? dueLabel(e.due)
+        : e.orange && t !== undefined
+          ? `was for ${fmtTimeOfDay(new Date(2026, 0, 1, t.hour, t.minute).toISOString())}`
+          : e.reason === "held"
+            ? "held here until you release it"
+            : oftenText(it.cadence);
+    return of !== undefined ? `${of}, ${says}` : says.charAt(0).toUpperCase() + says.slice(1);
+  }
 
-    let acc = 0;
-    const segs = tops
-      .filter((c) => (day[c] ?? 0) > 0)
-      .map((c) => {
-        const w = ((day[c] ?? 0) / total) * 100;
-        const s = `<span class="seg" data-row-href="#focus/${encodeURIComponent(c)}" style="left:${String(acc)}%; width:${String(w)}%; background:${catColor(c, cats)}"></span>`;
-        acc += w;
-        return s;
-      })
-      .join("");
-    const ticks = tops
-      .slice(1)
-      .map((_c, i) => `<span class="tick" style="left:${String(((i + 1) / tops.length) * 100)}%"></span>`)
-      .join("");
-    const line = (c: string, depth: number): string => {
-      const short = depth === 0 && total > 0 && (day[c] ?? 0) === 0;
-      return `
-          <a class="leg" href="#focus/${encodeURIComponent(c)}"${depth > 0 ? ` style="margin-left:${String(depth * 1.1)}rem"` : ""}>
-            <span class="dot" style="background:${catColor(c, cats)}"></span>
-            <span class="cat">${esc(c)}</span>
-            <span class="delta${short ? " short" : ""} mono">${fmtMin(day[c] ?? 0)} today · ${fmtMin(week[c] ?? 0)} wk · ${fmtMin(month[c] ?? 0)} mo</span>
-          </a>`;
-    };
-    const legend = groups
-      .map((g) => `<div class="leggroup">${line(g.top, 0)}${g.under.map((u) => line(u.category, u.depth)).join("")}</div>`)
-      .join("");
-    const summary =
-      total === 0
-        ? "Nothing logged yet today — an even split is wide open."
-        : "Ticks mark an even split; the list below weights less-logged categories up.";
+  const lateFirst = (all: readonly SelectionEntry[]): SelectionEntry[] => [...all.filter((e) => e.orange), ...all.filter((e) => !e.orange)];
+
+  /** What's for later today, folded into one line; opened, each can be done early. */
+  function laterHtml(items: readonly ItemState[], now: Date): string {
+    const later = items.filter((i) => isUpcoming(i, now) && !state.dismissals.some((d) => d.itemId === i.id && d.date === dayKey(now))).sort((a, b) => minuteOf(a) - minuteOf(b));
+    if (later.length === 0) return "";
+    const at = (i: ItemState): string => `${i.name}, ${oftenText(i.cadence).split(" at ").at(-1) ?? ""}`;
     return `
-      <section class="balance" aria-label="Today's attention balance">
-        <div class="head"><span class="micro">Today's balance</span><p>${summary}</p></div>
-        <div class="bar">${segs}${ticks}</div>
-        <div class="legend">${legend}</div>
+        <details class="later"><summary>Later: ${esc(later.map(at).join("; "))}</summary>
+          <ul class="items">${later.map((i) => itemRow({ item: i, reason: "due", orange: false, due: { kind: "none" } }, oftenText(i.cadence))).join("")}</ul></details>`;
+  }
+  const minuteOf = (i: ItemState): number => (i.cadence.atTime?.hour ?? 0) * 60 + (i.cadence.atTime?.minute ?? 0);
+
+  /** Today: what comes first, then the rest by category, then what's for later (ADR-0066). */
+  function dayHtml(shown: readonly SelectionEntry[], more: number, cats: readonly string[], now: Date): string {
+    // What's late, then the rest in the order they came.
+    const first = lateFirst(shown.filter(isFirst));
+    const rest = shown.filter((e) => !isFirst(e));
+    const groups = byTopLevel(state.categories, cats).flatMap((g) => {
+      const within = new Set([g.top, ...g.under.map((u) => u.category)]);
+      const mine = rest.filter((e) => within.has(e.item.category));
+      if (mine.length === 0) return [];
+      const rows = mine.map((e) => {
+        const where = [e.item.category !== g.top ? e.item.category : undefined, e.item.subCategory].filter((x) => x !== undefined);
+        return itemRow(e, [oftenText(e.item.cadence), ...where].join(", "));
+      });
+      return [`
+          <section class="group" aria-label="${esc(g.top)}">
+            <h3><span class="dot" style="background:${catColor(g.top, cats)}"></span><a href="#focus/${encodeURIComponent(g.top)}">${esc(g.top)}</a>${sharedCategory(g.top) !== undefined ? `<span class="chip kind">shared</span>` : ""}</h3>
+            <ul class="items">${rows.join("")}</ul>
+          </section>`];
+    });
+    const later = laterHtml(Object.values(state.items), now);
+    return `
+        ${first.length > 0 ? `<section class="sheet first-up" aria-label="First"><ul class="items">${first.map((e) => itemRow(e, firstText(e), true)).join("")}</ul></section>` : ""}
+        <section class="sheet today" aria-label="Today">
+          ${groups.join("")}
+          ${shown.length === 0 ? `<p class="caught-up">You're caught up.</p>` : ""}
+          ${more > 0 ? `<p class="more-due"><button class="linklike" data-action="show-all">${more === 1 ? "1 more is due" : `${String(more)} more are due`}</button></p>` : ""}
+          ${later}
+        </section>`;
+  }
+
+  /** Held items, dated one-offs that are overdue or due soon (story B3, ADR-0027), and timed items whose
+   * time has passed. */
+  function isFirst(e: SelectionEntry): boolean {
+    return e.reason === "held" || e.reason === "overdue" || e.reason === "due-soon" || e.reason === "due-timed";
+  }
+
+  /** A category's page: what's due in it first, as on the board; what's changed once in a while is asked for. */
+  function panelFor(cat: string, entries: SelectionEntry[], cats: readonly string[], now: Date): string {
+    const info = state.categories.byName[cat];
+    const color = catColor(cat, cats);
+    const rows = [...lateFirst(entries.filter(isFirst)), ...entries.filter((e) => !isFirst(e))]
+      .map((e) => (isFirst(e) ? itemRow(e, firstText(e), true) : itemRow(e, [oftenText(e.item.cadence), e.item.category !== cat ? e.item.category : undefined, e.item.subCategory].filter((x) => x !== undefined).join(", "))))
+      .join("");
+    // Story T6: today's done items stay, linked, so their time is a tap away. Story B6 (ADR-0062): and what's
+    // off the board till its day, so this is where to find it.
+    const quiet = (title: string, kind: string, all: readonly { id: string; name: string; says: string }[]): string =>
+      all.length === 0
+        ? ""
+        : `
+          <div class="quiet ${kind}"><h3>${title}</h3>
+            <ul>${all.map((x) => `<li><a href="#item/${encodeURIComponent(x.id)}"><span class="name">${esc(x.name)}</span><span class="says">${esc(x.says)}</span></a></li>`).join("")}</ul></div>`;
+    // As on the board, what's in a category under this one is here too.
+    const within = [...withUnder(state.categories, cat)];
+    const all = within.flatMap(itemsIn);
+    const done = within.flatMap((c) => doneOnDay(state, c, dayKey(now))).map((d) => {
+      const by = state.items[d.itemId]?.lastDoneBy?.name;
+      return { id: d.itemId, name: d.name, says: d.minutes > 0 ? minutesText(d.minutes) : by !== undefined ? `by ${by}` : "no time" };
+    });
+    const other = all.filter((i) => !i.held && !isItsDay(i, now)).map((i) => ({ id: i.id, name: i.name, says: daysText(i.cadence) }));
+    return `
+      <section class="category" style="--c:${color}" aria-labelledby="category-name">
+        <header>
+          <h2 id="category-name"><span class="dot" style="background:${color}"></span>${esc(cat)}</h2>
+          ${info?.label !== undefined ? `<span class="chip kind">${info.label}</span>` : ""}${sharedCategory(cat) !== undefined ? `<span class="chip kind">shared</span>` : ""}
+          ${info?.parent !== undefined ? `<p class="under">part of <a href="#focus/${encodeURIComponent(info.parent)}">${esc(info.parent)}</a></p>` : ""}
+        </header>
+        ${categoryTimeHtml(state, cat, cats, now)}
+        <div class="sheet">
+          ${rows !== "" ? `<ul class="items">${rows}</ul>` : `<p class="caught-up">${all.length > 0 ? "You're caught up here." : `Nothing in ${esc(cat)} yet.`}</p>`}
+          ${laterHtml(all, now)}
+          ${quiet("Done today", "donetoday", done)}
+          ${quiet("On other days", "otherdays", other)}
+        </div>
+        ${
+          ui.logPanelCat === cat
+            ? `<div class="sheet opened">${logCategoryHtml(cat)}</div>`
+            : `<p class="acts"><button class="do" data-action="open-add">Add to ${esc(cat)}</button><button class="do" data-action="open-panel-log" data-cat="${esc(cat)}">Log time…</button></p>`
+        }
+        ${categoryMore(cat, cats)}
       </section>`;
   }
 
-  function panelFor(
-    cat: string,
-    entries: SelectionEntry[],
-    cats: readonly string[],
-    now: Date
-  ): string {
-    // Story B2: totals include everything under this category.
-    const tree = (p: Period): number => minutesByCategoryTree(state.logEntries, state.categories, p, now)[cat] ?? 0;
-    const day = tree("day");
-    const week = tree("week");
-    const month = tree("month");
-    const info = state.categories.byName[cat];
-    const kids = childrenOf(state.categories, cat);
-    const labelChip = info?.label !== undefined ? `<span class="chip kind">${info.label}</span>` : "";
-    const under =
-      info?.parent !== undefined
-        ? `<small class="under">under <a href="#focus/${encodeURIComponent(info.parent)}">${esc(info.parent)}</a></small>`
-        : "";
-    const ownDay = minutesByCategory(state.logEntries, "day", now)[cat] ?? 0;
-    const includes =
-      kids.length > 0
-        ? `<p class="includes">Includes ${kids.map((k) => `<a href="#focus/${encodeURIComponent(k)}">${esc(k)}</a>`).join(", ")}. ${esc(cat)} on its own: ${fmtMin(ownDay)} today.</p>`
-        : "";
-    const arrange = focusCategory() === cat ? arrangeForm(cat, cats) : "";
-    const rows = entries
-      .map((e) => {
-        const subCat =
-          e.item.subCategory !== undefined ? `${e.item.subCategory} · ` : "";
-        return itemRow(e, `${subCat}${oftenText(e.item.cadence)}`);
-      })
-      .join("");
-    const list =
-      rows !== ""
-        ? `<ul class="items">${rows}</ul>`
-        : `<p class="empty" style="color:var(--ink-3); font-size:0.78rem; margin:0.6rem 0 0.4rem">Caught up here for now.</p>`;
-    // Story T6: on the focus page, today's done items stay, linked, so their time is a tap away.
-    const doneToday = focusCategory() === cat ? doneOnDay(state, cat, dayKey(now)) : [];
-    const doneList =
-      doneToday.length > 0
-        ? `
-        <div class="donetoday">
-          <h3 class="micro">Done today</h3>
-          <ul>${doneToday
-            .map(
-              (d) =>
-                `<li><a href="#item/${encodeURIComponent(d.itemId)}"><span class="name">${esc(d.name)}</span> <span class="mono">${d.minutes > 0 ? fmtMin(d.minutes) : state.items[d.itemId]?.lastDoneBy !== undefined ? `by ${esc(state.items[d.itemId]?.lastDoneBy?.name ?? "")}` : "no time"} ›</span></a></li>`
-            )
-            .join("")}</ul>
-        </div>`
-        : "";
-    // Story B6 (ADR-0062): off the board till its day, so this is where to find it.
-    const later = focusCategory() === cat ? itemsIn(cat).filter((i) => !i.held && !isItsDay(i, now)) : [];
-    const otherDays =
-      later.length > 0
-        ? `
-        <div class="donetoday otherdays">
-          <h3 class="micro">On other days</h3>
-          <ul>${later.map((i) => `<li><a href="#item/${encodeURIComponent(i.id)}"><span class="name">${esc(i.name)}</span> <span class="mono">${esc(daysText(i.cadence))} ›</span></a></li>`).join("")}</ul>
-        </div>`
-        : "";
-    const logForm =
-      ui.logPanelCat === cat
-        ? `
-        <form class="inline-form" data-form="panel-log" data-cat="${esc(cat)}">
-          <label>minutes <input type="number" name="minutes" min="1" max="1440" required /></label>
-          <label>sub-category <input type="text" name="subCategory" maxlength="60" /></label>
-          <label>note <input type="text" name="notes" maxlength="200" /></label>
-          <label>tags <input type="text" name="tags" maxlength="120" placeholder="comma, separated" /></label>
-          <button class="do" type="submit">Save log</button>
-          <button class="do" type="button" data-action="close-forms">Cancel</button>
-        </form>`
-        : `<p class="paneltools"><button class="do" data-action="open-panel-log" data-cat="${esc(cat)}">Log time…</button></p>`;
-    return `
-      <section class="panel" style="border-top-color:${catColor(cat, cats)}">
-        <header>
-          <span class="dot" style="background:${catColor(cat, cats)}"></span>
-          <h2>${esc(cat)}</h2>
-          ${labelChip}${under}${sharedCategory(cat) !== undefined ? `<span class="chip kind">shared</span>` : ""}
-          ${focusCategory() === cat ? "" : `<a href="#focus/${encodeURIComponent(cat)}">focus →</a>`}
-        </header>
-        <ul class="stats mono" aria-label="${esc(cat)} minutes">
-          <li><span class="v">${fmtMin(day)}</span><span class="k micro">today</span></li>
-          <li><span class="v">${fmtMin(week)}</span><span class="k micro">week</span></li>
-          <li><span class="v">${fmtMin(month)}</span><span class="k micro">month</span></li>
-        </ul>
-        ${includes}
-        ${list}
-        ${doneList}
-        ${otherDays}
-        ${logForm}
-        ${focusCategory() === cat ? shareCategoryHtml(cat) + handOver(cat) : ""}
-        ${arrange}
-      </section>`;
+  /** What's done to a category once in a while: sharing it, handing it over, and what it's called. */
+  function categoryMore(cat: string, cats: readonly string[]): string {
+    const open = ui.arrangeCat === cat ? arrangeForm(cat, cats) : ui.shareCat === cat ? shareAskHtml(cat) : ui.handCat === cat ? handOver(cat) : "";
+    if (open !== "") return `<div class="sheet opened">${open}</div>`;
+    const c = esc(cat);
+    const share =
+      state.sharing === undefined
+        ? `<a class="do" href="#sharing">Share this category…</a>`
+        : sharedCategory(cat) !== undefined
+          ? `<button class="do" data-action="category-unshare" data-cat="${c}">Stop sharing this category</button>`
+          : `<button class="do" data-action="category-share-ask" data-cat="${c}">Share this category…</button>`;
+    const hand = listOf(cat, Object.values(state.items)).items.length > 0 ? `<button class="do" data-action="hand-open" data-cat="${c}">Hand over this list…</button>` : "";
+    return `<p class="acts seldom"><button class="do" data-action="arrange-open" data-cat="${c}">Name and place…</button>${share}${hand}</p>`;
   }
 
   const sharedCategory = (cat: string) => state.sharedCategories.find((g) => g.category === cat);
@@ -922,18 +868,11 @@ export async function startApp(
   /** Story S1 (ADR-0061): giving someone a copy of this category's items. */
   function handOver(cat: string): string {
     const list = listOf(cat, Object.values(state.items));
-    if (list.items.length === 0) return "";
-    return ui.handCat === cat
-      ? handOverHtml(list, handoverMessage(appBase(), list), canShareText())
-      : `<p class="paneltools"><button class="do" data-action="hand-open" data-cat="${esc(cat)}">Hand over this list…</button></p>`;
+    return list.items.length > 0 ? handOverHtml(list, handoverMessage(appBase(), list), canShareText()) : "";
   }
 
   /** Story S3 (ADR-0060): sharing a whole category, on its page, saying first what would go. */
-  function shareCategoryHtml(cat: string): string {
-    if (state.sharing === undefined) return `<p class="paneltools"><a class="do" href="#sharing">Share this category…</a></p>`;
-    if (sharedCategory(cat) !== undefined)
-      return `<p class="paneltools"><button class="do" data-action="category-unshare" data-cat="${esc(cat)}">Stop sharing this category</button></p>`;
-    if (ui.shareCat !== cat) return `<p class="paneltools"><button class="do" data-action="category-share-ask" data-cat="${esc(cat)}">Share this category…</button></p>`;
+  function shareAskHtml(cat: string): string {
     const names = itemsIn(cat).map((i) => i.name);
     const hows = itemsIn(cat).filter((i) => i.howto !== undefined && i.shared !== true);
     const under = childrenOf(state.categories, cat);
@@ -966,16 +905,6 @@ export async function startApp(
     const form = fromSaved() ? "" : publishPanel();
     if (form !== "") model.writing = { row: (ui.publishAsk ?? ui.publish)?.row ?? "", form };
     return model;
-  }
-
-  function planningPanel(): string {
-    return `
-      <section class="panel planning">
-        <header><h2>planning</h2></header>
-        <p class="empty">Nothing waiting here yet. Connecting YouTube playlists — with a
-        count of videos not yet cycled in — is on the roadmap
-        (see <code>docs/PROGRESS.md</code>).</p>
-      </section>`;
   }
 
   function addForm(cats: readonly string[]): string {
@@ -1040,14 +969,11 @@ export async function startApp(
   function firstRun(): string {
     return `
       <section class="firstrun">
-        <h2>Nothing in rotation yet</h2>
-        <p>cycle-in surfaces what to practice or revisit right now — old skills cycling back
-        in, new ones building momentum. Add your first item, import a branching-video, or
-        import a backup from another device.</p>
+        <h2>Nothing on your list yet</h2>
+        <p>Say what you want to keep up with, and cycle-in shows it when it's due.</p>
         <p>
-          <button class="do" data-action="open-quickstart">Walk me through it</button>
+          <button class="do primary" data-action="open-quickstart">Walk me through it</button>
           <button class="do" data-action="open-add">Add an item…</button>
-          <button class="do" data-action="import-video">Import a video…</button>
           <button class="do" data-action="import">Import backup…</button>
         </p>
       </section>`;
@@ -1055,8 +981,18 @@ export async function startApp(
 
   // ── render ───────────────────────────────────────────────────────────────
 
+  /** What's folded open on the board, which a redraw on the same page keeps open. */
+  const FOLDS = [".more-menu", ".later"] as const;
+  let drawnAt: string | undefined;
+
   function render(): void {
+    const open = drawnAt === location.hash ? FOLDS.filter((f) => root.querySelector<HTMLDetailsElement>(f)?.open === true) : [];
     draw();
+    drawnAt = location.hash;
+    for (const f of open) {
+      const d = root.querySelector<HTMLDetailsElement>(f);
+      if (d !== null) d.open = true;
+    }
     for (const f of root.querySelectorAll<HTMLFormElement>("form.itemform")) previewEntry(f);
     hintShared();
   }
@@ -1153,64 +1089,16 @@ export async function startApp(
     histModel = undefined;
     const focus = focusCategory();
     const cats = categoriesOf(state);
-    const selection = selectOptions(state, now, {}, focus);
+    // On a category's page, everything due in it; on the board, the first ones, with a way to the rest.
+    const inFocus = focus !== undefined ? withUnder(state.categories, focus) : undefined;
+    const every = selectOptions(state, now, { maxOptions: 500 }).filter((e) => e.reason !== "early" && (inFocus === undefined || inFocus.has(e.item.category)));
+    const selection = focus !== undefined || ui.showAll === true ? every : selectOptions(state, now, {}).filter((e) => e.reason !== "early");
     const anyItems = Object.values(state.items).some((it) => !it.archived);
 
-    // The strip across the top: held items, dated one-offs that are overdue or due soon (story B3,
-    // ADR-0027), and timed items whose time has passed. Everything else sits in its category panel.
-    const onStrip = (e: SelectionEntry): boolean =>
-      e.reason === "held" || e.reason === "overdue" || e.reason === "due-soon" || e.reason === "due-timed";
-    const stripEntries = selection.filter(onStrip);
-    const panelEntries = selection.filter((e) => !onStrip(e));
-    const byCat = new Map<string, SelectionEntry[]>();
-    for (const e of panelEntries) {
-      const list = byCat.get(e.item.category);
-      if (list) list.push(e);
-      else byCat.set(e.item.category, [e]);
-    }
-    const panelCats = focus !== undefined ? [focus] : cats;
-
-    const strip = stripEntries
-      .map((e) => {
-        const it = e.item;
-        // Which one it is: two items can both be called "Morning" (UAT finding 30).
-        const of = it.subCategory ?? (sameName(it.name, it.category) ? undefined : it.category);
-        const says =
-          e.due.kind === "overdue" || e.due.kind === "soon"
-            ? dueLabel(e.due)
-            : e.orange
-              ? `${oftenText(it.cadence)} — it went by`
-              : e.reason === "held"
-                ? "pinned until you release it"
-                : oftenText(it.cadence);
-        const flavor = esc(`${of !== undefined ? `${of} · ` : ""}${says}`);
-        return `
-          <div class="card${e.orange ? " overdue" : ""}">
-            <span class="dot" style="background:${catColor(it.category, cats)}"></span>
-            <span class="what"><a class="itemlink" href="#item/${encodeURIComponent(it.id)}"><b>${esc(it.name)}</b></a><small>${flavor}${marks(it)}</small></span>
-            ${stepChip(it)}
-            ${doneControl(it)}
-            <button class="more" data-action="toggle-verbs" data-item="${esc(it.id)}"
-              aria-label="More actions for ${esc(it.name)}" aria-expanded="${String(ui.openItem === it.id)}">⋯</button>
-            ${verbsFor(it)}
-            ${doneMenuFor(it)}
-          </div>`;
-      })
-      .join("");
-
-    const panels = panelCats
-      .map((c) => panelFor(c, byCat.get(c) ?? [], cats, now))
-      .join("");
-
-    const dateStr = now.toLocaleDateString(undefined, {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-    });
-    const focusNav =
+    const heading =
       focus !== undefined
-        ? `<a href="#" data-action="unfocus">← all categories</a>`
-        : "";
+        ? `<p class="day"><a href="#" data-action="unfocus">← all categories</a></p>`
+        : `<h2 class="day">${esc(now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }))}</h2>`;
 
     // On an empty board the first-run buttons come first (importing a backup is one), then the card.
     const emptyBoard = !anyItems && state.logEntries.length === 0;
@@ -1218,27 +1106,7 @@ export async function startApp(
 
     root.innerHTML = `
       <div class="board">
-        <div class="top">
-          <h1><a href="#" data-action="unfocus">cycle-in</a></h1>
-          <span class="date">${esc(dateStr)}${focus !== undefined ? ` · ${esc(focus)} focus` : ` · ${String(selection.length)} up now`}</span>
-          <nav>
-            ${focusNav}
-            <a href="#history">History</a>
-            ${state.savedPosts.length > 0 ? `<a href="#saved">Saved posts (${String(state.savedPosts.length)})</a>` : ""}
-            ${state.sharing !== undefined ? `<a href="#sharing">Sharing${state.sharedOffers.length > 0 ? ` (${String(state.sharedOffers.length)} new)` : ""}</a>` : ""}
-            <button data-action="open-quickstart">QuickStart</button>
-            <button data-action="whatnext-show">What next?</button>
-            <button data-action="open-add">Add item…</button>
-            <button data-action="open-background">Background…</button>
-            <button data-action="peek" class="peek-btn" title="See the whole photo until your next tap">Peek</button>
-            <button data-action="next-photo" class="next-photo-btn">Next photo</button>
-            <button data-action="import-video">Import video…</button>
-            <button data-action="backup-now">Back up</button>
-            <button data-action="import">Import backup…</button>
-            <input id="import-file" type="file" accept=".json,application/json" hidden />
-            <input id="video-file" type="file" accept=".json,application/json" hidden />
-          </nav>
-        </div>
+        ${boardTopHtml({ heading, saved: state.savedPosts.length, sharing: state.sharing !== undefined, offers: state.sharedOffers.length }, focus === undefined && !emptyBoard ? dayBarHtml(state, cats, now) : "")}
         ${statusHtml()}
         ${backupBlock(now)}
         ${ui.whatNextOpen ? whatNextCard("opened") : emptyBoard ? "" : boardCard}
@@ -1246,16 +1114,15 @@ export async function startApp(
         ${
           !emptyBoard
             ? `
-        ${focus === undefined ? balanceBar(cats, now) : ""}
-        ${strip !== "" && focus === undefined ? `<div class="strip">${strip}</div>` : ""}
-        <div class="panels">${panels}${focus === undefined ? planningPanel() : ""}</div>
-        ${focus !== undefined ? focusHistory(focus, cats, now) : ""}`
+        ${
+          focus !== undefined
+            ? `${panelFor(focus, selection, cats, now)}${focusHistory(focus, cats, now)}`
+            : `<div class="daycols"><div class="day-list">${dayHtml(selection, every.length - selection.length, cats, now)}</div>${yourTimeHtml(state, cats, ui.timePeriod ?? "day", now)}</div>`
+        }`
             : `${movedTo === undefined ? firstRun() : ""}${ui.whatNextOpen ? "" : boardCard}`
         }
         <footer class="page">
-          <span>${String(events.length)} events in the log</span>
           <a href="#kept">Where your things are kept</a>
-          <span>list capped at 10 · seeded by the day, stable until midnight</span>
         </footer>
       </div>`;
 
@@ -1803,7 +1670,6 @@ export async function startApp(
             ${shareVerb(item)}
             ${archiveVerb}
           </div>
-          ${doneMenuFor(item)}
           ${categoryForm(item, cats)}
           ${howtoForm(item)}
           ${verbsFor(item)}
@@ -2501,7 +2367,7 @@ export async function startApp(
 
   /** A Done, logging `minutes` to the item's category when given (story T1, ADR-0028): `item-done`,
    * then a `time-logged` marked `via: "done"`, so the Done stays one visit. */
-  function markDone(item: ItemState, minutes: number | undefined, message: string): void {
+  function markDone(item: ItemState, minutes: number | undefined, message: string, since?: number): void {
     const day = dayKey(new Date());
     closeForms();
     ui.status = message;
@@ -2529,8 +2395,12 @@ export async function startApp(
         label: `Undo: put back ${item.name}`,
         ids: written.map((e) => e.id),
         itemId: item.id,
+        day,
         ...(minutes !== undefined ? { minutes } : {}),
+        ...timeIn(written),
+        ...(since !== undefined ? { since } : {}),
       };
+      floatStatus();
       // The status line can be off screen on a phone: say it on the button too, for a moment.
       ui.doneFlash = item.id;
       window.setTimeout(() => {
@@ -2543,6 +2413,49 @@ export async function startApp(
         }
       }, DONE_FLASH_MS);
       render();
+    });
+  }
+
+  const timeIn = (written: readonly CycleEvent[]): { timeId?: string } => {
+    const t = written.find((e) => e.kind === "time-logged");
+    return t !== undefined ? { timeId: t.id } : {};
+  };
+
+  let floatTimer: number | undefined;
+  /** The line after a Done stays at the foot of the screen for a while, then goes back to its place. */
+  function floatStatus(): void {
+    ui.floats = true;
+    window.clearTimeout(floatTimer);
+    floatTimer = window.setTimeout(() => {
+      if (ui.doneTime !== undefined || root.querySelector(".floats")?.contains(document.activeElement) === true) return;
+      delete ui.floats;
+      root.querySelector(".floats")?.classList.remove("floats");
+    }, FLOAT_MS);
+  }
+
+  /** ADR-0066: how long the last Done took, chosen after it. Its time is taken back and logged again, so
+   * the item's log shows one Done with the time chosen, not a correction. */
+  function changeDoneTime(minutes: number): void {
+    const u = ui.undo;
+    const item = u?.kind === "done" ? state.items[u.itemId] : undefined;
+    if (u?.kind !== "done" || item === undefined || !Number.isInteger(minutes) || minutes < 0 || minutes > MAX_DONE_MINUTES) return;
+    delete ui.doneTime;
+    const status = minutes > 0 ? `marked "${item.name}" done · ${fmtMin(minutes)} to ${item.category}` : `marked "${item.name}" done, no time logged`;
+    ui.status = status;
+    ui.statusError = false;
+    void dispatch(
+      ...(u.timeId !== undefined ? [{ kind: "event-retracted" as const, targetEventId: u.timeId }] : []),
+      ...(minutes > 0
+        ? [{ kind: "time-logged" as const, entryId: newId(), category: item.category, itemId: item.id, effectiveDate: u.day, minutes, via: "done" as const, ...(item.subCategory !== undefined ? { subCategory: item.subCategory } : {}) }]
+        : [])
+    ).then((written) => {
+      const was = u.timeId;
+      const rest = { kind: u.kind, label: u.label, itemId: u.itemId, day: u.day, ...(u.since !== undefined ? { since: u.since } : {}) };
+      const t = timeIn(written);
+      ui.undo = { ...rest, status, ids: [...u.ids.filter((id) => id !== was), ...(t.timeId !== undefined ? [t.timeId] : [])], ...t, ...(minutes > 0 ? { minutes } : {}) };
+      floatStatus();
+      render();
+      root.querySelector<HTMLElement>('[data-action="done-time"]')?.focus();
     });
   }
 
@@ -2578,7 +2491,7 @@ export async function startApp(
     delete ui.checkinItem;
     delete ui.loopForm;
     delete ui.logPanelCat;
-    delete ui.doneMenu;
+    delete ui.doneTime;
     delete ui.editEntry;
     delete ui.publishAsk;
     delete ui.histPosting;
@@ -2690,6 +2603,9 @@ export async function startApp(
     // cast (any-registry): listener on the app root: every target inside it is an element (text
     // nodes don't receive clicks as targets); `closest` then null-checks the match.
     const el = e.target as HTMLElement;
+    // More closes once something in it is chosen, or on a tap anywhere else.
+    const more = root.querySelector<HTMLDetailsElement>(".more-menu[open]");
+    if (more !== null && el.closest(".more-menu > summary") === null) more.open = false;
     // Story O15: back to wherever the page was opened from; opened straight from a link, the board.
     if (el.closest("[data-kept-back]") !== null && keptFrom !== undefined) {
       e.preventDefault();
@@ -2882,34 +2798,42 @@ export async function startApp(
               ? `marked "${it.name}" done · ${fmtMin(minutes)} to ${it.category}`
               : already > 0
                 ? `marked "${it.name}" done · ${fmtMin(already)} already logged today`
-                : `marked "${it.name}" done`
+                : `marked "${it.name}" done`,
+          since
         );
         break;
       }
-      case "done-with": {
-        const it = itemId !== undefined ? state.items[itemId] : undefined;
-        const minutes = Number(target.dataset["minutes"]);
-        if (it === undefined || !Number.isInteger(minutes) || minutes < 0 || minutes > MAX_DONE_MINUTES) break;
-        markDone(
-          it,
-          minutes > 0 ? minutes : undefined,
-          minutes > 0 ? `marked "${it.name}" done · ${fmtMin(minutes)} to ${it.category}` : `marked "${it.name}" done, no time logged`
-        );
+      case "done-time":
+        if (ui.doneTime === undefined) ui.doneTime = { other: false };
+        else delete ui.doneTime;
+        ui.floats = true;
+        render();
+        root.querySelector<HTMLElement>(".done-time button")?.focus();
         break;
-      }
-      case "toggle-done-menu":
-        if (itemId !== undefined) {
-          const wasOpen = ui.doneMenu?.itemId === itemId;
-          closeForms();
-          if (!wasOpen) ui.doneMenu = { itemId, other: false };
-          render();
-        }
+      case "done-with":
+        changeDoneTime(Number(target.dataset["minutes"]));
         break;
       case "done-other":
-        if (itemId !== undefined) {
-          ui.doneMenu = { itemId, other: true };
-          render();
-        }
+        ui.doneTime = { other: true };
+        render();
+        root.querySelector<HTMLElement>(".done-time input")?.focus();
+        break;
+      case "show-time": {
+        const h = root.querySelector<HTMLElement>("#your-time");
+        h?.scrollIntoView({ block: "start" });
+        h?.focus({ preventScroll: true });
+        break;
+      }
+      case "time-period": {
+        const p = TIME_PERIODS.find(([x]) => x === target.dataset["period"]);
+        if (p !== undefined) ui.timePeriod = p[0];
+        render();
+        root.querySelector<HTMLElement>(`[data-action="time-period"][data-period="${p?.[0] ?? "day"}"]`)?.focus();
+        break;
+      }
+      case "show-all":
+        ui.showAll = true;
+        render();
         break;
       case "start": {
         if (itemId === undefined) break;
@@ -3292,6 +3216,18 @@ export async function startApp(
         break;
       case "publish-commit":
         void publishWithKey();
+        break;
+      case "arrange-open":
+        if (target.dataset["cat"] !== undefined) ui.arrangeCat = target.dataset["cat"];
+        delete ui.shareCat;
+        delete ui.handCat;
+        render();
+        root.querySelector<HTMLElement>('form[data-form="arrange"] [name="name"]')?.focus();
+        break;
+      case "arrange-close":
+        delete ui.arrangeCat;
+        render();
+        root.querySelector<HTMLElement>('[data-action="arrange-open"]')?.focus();
         break;
       case "hand-open":
         if (target.dataset["cat"] !== undefined) ui.handCat = target.dataset["cat"];
@@ -3979,7 +3915,11 @@ export async function startApp(
       if (parent !== info.parent)
         out.push({ kind: "category-placed", category: cat, ...(parent !== undefined ? { parent } : {}) });
       if (name !== cat) out.push({ kind: "category-renamed", from: cat, to: name });
-      if (out.length === 0) return;
+      delete ui.arrangeCat;
+      if (out.length === 0) {
+        render();
+        return;
+      }
       const merging = name !== cat && categoriesOf(state).includes(name);
       ui.status = merging ? `${cat} is now part of ${name}` : `saved ${name}`;
       ui.statusError = false;
@@ -4053,14 +3993,8 @@ export async function startApp(
       ui.statusError = false;
       void dispatch({ kind: "log-corrected", targetEntryId: entry.id, patch });
     } else if (kind === "done-other") {
-      const itemId = form.dataset["item"];
-      const item = itemId !== undefined ? state.items[itemId] : undefined;
       const minutes = num("minutes");
-      if (item === undefined || minutes === undefined || !Number.isInteger(minutes) || minutes > MAX_DONE_MINUTES) {
-        sayInPlace(`minutes is a whole number from 1 to ${String(MAX_DONE_MINUTES)}`);
-        return;
-      }
-      markDone(item, minutes, `marked "${item.name}" done · ${fmtMin(minutes)} to ${item.category}`);
+      if (minutes !== undefined) changeDoneTime(minutes); // the box itself refuses what isn't minutes
     } else if (kind === "cadence") {
       const itemId = form.dataset["item"];
       if (itemId === undefined) return;
@@ -4233,6 +4167,13 @@ export async function startApp(
     hideHistTip();
   });
 
+  root.addEventListener("keydown", (e) => {
+    const more = root.querySelector<HTMLDetailsElement>(".more-menu[open]");
+    if (e.key !== "Escape" || more === null) return;
+    more.open = false;
+    more.querySelector("summary")?.focus();
+  });
+
   let resizeTimer: number | undefined;
   window.addEventListener("resize", () => {
     if (histModel === undefined) return;
@@ -4269,7 +4210,10 @@ export async function startApp(
     delete ui.removeDoneAsk;
     delete ui.shareCat;
     delete ui.handCat;
+    delete ui.arrangeCat;
     delete ui.addedTo;
+    delete ui.floats;
+    delete ui.showAll;
     render();
   });
 

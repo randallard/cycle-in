@@ -5,6 +5,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { partOf } from "./partof";
+import { openMore } from "./more";
 
 const pub = (page: Page) => page.locator("section.publish");
 const status = (page: Page) => page.locator("#app p.status");
@@ -24,6 +25,7 @@ async function addItem(page: Page): Promise<void> {
 
 /** W1's address, through O11's address step. */
 async function setSite(page: Page, author = ""): Promise<void> {
+  await openMore(page);
   await page.locator(".top nav").getByRole("button", { name: "What next?" }).click();
   await page.getByRole("button", { name: /Start your public site/ }).click();
   const card = page.locator(".qs-card");
@@ -66,6 +68,7 @@ test("with your name beside the site's address, a post is format 2 and signed wi
   expect(file).toMatch(/^---\nformat: 2\nauthor: "Sam Partner"\ntitle: "Cello"\n/);
   // It's kept: the address step shows it again, and an empty field takes it off.
   await page.getByRole("link", { name: "← board" }).click();
+  await openMore(page);
   await page.locator(".top nav").getByRole("button", { name: "What next?" }).click();
   // With a site already, it asks which (W20); changing it picks up at naming it; Back is the address.
   await page.getByRole("button", { name: /Start your public site/ }).click();
@@ -91,6 +94,7 @@ test("with your name beside the site's address, a post is format 2 and signed wi
 test("a second site (W20): added from Start your public site again, picked in the form, and remembered for the item", async ({ page }) => {
   await setSite(page);
   // Again, with a site: add another, with your name on it.
+  await openMore(page);
   await page.locator(".top nav").getByRole("button", { name: "What next?" }).click();
   await page.getByRole("button", { name: /Start your public site/ }).click();
   const card = page.locator(".qs-card");
@@ -132,6 +136,7 @@ test("a second site (W20): added from Start your public site again, picked in th
 
 test("the site picked is kept with an unfinished post and a saved one (W20)", async ({ page }) => {
   await setSite(page);
+  await openMore(page);
   await page.locator(".top nav").getByRole("button", { name: "What next?" }).click();
   await page.getByRole("button", { name: /Start your public site/ }).click();
   const card = page.locator(".qs-card");
@@ -322,11 +327,13 @@ test("photos: cleaned on the device, described, and saved with the post for one 
 
 test("publish your first post (O13): offered once there's a site, choose an item, publish it, and it's ticked", async ({ page }) => {
   const wn = page.locator("section.what-next");
+  await openMore(page);
   await page.locator(".top nav").getByRole("button", { name: "What next?" }).click();
   await expect(wn.locator("li b")).not.toContainText(["Publish your first post"]);
   await wn.getByRole("button", { name: "Close" }).click();
 
   await setSite(page);
+  await openMore(page);
   await page.locator(".top nav").getByRole("button", { name: "What next?" }).click();
   // Offered once there's a site, right after it (W18's two come last).
   await expect(wn.locator("li b")).toHaveText(["Start an effort", "Use it on another device", "Start your public site", "Publish your first post", "Share a site with someone", "Join a shared site", "Share items with someone, privately"]);
@@ -339,6 +346,7 @@ test("publish your first post (O13): offered once there's a site, choose an item
   await page.locator(".quickstart nav").getByRole("button", { name: "Close" }).click();
   await expect(status(page)).toHaveText("Your first post: stopped. It's under What next? whenever you want it.");
 
+  await openMore(page);
   await page.locator(".top nav").getByRole("button", { name: "What next?" }).click();
   await wn.getByRole("button", { name: "Start: Publish your first post" }).click();
   await card.getByRole("button", { name: "Cello" }).click();
@@ -349,6 +357,7 @@ test("publish your first post (O13): offered once there's a site, choose an item
   await expect(status(page)).toContainText("Recorded.");
 
   await page.goto("./");
+  await openMore(page);
   await page.locator(".top nav").getByRole("button", { name: "What next?" }).click();
   await expect(wn.locator("li.done b")).toContainText(["Start your public site", "Publish your first post"]);
   await expect(wn.getByRole("button", { name: "Again: Publish your first post" })).toBeVisible();
@@ -503,7 +512,7 @@ for (const where of ["History", "a focus page"]) {
       window.scrollTo = () => undefined;
       window.scrollBy = () => undefined;
     });
-    await page.getByRole("link", { name: "focus →" }).click();
+    await page.locator(".group h3").getByRole("link", { name: "Music" }).click();
     for (let i = 1; i <= 12; i++) {
       await page.getByRole("button", { name: "Log time…" }).click();
       await page.locator('form[data-form="panel-log"]').getByLabel("minutes").fill(String(i));
@@ -527,7 +536,7 @@ for (const where of ["History", "a focus page"]) {
 
 test("a focus page has its own history, and time logged on the category can be a post", async ({ page }) => {
   await setSite(page);
-  await page.getByRole("link", { name: "focus →" }).click();
+  await page.locator(".group h3").getByRole("link", { name: "Music" }).click();
   await page.getByRole("button", { name: "Log time…" }).click();
   const form = page.locator('form[data-form="panel-log"]');
   await form.getByLabel("minutes").fill("25");

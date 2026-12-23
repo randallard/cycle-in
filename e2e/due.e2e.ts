@@ -38,10 +38,10 @@ test("dated one-offs lead the board, overdue first, and a repeating item isn't a
   // Ten days out, but it asks to come to the top two weeks ahead.
   await add(page, "Book the flights", "one-off", dayFromToday(10), "14");
 
-  const cards = page.locator(".strip .card");
+  const cards = page.getByRole("region", { name: "First" }).locator("li.item");
   await expect(cards.first()).toContainText("Return library books");
   await expect(cards.first()).toContainText(/overdue since/);
-  await expect(cards.first()).toHaveClass(/overdue/);
+  await expect(cards.first()).toHaveClass(/late/);
   await expect(cards.nth(1)).toContainText("Pay the plumber");
   await expect(cards.nth(1)).toContainText("due tomorrow");
   await expect(cards.nth(2)).toContainText("Book the flights");

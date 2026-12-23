@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { partOf } from "./partof";
+import { openMore } from "./more";
 
 const NEW = "https://ab-cycle-in.github.io/cycle-in/";
 const notice = (page: Page) => page.getByRole("region", { name: "cycle-in has moved" });
@@ -52,6 +53,7 @@ test("the move: back up the data and the photos, and only then clear this copy a
     localStorage.setItem("another-site", "keep me");
   });
   await addItem(page, "Walk the dogs");
+  await openMore(page);
   await page.getByRole("button", { name: "Background…" }).click();
   const dialog = page.locator("dialog.bgd");
   await dialog.locator('input[data-bg="upload"]').setInputFiles("public/backgrounds/animal-3.jpg");
@@ -96,7 +98,7 @@ test("the move: back up the data and the photos, and only then clear this copy a
   await expect(notice(page)).toContainText("Nothing of yours is kept here");
   await page.reload();
   await expect(notice(page)).toContainText("Nothing of yours is kept here");
-  await expect(page.locator("footer.page")).toContainText("0 events in the log");
+  await expect(page.locator("footer.page")).toContainText("Where your things are kept");
   expect(await page.evaluate(() => localStorage.getItem("another-site"))).toBe("keep me");
 });
 
