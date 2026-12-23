@@ -1,13 +1,13 @@
-/** The QuickStart walkthrough's screens (stories O1–O3, ADR-0024). Pure: a step and its answers in,
+/** The QuickStart walkthrough's screens (Epic O; ADR-0024, ADR-0064). Pure: a step and its answers in,
  * HTML out. Buttons carry `data-action="qs"` and a `data-qs` verb; forms are `data-form="qs"`.
  * The app turns both into `walk` actions. */
-import type { Answers, Part, Planned, Walk } from "../core/quickstart";
+import type { Answers, Walk } from "../core/quickstart";
 import { MAX_CATEGORY, MAX_NAME } from "../core/quickstart";
-import { GENERAL } from "../core/categories";
 import type { Hit } from "../core/photosearch";
 import { EXAMPLES, MAX_QUERY, isSoft } from "../core/photosearch";
 import { backupChoiceHtml } from "./backup";
-import { creditHtml, esc, sameName } from "./format";
+import { creditHtml, esc } from "./format";
+import { entryPreview, howOftenHtml, partOfHtml } from "./itemform";
 
 /** Story M3's photo search, as the shell last left it. */
 export interface BgSearch {
@@ -20,9 +20,7 @@ export interface BgSearch {
 export const SEARCH_START: BgSearch = { query: "", hits: [], state: "idle" };
 
 export interface QuickOpts {
-  readonly rows: number;
   readonly error: string;
-  readonly planned: Planned;
   /** Where the app is served from (Vite's BASE_URL), for the example photos. */
   readonly base: string;
   readonly search: BgSearch;
@@ -40,21 +38,11 @@ export interface QuickOpts {
   readonly categories?: readonly string[];
 }
 
-const OFTEN: readonly [string, string][] = [
-  ["daily", "Every day"],
-  ["weekly", "Every week"],
-  ["monthly", "Every month"],
-  ["one-off", "Just once"],
-];
-
 const btn = (verb: string, label: string, primary = false): string =>
   `<button type="button" class="do${primary ? " primary" : ""}" data-action="qs" data-qs="${esc(verb)}">${esc(label)}</button>`;
 
 /** UAT #17: the subject step's buttons, under the backdrop's picker. Skip puts it back in the centre. */
 export const subjectActions = (): string => `${btn("subject-done", "Done", true)}${btn("skip", "Skip")}`;
-
-const hhmm = (t: Part["time"]): string =>
-  t === undefined ? "" : `${String(t.hour).padStart(2, "0")}:${String(t.minute).padStart(2, "0")}`;
 
 const fmtSec = (s: number | undefined): string => {
   if (s === undefined) return "";
@@ -62,38 +50,6 @@ const fmtSec = (s: number | undefined): string => {
   const sec = s - m * 60;
   return `${String(m)}:${String(sec).padStart(2, "0")}`;
 };
-
-/** Story B6: days are one screen more than most people need here. */
-const DAYS_LATER = `<p class="qs-hint">Only on certain days, like Saturday or Sunday? Choose Every week, then set the days with <b>Change how often…</b> on its page.</p>`;
-
-function oftenChoices(current: string): string {
-  return OFTEN.map(([kind, label]) => btn(`often:${kind}`, label, kind === current)).join("");
-}
-
-/** The part rows of whichever is being asked about: the skill's practice or the task. */
-interface Doing {
-  readonly name: string | undefined;
-  readonly inParts: boolean;
-  readonly parts: readonly Part[];
-}
-
-function partRows(a: Doing, rows: number): string {
-  const one = !a.inParts;
-  const out: string[] = [];
-  for (let i = 0; i < rows; i++) {
-    const p = a.parts[i];
-    const nameVal = one ? (p?.name ?? a.name ?? "") : (p?.name ?? "");
-    out.push(`
-      <div class="qs-part">
-        <label>${one ? "Name" : `Part ${String(i + 1)}`}
-          <input type="text" name="part-name-${String(i)}" maxlength="${String(MAX_NAME)}" value="${esc(nameVal)}"
-            ${one ? "required" : `placeholder="e.g. ${i === 0 ? "set out a glass of water" : i === 1 ? "drink the glass of water" : "another part"}"`} />
-        </label>
-        <label>at <input type="time" name="part-time-${String(i)}" value="${esc(hhmm(p?.time))}" /></label>
-      </div>`);
-  }
-  return out.join("");
-}
 
 function searchResults(search: BgSearch, adding: boolean): string {
   switch (search.state) {
@@ -119,52 +75,12 @@ function searchResults(search: BgSearch, adding: boolean): string {
   }
 }
 
-const shapeHtml = (inParts: boolean): string => `
-        <h2>Does it happen at one time of day, or is it in parts?</h2>
-        <p class="qs-hint">In parts, like a morning and an evening, adds each part on its own.</p>
-        <p class="qs-actions">${btn("shape:one", "One time", !inParts)}${btn("shape:parts", "In parts", inParts)}</p>`;
+/** Offered to someone with no categories yet, as places most things fit. */
+const IDEAS = ["Home", "Health", "Family", "Music"];
 
-const partsHtml = (d: Doing, rows: number): string => `
-        <h2>${d.inParts ? "What are the parts, and when?" : "When does it happen?"}</h2>
-        <p class="qs-hint">The time is when it shows up as due. Leave it empty for any time that day.${d.inParts ? " A part left blank is skipped." : ""}</p>
-        <form data-form="qs" class="qs-form" data-rows="${String(rows)}">
-          ${partRows(d, rows)}
-          <p class="qs-actions">${d.inParts ? btn("add-part", "Add a part") : ""}<button class="do primary" type="submit">Next</button></p>
-        </form>`;
-
-/** Story O14: what the skill, or the task or video, is part of. A skill just named is offered first
- * for a task (with what it's under), then the categories already in use. */
-function partOfHtml(a: Answers, categories: readonly string[], ofSkill: boolean): string {
-  const named = ofSkill ? [] : [a.skill, a.skillOf].filter((c) => c !== undefined);
-  const offers = [...new Set([...named, ...categories])].filter((c) => c !== GENERAL && !(ofSkill && c === a.skill));
-  const chosen = ofSkill ? a.skillOf : a.partOf;
-  const picks = offers
-    .map(
-      (c) =>
-        `<button type="button" class="do${c === chosen ? " primary" : ""}" data-action="qs" data-qs="part-of" data-cat="${esc(c)}">${esc(c)}</button>`
-    )
-    .join("");
-  const typed = chosen !== undefined && !offers.includes(chosen) ? chosen : "";
-  const what = ofSkill ? (a.skill ?? "it") : a.kind === "video" ? "the video" : (a.task ?? "it");
-  return `
-        <h2>What's ${esc(what)} part of?</h2>
-        <p>${
-          ofSkill
-            ? `Something bigger, if there is one: Ukulele might be part of Music. The time you spend on ${esc(what)} counts toward both.`
-            : "Categories show where your time goes across what matters to you: health, family, musicality, art, education…"
-        }</p>
-        ${picks !== "" ? `<p class="qs-actions" role="group" aria-label="Categories you have">${picks}</p>` : ""}
-        <form data-form="qs" class="qs-form">
-          <label>${picks !== "" ? "Or a new one" : "Category"} <input type="text" name="category" maxlength="${String(MAX_CATEGORY)}" value="${esc(typed)}"
-            placeholder="e.g. ${ofSkill ? "Music" : "Health"}" autocomplete="off" /></label>
-          <p class="qs-actions"><button class="do primary" type="submit">Next</button>${btn("skip", "Skip for now")}</p>
-        </form>
-        <p class="qs-hint">${
-          ofSkill
-            ? `Skipped, ${esc(what)} stands on its own. You can put it under something later: tap <b>focus</b> on it.`
-            : `Skipped, it goes in ${GENERAL}. You can change its category later on its page.`
-        }</p>`;
-}
+/** The entry so far, under each question, so it's plain what the answer becomes. */
+const soFar = (a: Answers, cats: readonly string[], upTo: "name" | "often" | "part-of"): string =>
+  `<div class="preview" aria-live="polite">${entryPreview(a.name ?? "", a.effort ?? (upTo === "part-of" ? (a.partOf ?? "General") : undefined), upTo === "name" ? undefined : a.cadence, cats)}</div>`;
 
 /** Story W15: for someone who already uses cycle-in, on another device or at another address. Both
  * files can be chosen at once. */
@@ -177,12 +93,12 @@ const importHtml = (o: QuickOpts): string =>
 
 function body(w: Walk, o: QuickOpts): string {
   const a = w.answers;
-  const rows = o.rows;
   const wait = o.adding ? "disabled" : "";
   switch (w.step) {
     case "background":
       return `
         <h2>Welcome to cycle-in</h2>
+        <p>It keeps up with the things you do, and shows what's due.</p>
         ${KEPT_LINE}
         <p>Let's pick a fun background: something that moves you, keeps you going, or just puts you in a good mood.</p>
         ${a.background !== undefined ? `<p class="qs-hint">You've picked one. Pick another, or go on.</p>` : ""}
@@ -231,7 +147,7 @@ function body(w: Walk, o: QuickOpts): string {
     case "effort":
       return `
         <h2>Is there an effort you'd like to start?</h2>
-        <p>Something to work on, like staying limber. Skills and tasks can go under it.</p>
+        <p>Something bigger to work on, like staying limber. What you do for it goes under it.</p>
         <form data-form="qs" class="qs-form">
           <label>Effort <input type="text" name="effort" maxlength="${String(MAX_CATEGORY)}" value="${esc(a.effort ?? "")}"
             placeholder="e.g. Staying limber" autocomplete="off" /></label>
@@ -252,74 +168,63 @@ function body(w: Walk, o: QuickOpts): string {
           <p class="qs-actions"><button class="do primary" type="submit">Next</button></p>
         </form>`;
     }
-    case "skill":
+    case "thing": {
+      const [asks, like] =
+        a.effort !== undefined
+          ? [a.added.length > 0 ? `What else do you do for ${esc(a.effort)}?` : `What's one thing to do for ${esc(a.effort)}?`, "Something you'll come back to, like a morning stretch."]
+          : [a.added.length > 0 ? "What else do you want to keep up with?" : "What's one thing you want to keep up with?", "Something you do, like practice cello, feed the dog or water the plants."];
       return `
-        <h2>Got a skill you'd like to build?</h2>
-        <p>You'll add the things you do for it, and cycle-in keeps track of the time you spend on it.</p>
-        <form data-form="qs" class="qs-form">
-          <label>Skill <input type="text" name="skill" maxlength="${String(MAX_CATEGORY)}" value="${esc(a.skill ?? "")}"
-            placeholder="e.g. Cello" autocomplete="off" /></label>
-          <p class="qs-actions"><button class="do primary" type="submit">Next</button>${btn("no-skill", "Not right now")}</p>
+        <h2 id="qs-asks">${asks}</h2>
+        <p>${like}</p>
+        <form data-form="qs" class="itemform">
+          <input type="text" name="name" maxlength="${String(MAX_NAME)}" value="${a.video === undefined ? esc(a.name ?? "") : ""}" aria-labelledby="qs-asks" autocomplete="off" />
+          ${soFar(a, o.categories ?? [], "name")}
+          <p class="form-actions"><button class="do primary" type="submit">Next: how often</button>${a.effort !== undefined && a.added.length === 0 ? btn("skip", "Not yet") : ""}</p>
+          <p><button type="button" class="linklike" data-action="qs" data-qs="is-video">It's a YouTube video</button></p>
         </form>`;
-    case "skill-of":
-      return partOfHtml(a, o.categories ?? [], true);
-    case "skill-do":
-      return `
-        <h2>What do you do to work on ${esc(a.skill ?? "it")}?</h2>
-        <p>Something you'll come back to, like practice or scales. You can add more later.</p>
-        <form data-form="qs" class="qs-form">
-          <label>What you do <input type="text" name="practice" maxlength="${String(MAX_CATEGORY)}" value="${esc(a.practice ?? "")}"
-            placeholder="e.g. Practice" autocomplete="off" /></label>
-          <p class="qs-actions"><button class="do primary" type="submit">Next</button>${btn("skip", `Just ${a.skill ?? "that"}`)}</p>
-        </form>`;
-    case "skill-often":
-      return `
-        <h2>How often do you want to come back to ${esc(a.practice ?? a.skill ?? "it")}?</h2>
-        <p class="qs-actions">${oftenChoices(a.skillOften)}</p>${DAYS_LATER}`;
-    case "skill-shape":
-      return shapeHtml(a.skillInParts);
-    case "skill-parts":
-      return partsHtml({ name: a.practice, inParts: a.skillInParts, parts: a.skillParts }, rows);
-    case "what":
-      return `
-        <h2>${a.skill !== undefined ? "Anything else you want to keep up with?" : "Is there a video or a task you want to keep up with?"}</h2>
-        <p class="qs-actions">${btn("what:task", "A task", a.kind === "task")}${btn("what:video", "A video", a.kind === "video")}${btn("what:none", "Not yet", a.kind === "none")}</p>`;
-    case "task":
-      return `
-        <h2>${a.effort !== undefined ? `What's a first task for ${esc(a.effort)}?` : "What's the task?"}</h2>
-        <form data-form="qs" class="qs-form">
-          <label>Task <input type="text" name="task" maxlength="${String(MAX_CATEGORY)}" value="${esc(a.task ?? "")}"
-            placeholder="${a.effort !== undefined ? "e.g. Morning stretch" : "e.g. Water glass"}" autocomplete="off" /></label>
-          <p class="qs-actions"><button class="do primary" type="submit">Next</button>${a.effort !== undefined ? btn("skip", "Not yet") : ""}</p>
-        </form>`;
-    case "part-of":
-      return partOfHtml(a, o.categories ?? [], false);
-    case "task-often":
+    }
+    case "often":
       return `
         <h2>How often?</h2>
-        <p class="qs-actions">${oftenChoices(a.taskOften)}</p>${DAYS_LATER}`;
-    case "task-shape":
-      return shapeHtml(a.inParts);
-    case "task-parts":
-      return partsHtml({ name: a.task, inParts: a.inParts, parts: a.parts }, rows);
+        <form data-form="qs" class="itemform">
+          ${howOftenHtml(a.cadence)}
+          ${soFar(a, o.categories ?? [], "often")}
+          <p class="form-error" role="alert"></p>
+          <p class="form-actions"><button class="do primary" type="submit">${a.effort !== undefined ? "Add it" : "Next: what it's part of"}</button></p>
+        </form>`;
+    case "part-of":
+      return `
+        <h2>What's it part of?</h2>
+        <form data-form="qs" class="itemform">
+          ${partOfHtml(o.categories ?? [], a.partOf ?? "", IDEAS)}
+          ${soFar(a, o.categories ?? [], "part-of")}
+          <div class="shared-slot"></div>
+          <p class="form-actions"><button class="do primary" type="submit">Add it</button></p>
+        </form>`;
+    case "added":
+      return `
+        <h2>${a.added.length === 0 ? `${esc(a.effort ?? "It")} is started` : "It's on your list"}</h2>
+        ${addedHtml(a, o.categories ?? [])}
+        <p>${a.added.length === 0 ? "Add something to do for it whenever you're ready." : "cycle-in shows each one when it's due."}</p>
+        <p class="qs-actions">${btn("enough", "That's all for now", true)}${btn("another", "Add another")}</p>`;
     case "video":
       return `
-        <h2>Paste the YouTube link</h2>
-        <form data-form="qs" class="qs-form">
-          <label>Link <input type="url" name="video" inputmode="url" autocomplete="off"
+        <h2>Which YouTube video?</h2>
+        <form data-form="qs" class="itemform">
+          <label>Its link <input type="text" name="video" inputmode="url" autocomplete="off"
             value="${a.video !== undefined ? `https://youtu.be/${esc(a.video.id)}` : ""}" placeholder="https://youtu.be/…" /></label>
-          <p class="qs-actions"><button class="do primary" type="submit">Next</button></p>
+          <label>What will you call it? <input type="text" name="name" maxlength="${String(MAX_NAME)}" value="${esc(a.name ?? "")}" autocomplete="off" placeholder="e.g. Bach prelude, slowly" /></label>
+          <p class="form-actions"><button class="do primary" type="submit">Next: which part</button></p>
         </form>`;
     case "video-part":
       return `
-        <h2>Which part do you want to practise?</h2>
+        <h2>Which part do you want to practice?</h2>
         <p class="qs-hint">Times are minutes:seconds, like 1:30. It plays on a loop.</p>
         <form data-form="qs" class="qs-form">
           <label>From <input type="text" name="start" inputmode="decimal" value="${esc(fmtSec(a.video?.start))}" placeholder="0:00" /></label>
           <label>To <input type="text" name="end" inputmode="decimal" value="${esc(fmtSec(a.video?.end))}" placeholder="end" /></label>
           <p class="qs-actions"><button class="do primary" type="submit">Next</button>${btn("whole", "The whole thing")}</p>
         </form>`;
-    case "review":
     case "backup":
     case "done":
     case "closed":
@@ -327,41 +232,23 @@ function body(w: Walk, o: QuickOpts): string {
   }
 }
 
-/** What confirming will add, in words. */
-export function planLines(p: Planned): string[] {
-  const looped = new Set(p.loops.map((l) => l.itemId));
-  // Story O9: the effort, and what goes under it.
-  const arranged = p.arrange.map((x) =>
-    x.kind === "category-labeled"
-      ? `<b>${esc(x.category)}</b>, a new effort`
-      : `${esc(x.category)} goes under ${esc(x.parent)}`
-  );
-  return [...arranged, ...p.items.map((it) => {
-    const t = it.cadence.atTime;
-    const when = t !== undefined ? ` at ${hhmm(t)}` : "";
-    const often = OFTEN.find(([k]) => k === it.cadence.kind)?.[1].toLowerCase() ?? it.cadence.kind;
-    return `<b>${esc(it.name)}</b>${sameName(it.name, it.category) ? "" : ` in ${esc(it.category)}${it.subCategory !== undefined ? ` · ${esc(it.subCategory)}` : ""}`}, ${esc(often)}${esc(when)}${looped.has(it.id) ? ", and Start plays your part of the video on a loop" : ""}`;
-  })];
+/** What's been added, as it is on the list. */
+function addedHtml(a: Answers, cats: readonly string[]): string {
+  const effort = a.effort !== undefined ? `<p><b>${esc(a.effort)}</b> is a new effort${a.under.length > 0 ? `, with ${esc(a.under.join(", "))} under it` : ""}.</p>` : "";
+  return `${effort}<div class="entries">${a.added.map((t) => entryPreview(t.name, t.category, t.cadence, cats, "")).join("")}</div>`;
 }
 
 export function quickstartHtml(w: Walk, opts: QuickOpts): string {
   let inner: string;
-  if (w.step === "review") {
-    const lines = planLines(opts.planned);
-    inner =
-      lines.length === 0
-        ? `<h2>Nothing to add yet</h2><p>That's fine. Add something whenever you're ready, or come back to this from QuickStart.</p>
-           <p class="qs-actions">${btn("confirm", "Done", true)}</p>`
-        : `<h2>Here's what I'll add</h2><ul class="qs-plan">${lines.map((l) => `<li>${l}</li>`).join("")}</ul>
-           <p class="qs-actions">${btn("confirm", "Add these", true)}</p>`;
-  } else if (w.step === "backup") {
+  if (w.step === "backup") {
     inner = backupChoiceHtml(undefined, opts.base, true);
   } else if (w.step === "done") {
-    const lines = planLines(opts.planned);
+    const a = w.answers;
+    const any = a.added.length > 0 || a.effortAdded;
     inner = `
-      <h2>${lines.length === 0 ? "All set" : "You're set up"}</h2>
-      ${lines.length === 0 ? "" : `<ul class="qs-plan">${lines.map((l) => `<li>${l}</li>`).join("")}</ul>`}
-      <p>Each one shows on your list when it's due. <b>Start</b> on an item begins it${opts.planned.loops.length > 0 ? ", and for a video it opens the player on your part, looping" : ""}.</p>
+      <h2>${any ? "You're set up" : "All set"}</h2>
+      ${any ? addedHtml(a, opts.categories ?? []) : ""}
+      <p>Each one shows on your list when it's due. <b>Start</b> on an item begins it${a.added.some((t) => t.video !== undefined) ? ", and for a video it opens the player on your part, looping" : ""}.</p>
       ${opts.backupNote !== undefined ? `<p class="qs-backed">${esc(opts.backupNote)}</p>` : ""}
       <p class="qs-hint">cycle-in doesn't send reminders yet, so open it to see what's due.</p>
       <p class="qs-actions">${btn("finish", "Go to my list", true)}</p>

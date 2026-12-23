@@ -24,8 +24,8 @@ more: it walks you through bringing your data over.
 The list items are called **time-options**. Most of this is built; what isn't says so (see
 [`docs/PROGRESS.md`](docs/PROGRESS.md)).
 
-- **A QuickStart** for someone new: pick a background photo, name a skill, add a task (in timed
-  parts if you like) or loop part of a YouTube video, then choose a backup plan. It ends on
+- **A QuickStart** for someone new: pick a background photo, then say one thing you do, how
+  often, and what it's part of, or loop part of a YouTube video. Add another, or choose a backup plan and go. It ends on
   **What next?**, short quick starts to take whenever you like: start an effort, use it on another
   device, start your public site, publish your first post, share a site with someone, join a
   site someone shared with you, and share items with someone privately. A category's

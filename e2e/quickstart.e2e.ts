@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { partOf } from "./partof";
+import { addThing } from "./walkthrough";
 
 const card = (page: Page) => page.locator(".qs-card");
 const heading = (page: Page) => card(page).getByRole("heading").first();
@@ -121,37 +122,37 @@ test("the quick starts, from the welcome and from an empty board", async ({ page
   await expect(list).toHaveCount(1);
 });
 
-test("Ryan's water habit: two daily parts at 9 pm and 7 am, in the category he chose (his first test)", async ({ page }) => {
+test("Ryan's water habit: one thing at 9 pm, another at 7 am, each on the list as it's added (his first test)", async ({ page }) => {
   await page.goto("./");
   await choose(page, "Skip"); // story M3's background step comes first
   await choose(page, "Walk me through it");
-  await expect(heading(page)).toHaveText("Got a skill you'd like to build?");
-  await choose(page, "Not right now");
-  await choose(page, "A task");
-  await card(page).getByLabel("Task").fill("Water glass");
-  await choose(page, "Next");
-  await expect(heading(page)).toHaveText("What's Water glass part of?");
-  await card(page).getByLabel("Category").fill("Health");
-  await choose(page, "Next");
+  await expect(heading(page)).toHaveText("What's one thing you want to keep up with?");
+  await expectNoViolations(page);
+  // The entry takes shape under each question; what isn't said yet is left open.
+  const entry = card(page).locator(".preview");
+  await card(page).getByRole("textbox", { name: "What's one thing you want to keep up with?" }).fill("Set out a glass of water");
+  await expect(entry).toContainText("Set out a glass of water");
+  await expect(entry).toContainText("how often");
+  await choose(page, "Next: how often");
   await expect(heading(page)).toHaveText("How often?");
-  await choose(page, "Every day");
-  await choose(page, "In parts");
-  await expect(heading(page)).toHaveText("What are the parts, and when?");
+  await card(page).locator('[name="time"]').fill("21:00");
+  await expect(entry).toContainText(/Every day at 9:00/);
   await expectNoViolations(page);
-
-  await card(page).getByLabel("Part 1").fill("Set out a glass of water");
-  await card(page).locator('input[name="part-time-0"]').fill("21:00");
-  await card(page).getByLabel("Part 2").fill("Drink the glass of water");
-  await card(page).locator('input[name="part-time-1"]').fill("07:00");
-  await choose(page, "Next");
-
-  await expect(heading(page)).toHaveText("Here's what I'll add");
-  await expect(card(page).locator("li")).toHaveText([
-    "Set out a glass of water in Health · Water glass, every day at 21:00",
-    "Drink the glass of water in Health · Water glass, every day at 07:00",
-  ]);
+  await choose(page, "Next: what it's part of");
+  await expect(heading(page)).toHaveText("What's it part of?");
+  await expect(entry).toContainText("General");
+  await card(page).getByRole("radio", { name: "Health" }).check();
+  await expect(entry).toContainText("Health");
   await expectNoViolations(page);
-  await choose(page, "Add these");
+  await choose(page, "Add it");
+  await expect(heading(page)).toHaveText("It's on your list");
+  await expectNoViolations(page);
+  // It really is: another is offered, in the same category to start with.
+  await choose(page, "Add another");
+  await expect(heading(page)).toHaveText("What else do you want to keep up with?");
+  await addThing(page, "Drink the glass of water", { time: "07:00" });
+  await expect(card(page).locator(".entry")).toHaveText([/Health\s*Set out a glass of water\s*Every day at 9:00/, /Health\s*Drink the glass of water\s*Every day at 7:00/]);
+  await choose(page, "That's all for now");
   // Story O7: the last step is a backup plan; Not now goes on, and the board waits until tomorrow.
   await expect(heading(page)).toHaveText("Keep this safe");
   await expect(page.locator(".quickstart nav").getByRole("button")).toHaveCount(0);
@@ -159,36 +160,42 @@ test("Ryan's water habit: two daily parts at 9 pm and 7 am, in the category he c
   await choose(page, "Not now");
   await expect(heading(page)).toHaveText("You're set up");
   await expect(card(page)).toContainText("doesn't send reminders yet");
+  await expectNoViolations(page);
   await choose(page, "Go to my list");
 
   await expect(page.getByRole("link", { name: "Set out a glass of water" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Drink the glass of water" })).toBeVisible();
   await expect(page.locator(".backup-choice")).toHaveCount(0);
   await page.reload();
   await expect(page.locator(".qs-card")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Drink the glass of water" })).toBeVisible();
 });
 
-test("a skill with a video: Start opens branching-video looping that part (O3b)", async ({ page, context }) => {
+test("what's added is kept even if the page goes away before the end (ADR-0064)", async ({ page }) => {
+  await page.goto("./");
+  await choose(page, "Skip");
+  await choose(page, "Walk me through it");
+  await addThing(page, "Feed the hens", { category: "Farm" });
+  await page.reload();
+  await expect(page.getByRole("link", { name: "Feed the hens" })).toBeVisible();
+});
+
+test("a video: Start opens branching-video looping that part (O3b)", async ({ page, context }) => {
   await page.goto("./");
   await choose(page, "Skip"); // story M3's background step comes first
   await choose(page, "Walk me through it");
-  await card(page).getByLabel("Skill").fill("Cello");
-  await choose(page, "Next");
-  await choose(page, "Skip for now");
-  await choose(page, "Just Cello");
-  await expect(heading(page)).toHaveText("How often do you want to come back to Cello?");
-  await choose(page, "Every day");
-  await choose(page, "A video");
+  await choose(page, "It's a YouTube video");
+  await expect(heading(page)).toHaveText("Which YouTube video?");
+  await expectNoViolations(page);
 
   // Not a YouTube link: it says so and stays.
-  await card(page).getByLabel("Link").fill("https://example.com/song");
-  await choose(page, "Next");
+  await card(page).getByLabel("Its link").fill("https://example.com/song");
+  await choose(page, "Next: which part");
   await expect(card(page).getByRole("alert")).toContainText("doesn't look like a YouTube link");
-  await card(page).getByLabel("Link").fill("https://youtu.be/aqz-KE-bpKQ?si=share");
-  await choose(page, "Next");
+  await card(page).getByLabel("Its link").fill("https://youtu.be/aqz-KE-bpKQ?si=share");
+  await card(page).getByLabel("What will you call it?").fill("Cello");
+  await choose(page, "Next: which part");
 
-  await expect(heading(page)).toHaveText("Which part do you want to practise?");
+  await expect(heading(page)).toHaveText("Which part do you want to practice?");
   await card(page).getByLabel("From").fill("1:45");
   await card(page).getByLabel("To").fill("1:30");
   await choose(page, "Next");
@@ -196,7 +203,10 @@ test("a skill with a video: Start opens branching-video looping that part (O3b)"
   await card(page).getByLabel("From").fill("1:30");
   await card(page).getByLabel("To").fill("1:45");
   await choose(page, "Next");
-  await choose(page, "Add these");
+  await choose(page, "Next: what it's part of");
+  await card(page).getByRole("radio", { name: "Music" }).check();
+  await choose(page, "Add it");
+  await choose(page, "That's all for now");
   await choose(page, "Not now");
   await choose(page, "Go to my list");
 
@@ -213,22 +223,24 @@ test("a skill with a video: Start opens branching-video looping that part (O3b)"
   );
 });
 
-test("Back keeps what was typed, and Close puts it away without adding anything", async ({ page }) => {
+test("Back keeps what was typed, nothing typed says so, and Close puts it away without adding anything", async ({ page }) => {
   await page.goto("./");
   await choose(page, "Skip"); // story M3's background step comes first
   await choose(page, "Walk me through it");
-  await card(page).getByLabel("Skill").fill("Piano");
-  await choose(page, "Next");
+  await choose(page, "Next: how often");
+  await expect(card(page).getByRole("alert")).toContainText("Type what it is, in a few words.");
+  await card(page).locator('[name="name"]').fill("Piano scales");
+  await choose(page, "Next: how often");
   await page.locator(".quickstart nav").getByRole("button", { name: "← Back" }).click();
-  await expect(card(page).getByLabel("Skill")).toHaveValue("Piano");
+  await expect(card(page).locator('[name="name"]')).toHaveValue("Piano scales");
   await page.locator(".quickstart nav").getByRole("button", { name: "Close" }).click();
   await expect(page.getByText("Nothing in rotation yet")).toBeVisible();
 });
 
-// 2026-12-13: on Ryan's phone (plain http over the home network, so not a secure context) "Add these"
-// did nothing: crypto.randomUUID is undefined there and every write threw. This runs the page the
-// way his phone saw it.
-test("Add these works where the page isn't a secure context (a phone on the dev server)", async ({ page }) => {
+// 2026-12-13: on Ryan's phone (plain http over the home network, so not a secure context) adding did
+// nothing: crypto.randomUUID is undefined there and every write threw. This runs the page the way his
+// phone saw it.
+test("Add it works where the page isn't a secure context (a phone on the dev server)", async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(window, "isSecureContext", { value: false });
     Object.defineProperty(Crypto.prototype, "randomUUID", { value: undefined });
@@ -238,21 +250,8 @@ test("Add these works where the page isn't a secure context (a phone on the dev 
   await page.goto("./");
   await choose(page, "Skip"); // story M3's background step comes first
   await choose(page, "Walk me through it");
-  await choose(page, "Not right now");
-  await choose(page, "A task");
-  await card(page).getByLabel("Task").fill("Water glass");
-  await choose(page, "Next");
-  await expect(heading(page)).toHaveText("What's Water glass part of?");
-  await card(page).getByLabel("Category").fill("Health");
-  await choose(page, "Next");
-  await choose(page, "Every day");
-  await choose(page, "In parts");
-  await card(page).getByLabel("Part 1").fill("Set out a glass of water");
-  await card(page).locator('input[name="part-time-0"]').fill("21:00");
-  await card(page).getByLabel("Part 2").fill("Drink the glass of water");
-  await card(page).locator('input[name="part-time-1"]').fill("07:00");
-  await choose(page, "Next");
-  await choose(page, "Add these");
+  await addThing(page, "Drink the glass of water", { time: "07:00", category: "Health" });
+  await choose(page, "That's all for now");
   await choose(page, "Not now");
   await expect(heading(page)).toHaveText("You're set up");
   await choose(page, "Go to my list");
@@ -260,30 +259,8 @@ test("Add these works where the page isn't a secure context (a phone on the dev 
   expect(errors).toEqual([]);
 });
 
-// Ryan, 2026-12-13: the grey example text read as filled in, and leaving it gave "fill in the blanks".
-// Examples are now marked "e.g.", a blank part is skipped, and no parts at all says why.
-test("a part left blank is skipped, and no parts at all says the grey text is only an example", async ({ page }) => {
-  await page.goto("./");
-  await choose(page, "Skip"); // story M3's background step comes first
-  await choose(page, "Walk me through it");
-  await choose(page, "Not right now");
-  await choose(page, "A task");
-  await card(page).getByLabel("Task").fill("Stretch");
-  await choose(page, "Next");
-  await choose(page, "Skip for now");
-  await choose(page, "Every day");
-  await choose(page, "In parts");
-  await expect(card(page).getByLabel("Part 1")).toHaveAttribute("placeholder", "e.g. set out a glass of water");
-  await choose(page, "Next");
-  await expect(card(page).getByRole("alert")).toHaveText("Name at least one part. The grey text is only an example.");
-  await card(page).getByLabel("Part 1").fill("30 seconds of stretching");
-  await choose(page, "Next");
-  await expect(card(page).locator("li")).toHaveText(["30 seconds of stretching in General · Stretch, every day"]);
-});
-
-// Story O14 (ADR-0048), from Ryan's phone run (UAT findings 5 and 22): Cello then Practice made two
-// unrelated categories, and a task made a category of its own name.
-test("what you do for a skill goes under it; anything else says what it's part of, or is skipped and moved later", async ({ page }) => {
+// Story O14 (ADR-0048), from Ryan's phone run (UAT findings 5 and 22): a task made a category of its own name.
+test("left without a category it's in General, and can be moved later with the time it logged", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("cycle-in.backup", JSON.stringify({ how: "email", plan: "weekly" }));
   });
@@ -291,39 +268,19 @@ test("what you do for a skill goes under it; anything else says what it's part o
   await page.goto("./");
   await choose(page, "Skip");
   await choose(page, "Walk me through it");
-  await card(page).getByLabel("Skill").fill("Cello");
-  await choose(page, "Next");
-  await expect(heading(page)).toHaveText("What's Cello part of?");
-  await expectNoViolations(page);
-  await choose(page, "Skip for now");
-  await expect(heading(page)).toHaveText("What do you do to work on Cello?");
-  await expectNoViolations(page);
-  await card(page).getByLabel("What you do").fill("Practice");
-  await choose(page, "Next");
-  await expect(heading(page)).toHaveText("How often do you want to come back to Practice?");
-  await choose(page, "Every day");
-  await choose(page, "In parts");
-  await card(page).getByLabel("Part 1").fill("Morning practice");
-  await card(page).getByLabel("Part 2").fill("Evening practice");
-  await choose(page, "Add a part");
-  await expect(card(page).getByLabel("Part 2")).toHaveValue("Evening practice");
-  await choose(page, "Next");
-
-  await expect(heading(page)).toHaveText("Anything else you want to keep up with?");
-  await choose(page, "A task");
-  await card(page).getByLabel("Task").fill("Walk the puppy");
-  await choose(page, "Next");
-  // The skill just named is offered, though nothing is saved yet.
-  await expect(card(page).getByRole("group", { name: "Categories you have" }).getByRole("button")).toHaveText(["Cello"]);
-  await expectNoViolations(page);
-  await choose(page, "Skip for now");
-  await choose(page, "Every week");
-  await expect(card(page).locator("ul.qs-plan li")).toHaveText([
-    "Morning practice in Cello · Practice, every day",
-    "Evening practice in Cello · Practice, every day",
-    "Walk the puppy in General, every week",
-  ]);
-  await choose(page, "Add these");
+  await addThing(page, "Practice", { category: "Cello" });
+  await choose(page, "Add another");
+  await card(page).locator('[name="name"]').fill("Walk the puppy");
+  await choose(page, "Next: how often");
+  await card(page).getByRole("radio", { name: "Weekly" }).check();
+  await choose(page, "Next: what it's part of");
+  // The one just used is chosen to start with, and the ideas are still there.
+  await expect(card(page).getByRole("radio", { name: "Cello" })).toBeChecked();
+  await expect(card(page).getByRole("radio", { name: "Home" })).toBeVisible();
+  await card(page).getByRole("radio", { name: "Something else" }).check();
+  await choose(page, "Add it");
+  await expect(card(page).locator(".entry").last()).toHaveText(/General\s*Walk the puppy\s*Once a week/);
+  await choose(page, "That's all for now");
   await choose(page, "Go to my list");
 
   // Later: log some time, then move it out of General and bring the time along.
@@ -388,17 +345,14 @@ test("Ukulele goes under Music, whose balance counts its time; each card says wh
   await page.getByRole("button", { name: "QuickStart", exact: true }).click();
   await choose(page, "Skip");
   await choose(page, "Walk me through it");
-  await card(page).getByLabel("Skill").fill("Ukulele");
-  await choose(page, "Next");
-  await expect(heading(page)).toHaveText("What's Ukulele part of?");
-  await choose(page, "Music");
-  await card(page).getByLabel("What you do").fill("Practice");
-  await choose(page, "Next");
-  await choose(page, "Every week");
-  await choose(page, "Not yet");
-  await expect(card(page).locator("ul.qs-plan li")).toHaveText(["Ukulele goes under Music", "Practice in Ukulele, every week"]);
-  await choose(page, "Add these");
+  await addThing(page, "Practice", { often: "Weekly", category: "Ukulele" });
+  await choose(page, "That's all for now");
   await choose(page, "Go to my list");
+  // Ukulele goes under Music from its own page.
+  await page.goto("./#focus/Ukulele");
+  await page.locator('form[data-form="arrange"] select[name="parent"]').selectOption("Music");
+  await page.locator('form[data-form="arrange"]').getByRole("button", { name: "Save" }).click();
+  await page.goto("./#");
   await page.locator("li.item", { hasText: "Practice" }).getByRole("button", { name: "Done", exact: true }).click();
 
   const groups = page.locator(".balance .leggroup");

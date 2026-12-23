@@ -1,5 +1,5 @@
 # ADR-0048: An item with no category chosen goes in General, an ordinary category
-- Status: Accepted
+- Status: Superseded by [ADR-0065](0065-the-quickstart-asks-what-you-do-not-for-a-skill.md) in part: a skill asked for first; the rest stands
 - Date: 2026-12-18
 - Deciders: Ryan (UAT findings 5 and 22: *"ask about the category and allow Skip to assign later -
   not create one of the same name - we could have a general or none category of that's easier to
