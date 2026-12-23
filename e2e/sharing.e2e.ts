@@ -323,17 +323,18 @@ test("putting something in a shared category says so first, from the QuickStart,
   await expect(page.locator(".shared-too")).toContainText("Rake");
   await expect(page.getByRole("button", { name: "Stop sharing" })).toBeVisible();
 
-  // The QuickStart's categories go on at a tap, so it's said before one.
+  // The QuickStart says so as it's chosen.
   await page.goto("./#");
   await page.getByRole("button", { name: "QuickStart" }).click();
   const card = page.locator(".qs-card");
   await card.getByRole("button", { name: "Skip", exact: true }).click();
   await card.getByRole("button", { name: "Walk me through it" }).click();
-  await card.getByRole("button", { name: "Not right now" }).click();
-  await card.getByRole("button", { name: "A task", exact: true }).click();
-  await card.getByLabel("Task").fill("Sweep");
-  await card.getByRole("button", { name: "Next" }).click();
-  await expect(said).toContainText("Shared, so what you put there is too: House.");
+  await card.locator('[name="name"]').fill("Sweep");
+  await card.getByRole("button", { name: "Next: how often" }).click();
+  await card.getByRole("button", { name: "Next: what it's part of" }).click();
+  await expect(said).toHaveCount(0);
+  await card.getByRole("radio", { name: "House" }).check();
+  await expect(said).toContainText("House is shared, so this will be too.");
 });
 
 test("a repo that isn't private is refused when it's added, and gets nothing if it's made public later", async ({ browser }, info) => {

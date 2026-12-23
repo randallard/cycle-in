@@ -807,6 +807,12 @@ form:has([name="kind"][value="weekly"]:checked) .week-days, form:has([name="kind
 .entry .entry-says { margin-bottom: 0.25rem; }
 .entry .entry-name, .entry .entry-often { margin-left: 1rem; }
 .entry .open { color: var(--ink-2); border: 1px dashed var(--ink-3); border-radius: 0.3rem; padding: 0 0.45rem; }
+/* The QuickStart asks one of these at a time, under a heading that says it. */
+.qs-card .itemform { max-width: none; }
+.qs-card .itemform p { margin: 0; }
+.qs-card .itemform :is(.how-often, .part-of) > legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.linklike { border: 0; background: none; padding: 0.5rem 0; font: inherit; color: var(--ink-2); text-decoration: underline; cursor: pointer; }
+.entries { display: grid; gap: 0.6rem; margin: 0 0 1rem; }
 /* On a wide window the entry takes shape beside the questions, not under them. */
 @media (min-width: 56rem) {
   .itemform[data-form="add"] { max-width: none; grid-template-columns: minmax(0, 34rem) minmax(0, 1fr); column-gap: 3rem; }

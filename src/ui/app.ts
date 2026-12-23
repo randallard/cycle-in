@@ -42,8 +42,8 @@ import type { EventStore } from "../shell/storage";
 import { checkinFields, checkinShows } from "../core/checkin";
 import { loopLink, startLink } from "../core/loop";
 import { DEFAULT_CONFIG } from "../core/config";
-import type { Planned, Walk, WalkAction } from "../core/quickstart";
-import { MAX_CATEGORY, beginWalk, parseTime, plan, startEffort, walk, youtubeId } from "../core/quickstart";
+import type { Walk, WalkAction } from "../core/quickstart";
+import { MAX_CATEGORY, beginWalk, parseTime, startEffort, walk, written, youtubeId } from "../core/quickstart";
 import type { BackgroundHow } from "../core/quickstart";
 import { exampleByKey } from "../core/photosearch";
 import { PHOTOS_FORMAT, formatOf } from "../core/photobundle";
@@ -142,11 +142,7 @@ interface UiState {
   histFocus: string;
   /** The QuickStart walkthrough while it's open (stories O1–O3); undefined = closed. */
   quick?: Walk;
-  /** How many part rows the walkthrough's parts form shows. */
-  quickRows: number;
   quickError: string;
-  /** What the walkthrough wrote, for its last screen. */
-  quickAdded?: Planned;
   /** Story M3: the background step's photo search, and whether a photo is being added. */
   bgSearch: BgSearch;
   bgAdding: boolean;
@@ -299,20 +295,6 @@ function cadenceRefusal(reason: CadenceRefusal): string {
   }
 }
 
-/** The walkthrough's part rows as typed, skipping rows left wholly empty. */
-function partsOf(data: FormData, rows: number): { name: string; time?: { hour: number; minute: number } }[] {
-  const out: { name: string; time?: { hour: number; minute: number } }[] = [];
-  for (let i = 0; i < rows; i++) {
-    const nameV = data.get(`part-name-${String(i)}`);
-    const timeV = data.get(`part-time-${String(i)}`);
-    const name = typeof nameV === "string" ? nameV.trim() : "";
-    const m = typeof timeV === "string" ? /^(\d{2}):(\d{2})$/.exec(timeV) : null;
-    if (name === "" && m === null) continue;
-    out.push(m !== null ? { name, time: { hour: Number(m[1]), minute: Number(m[2]) } } : { name });
-  }
-  return out;
-}
-
 /** What a post is about: an item, or (ADR-0049) a category. */
 type PostAbout = { item: ItemState } | { category: string };
 
@@ -334,7 +316,6 @@ export async function startApp(
     histPeriod: "week",
     histFocus: "all",
     histKind: "all",
-    quickRows: 1,
     quickError: "",
     bgSearch: SEARCH_START,
     bgAdding: false,
@@ -1013,6 +994,18 @@ export async function startApp(
       const v = d.get(name);
       return typeof v === "string" ? v.trim() : "";
     };
+    // The QuickStart asks a question at a time: what isn't on this form was said before, or is still open.
+    if (form.dataset["form"] === "qs" && ui.quick !== undefined && ui.quick.step !== "often") {
+      const a = ui.quick.answers;
+      const cats = categoriesOf(state);
+      const preview = form.querySelector(".preview");
+      if (preview === null) return;
+      preview.innerHTML =
+        ui.quick.step === "part-of"
+          ? entryPreview(a.name ?? "", matchCategory(formCategory(form), cats) || GENERAL, a.cadence, cats)
+          : entryPreview(text("name"), a.effort, undefined, cats);
+      return;
+    }
     const kind = text("kind");
     if (!isCadenceKind(kind)) return;
     const days = d.getAll("day").map(Number);
@@ -1030,7 +1023,9 @@ export async function startApp(
     if (now !== null) now.textContent = oftenText(made.cadence);
     const preview = form.querySelector(".preview");
     const cats = categoriesOf(state);
-    if (preview !== null) preview.innerHTML = entryPreview(text("name"), matchCategory(formCategory(form), cats) || GENERAL, made.cadence, cats);
+    if (preview === null) return;
+    const quick = form.dataset["form"] === "qs" ? ui.quick?.answers : undefined;
+    preview.innerHTML = quick !== undefined ? entryPreview(quick.name ?? "", quick.effort, made.cadence, cats) : entryPreview(text("name"), matchCategory(formCategory(form), cats) || GENERAL, made.cadence, cats);
   }
 
   /** How often, from a form: only what's showing for that kind counts. */
@@ -1087,19 +1082,10 @@ export async function startApp(
     };
     for (const f of root.querySelectorAll<HTMLInputElement>('form:not([data-form="share-accept"], [data-form="group-accept"]) input[name="category"], form[data-form="arrange"] input[name="name"]')) {
       const said = f.form !== null && f.name === "category" ? formCategory(f.form) : f.value;
-      const typed = said.trim() === "" && (f.placeholder === GENERAL || f.form?.dataset["form"] === "add") ? GENERAL : said;
+      const typed = said.trim() === "" && (f.placeholder === GENERAL || ["add", "qs"].includes(f.form?.dataset["form"] ?? "")) ? GENERAL : said;
       // The category it would really go in: matched as the form matches it, or as typed for a new name.
       const name = f.name === "name" ? typed.trim() : matchCategory(typed, inUse);
       if (names.has(name) && f.form !== null && f.form.dataset["cat"] !== name) say(f.form, name);
-    }
-    // The QuickStart's categories to tap, which go on at once.
-    const picks = [...root.querySelectorAll<HTMLElement>('[data-qs="part-of"]')].map((b) => b.dataset["cat"] ?? "").filter((c) => names.has(c));
-    const group = root.querySelector('[data-qs="part-of"]')?.parentElement;
-    if (picks.length > 0 && group !== null && group !== undefined) {
-      const p = document.createElement("p");
-      p.className = "shared-hint";
-      p.textContent = `Shared, so what you put there is too: ${picks.join(", ")}.`;
-      group.after(p);
     }
   }
 
@@ -1315,14 +1301,12 @@ export async function startApp(
     if (id === "share") return; // not built yet, and not on the card
     closeForms();
     delete ui.quick;
-    delete ui.quickAdded;
     delete ui.quickBackup;
     ui.whatNextOpen = false;
     if (id === "effort") {
       // Story O9: the walkthrough, opened on naming an effort.
       delete ui.guide;
       ui.quick = startEffort;
-      ui.quickRows = 1;
       ui.quickError = "";
       render();
       return;
@@ -1412,11 +1396,8 @@ export async function startApp(
   }
 
   function renderQuickstart(w: Walk): void {
-    const planned = w.step === "done" ? (ui.quickAdded ?? { items: [], arrange: [], loops: [] }) : plan(w.answers, DEFAULT_CONFIG.playerBase, () => "preview");
     root.innerHTML = quickstartHtml(w, {
-      rows: ui.quickRows,
       error: ui.quickError,
-      planned,
       base: import.meta.env.BASE_URL,
       search: ui.bgSearch,
       adding: ui.bgAdding,
@@ -1428,7 +1409,7 @@ export async function startApp(
     });
     // Each step's first field, or else its first button, takes the focus, so the keyboard (and a
     // screen reader) starts on the question.
-    root.querySelector<HTMLElement>(".qs-card input, .qs-card button.primary")?.focus();
+    root.querySelector<HTMLElement>(".qs-card input:not([type=radio]):not([type=checkbox]):not([type=time]):not([type=date]):not([type=number]):not(.other input), .qs-card input:checked, .qs-card button.primary")?.focus();
   }
 
   /** UAT #17: after the subject moves, the picker keeps the focus, for the next tap or arrow key. */
@@ -1448,14 +1429,9 @@ export async function startApp(
       return;
     }
     ui.quickError = "";
-    if (next.step !== w.step && (next.step === "task-parts" || next.step === "skill-parts")) {
-      const n = next.answers;
-      const [inParts, parts] = next.step === "skill-parts" ? [n.skillInParts, n.skillParts] : [n.inParts, n.parts];
-      ui.quickRows = inParts ? Math.max(2, parts.length) : 1;
-    }
-    if (w.step === "review" && (next.step === "done" || next.step === "backup")) {
-      const p = plan(w.answers, DEFAULT_CONFIG.playerBase, () => newId());
-      ui.quickAdded = p;
+    const p = written(w, next, DEFAULT_CONFIG.playerBase, newId);
+    if (p !== undefined) {
+      // ADR-0064: "Add it" adds it, there and then.
       ui.quick = next;
       markQuickstartSeen();
       void dispatch(
@@ -1469,7 +1445,6 @@ export async function startApp(
     if (next.step === "closed") {
       markQuickstartSeen();
       delete ui.quick;
-      delete ui.quickAdded;
       delete ui.quickBackup;
       render();
       return;
@@ -3148,10 +3123,8 @@ export async function startApp(
       case "open-quickstart":
         closeForms();
         ui.quick = firstStep();
-        ui.quickRows = 1;
         ui.quickError = "";
         ui.bgSearch = SEARCH_START;
-        delete ui.quickAdded;
         delete ui.quickBackup;
         render();
         break;
@@ -3170,7 +3143,6 @@ export async function startApp(
           });
         } else if (verb === "finish") {
           delete ui.quick;
-          delete ui.quickAdded;
           delete ui.quickBackup;
           render();
         } else if (verb === "backup-later") {
@@ -3178,20 +3150,11 @@ export async function startApp(
           backupPending = { ...backupPending, notNow: dayKey(now) };
           writeKey(BACKUP_PENDING_KEY, JSON.stringify(backupPending));
           answer({ type: "skip" }, "");
-        } else if (verb === "confirm") {
-          // Story O7: ask for a backup plan when this adds something and none is chosen.
-          const adds = ui.quick !== undefined && plan(ui.quick.answers, DEFAULT_CONFIG.playerBase, () => "preview").items.length > 0;
-          answer({ type: "confirm", askBackup: adds && backup === undefined }, "");
-        } else if (verb === "add-part") {
-          // Keep what's typed: read the rows into the answers before adding one.
-          const form = target.closest("form");
-          if (form !== null && ui.quick !== undefined) {
-            const parts = partsOf(new FormData(form), ui.quickRows);
-            ui.quick = { ...ui.quick, answers: { ...ui.quick.answers, ...(ui.quick.step === "skill-parts" ? { skillParts: parts } : { parts }) } };
-          }
-          ui.quickRows = Math.min(ui.quickRows + 1, 6);
-          render();
-        } else if (verb === "part-of" && cat !== undefined) answer({ type: "part-of", category: cat }, "");
+        } else if (verb === "enough") {
+          // Story O7: ask for a backup plan when something was added and none is chosen.
+          const a = ui.quick?.answers;
+          answer({ type: "enough", askBackup: a !== undefined && a.added.length > 0 && backup === undefined }, "");
+        } else if (verb === "another" || verb === "is-video") answer({ type: verb }, "");
         else if (verb === "whole") answer({ type: "range" }, "");
         else if (head === "bg" && (arg === "example" || arg === "search")) answer({ type: "background", how: arg }, "");
         else if (verb === "subject-done") answer({ type: "bg-subject-done" }, "");
@@ -3202,10 +3165,7 @@ export async function startApp(
           const hit = ui.bgSearch.hits[Number(arg)];
           if (hit !== undefined) void addBackground("search", (b) => b.addHit(hit));
         }
-        else if (head === "often" && arg !== undefined && isCadenceKind(arg)) answer({ type: "often", often: arg }, "");
-        else if (head === "what" && (arg === "task" || arg === "video" || arg === "none")) answer({ type: "what", kind: arg }, "");
-        else if (head === "shape") answer({ type: "shape", inParts: arg === "parts" }, "");
-        else if (verb === "walk" || verb === "skip" || verb === "no-skill" || verb === "back" || verb === "close") {
+        else if (verb === "walk" || verb === "skip" || verb === "back" || verb === "close") {
           answer({ type: verb }, "");
         }
         break;
@@ -4030,33 +3990,27 @@ export async function startApp(
           ui.quickError = "";
           void searchBackground(q);
         }
-      } else if (step === "skill") {
-        const used = categoriesOf(state);
-        const skill = matchCategory(str("skill"), used);
-        answer({ type: "skill", name: skill, inUse: used.includes(skill) }, "Type the skill, or choose Not right now.");
       }
       else if (step === "effort") answer({ type: "effort", name: str("effort") }, `Name the effort in a few words, at most ${String(MAX_CATEGORY)} characters.`);
       else if (step === "effort-under") {
         const categories = new FormData(form).getAll("under").filter((v): v is string => typeof v === "string");
         answer({ type: "under", categories }, "");
       }
-      else if (step === "task") answer({ type: "task", name: str("task") }, "Type the task in a few words.");
-      else if (step === "skill-do") answer({ type: "practice", name: str("practice") }, "Type what you do for it in a few words, or leave it at just the skill.");
-      else if (step === "part-of" || step === "skill-of") {
-        const known = [...categoriesOf(state), ...(ui.quick?.answers.skill !== undefined ? [ui.quick.answers.skill] : [])];
-        answer({ type: "part-of", category: matchCategory(str("category"), known) }, "Type a category, choose one, or Skip for now.");
-      } else if (step === "task-parts" || step === "skill-parts") {
-        const parts = partsOf(data, ui.quickRows);
-        answer(
-          { type: "parts", parts },
-          parts.length === 0 ? "Name at least one part. The grey text is only an example." : "Give every part with a time a name too."
-        );
+      else if (step === "thing") answer({ type: "thing", name: str("name") }, "Type what it is, in a few words.");
+      else if (step === "often") {
+        const kindNow = cadenceKind();
+        if (kindNow === undefined) return;
+        const made = oftenFrom(kindNow, str, days());
+        if (made.ok) answer({ type: "often", cadence: made.cadence }, "");
+        else sayOnForm(form, cadenceRefusal(made.reason));
+      } else if (step === "part-of") {
+        answer({ type: "part-of", category: matchCategory(formCategory(form), categoriesOf(state)) }, `A category is at most ${String(MAX_CATEGORY)} characters.`);
       } else if (step === "video") {
         const id = youtubeId(str("video"));
         if (id === undefined) {
           ui.quickError = "That doesn't look like a YouTube link. Copy it from the Share button.";
           render();
-        } else answer({ type: "video", id }, "");
+        } else answer({ type: "video", id, name: str("name") }, "Say what you'll call it, in a few words.");
       } else if (step === "video-part") {
         const start = str("start") === "" ? undefined : parseTime(str("start"));
         const end = str("end") === "" ? undefined : parseTime(str("end"));

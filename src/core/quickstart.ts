@@ -1,21 +1,13 @@
-/** Stories O1–O3 (docs/stories.md, Epic O; ADR-0024): the QuickStart walkthrough.
+/** The QuickStart walkthrough (docs/stories.md, Epic O; ADR-0024, ADR-0064).
  *
- * Where the walkthrough is (its step, the answers so far, and the way back) is one value changed
- * only by `walk`. What it adds is `plan(answers)`, a pure function: the same item seeds and loop
- * steps the add form and C2 already write, so the walkthrough puts nothing new in the log.
+ * It asks what you do, how often, and what it's part of, adds that, and offers another. Where it is (its step,
+ * the answers so far, and the way back) is one value changed only by `walk`. `written` says what a step puts in
+ * the log: the same events Add item, C2 and the arrange form already write.
  *
  * A video becomes a one-step show (step `part`) looped by C2's `loop-step-set`, whose player link is
  * branching-video's `?v=` link (its ADR-0042). Nothing needs publishing. */
 import { GENERAL } from "./categories";
 import type { Cadence, ItemSeed } from "./types";
-
-export type Often = Cadence["kind"];
-
-/** One part of a task, such as "set out a glass of water" at 21:00. */
-export interface Part {
-  name: string;
-  time?: { hour: number; minute: number } | undefined;
-}
 
 export interface VideoAnswer {
   id: string;
@@ -23,31 +15,32 @@ export interface VideoAnswer {
   end?: number;
 }
 
+/** One thing to keep up with, as it's added. */
+export interface Thing {
+  name: string;
+  category: string;
+  cadence: Cadence;
+  video?: VideoAnswer;
+}
+
 /** How a background was chosen at the first step (story M3); absent until one is. */
 export type BackgroundHow = "upload" | "example" | "search";
 
 export interface Answers {
   background?: BackgroundHow;
-  /** Story O14 (ADR-0048): a skill is a category. `practice` is what's done for it; without one,
-   * the skill is an item of its own name. */
-  skill?: string;
-  practice?: string;
-  /** What the skill is under ("Ukulele" under "Music"). Absent: skipped, or it was already in use. */
-  skillOf?: string;
-  skillOften: Often;
-  skillInParts: boolean;
-  skillParts: Part[];
-  kind?: "task" | "video" | "none";
-  task?: string;
-  taskOften: Often;
-  inParts: boolean;
-  parts: Part[];
-  /** Story O14: the category the task or video is part of. Absent: skipped, so General. */
-  partOf?: string;
+  /** The thing being asked about. */
+  name?: string;
   video?: VideoAnswer;
+  cadence: Cadence;
+  /** What it's part of. After one is added, the next starts with the same. */
+  partOf?: string;
+  /** What's been added so far, which is in the log already. */
+  added: Thing[];
   /** Story O9: the effort being started, and the categories already in use to put under it. */
   effort?: string;
   under: string[];
+  /** The effort is in the log. */
+  effortAdded: boolean;
 }
 
 export type Step =
@@ -59,21 +52,12 @@ export type Step =
   | "welcome"
   | "effort"
   | "effort-under"
-  | "skill"
-  | "skill-of"
-  | "skill-do"
-  | "skill-often"
-  | "skill-shape"
-  | "skill-parts"
-  | "what"
-  | "task"
-  | "part-of"
-  | "task-often"
-  | "task-shape"
-  | "task-parts"
+  | "thing"
   | "video"
   | "video-part"
-  | "review"
+  | "often"
+  | "part-of"
+  | "added"
   | "backup"
   | "done"
   | "closed";
@@ -94,24 +78,18 @@ export type WalkAction =
   | { type: "bg-chosen"; how: BackgroundHow }
   /** UAT #17: the subject is set, or left in the centre. */
   | { type: "bg-subject-done" }
-  /** `inUse`: the shell knows the category exists already, so what it's part of isn't asked. */
-  | { type: "skill"; name: string; inUse?: boolean }
-  | { type: "no-skill" }
-  /** Story O14: what's done for the skill (Skip leaves the skill an item of its own name). */
-  | { type: "practice"; name: string }
-  /** Story O14: what the skill, task or video is part of. Skip leaves a skill on its own, and puts
-   * the others in General. */
-  | { type: "part-of"; category: string }
-  | { type: "often"; often: Often }
-  | { type: "what"; kind: "task" | "video" | "none" }
-  | { type: "task"; name: string }
-  | { type: "shape"; inParts: boolean }
-  | { type: "parts"; parts: Part[] }
-  | { type: "video"; id: string }
+  | { type: "thing"; name: string }
+  /** It's a YouTube video, so its link is asked for instead. */
+  | { type: "is-video" }
+  | { type: "video"; id: string; name: string }
   | { type: "range"; start?: number | undefined; end?: number | undefined }
-  /** `askBackup`: story O7, the shell knows whether a backup plan is wanted (items were added and
-   * none is chosen); then the walkthrough asks for one before it's done. */
-  | { type: "confirm"; askBackup?: boolean }
+  | { type: "often"; cadence: Cadence }
+  /** Adds it. No category is General (ADR-0048). */
+  | { type: "part-of"; category: string }
+  | { type: "another" }
+  /** `askBackup`: story O7, the shell knows whether a backup plan is wanted (something was added and none is
+   * chosen); then the walkthrough asks for one before it's done. */
+  | { type: "enough"; askBackup?: boolean }
   /** Story O7: a backup was made from the walkthrough's last step. */
   | { type: "backed-up" }
   | { type: "back" }
@@ -125,7 +103,7 @@ export const MAX_CATEGORY = 60;
 
 export const startWalk: Walk = {
   step: "welcome",
-  answers: { skillOften: "daily", skillInParts: false, skillParts: [], taskOften: "daily", inParts: false, parts: [], under: [] },
+  answers: { cadence: { kind: "daily" }, added: [], under: [], effortAdded: false },
   back: [],
 };
 
@@ -135,9 +113,7 @@ export function beginWalk(hasPhoto: boolean): Walk {
   return hasPhoto ? startWalk : { ...startWalk, step: "background" };
 }
 
-/** Story O9: starting an effort opens straight on naming it, with no background or welcome. Its
- * tasks are the walkthrough's own task steps ("Go straight to tasks"); "Research it first" joins
- * with R1. */
+/** Story O9: starting an effort opens straight on naming it, with no background or welcome. */
 export const startEffort: Walk = { ...startWalk, step: "effort" };
 
 /** Steps the walkthrough can't leave by answering: it has finished or been put away. */
@@ -150,29 +126,10 @@ const name = (s: string, max: number): string | undefined => {
   return t === "" || t.length > max ? undefined : t;
 };
 
-const validTime = (t: Part["time"]): boolean =>
-  t === undefined ||
-  (Number.isInteger(t.hour) && Number.isInteger(t.minute) && t.hour >= 0 && t.hour < 24 && t.minute >= 0 && t.minute < 60);
-
 const validRange = (start: number | undefined, end: number | undefined): boolean => {
   const ok = (n: number | undefined) => n === undefined || (Number.isFinite(n) && n >= 0);
   return ok(start) && ok(end) && !(end !== undefined && end <= (start ?? 0));
 };
-
-/** A task's or a practice's parts as answered, or undefined if they aren't valid. */
-function validParts(given: readonly Part[], inParts: boolean): Part[] | undefined {
-  if (given.length === 0 || (!inParts && given.length !== 1)) return undefined;
-  const parts: Part[] = [];
-  for (const p of given) {
-    const n = name(p.name, MAX_NAME);
-    if (n === undefined || !validTime(p.time)) return undefined;
-    parts.push(p.time === undefined ? { name: n } : { name: n, time: p.time });
-  }
-  return parts;
-}
-
-/** The video goes on the skill's own item: a skill, with nothing named to do for it. */
-const videoIsSkill = (a: Answers): boolean => a.skill !== undefined && a.practice === undefined;
 
 /** UAT #17: a photo of one's own, or one found, asks where its subject is; an example knows. */
 const afterPhoto = (how: BackgroundHow): Step => (how === "example" ? "welcome" : "bg-subject");
@@ -181,12 +138,26 @@ function go(w: Walk, step: Step, answers: Answers = w.answers): Walk {
   return { step, answers, back: [...w.back, w.step] };
 }
 
+/** It's added, and in the log from here, so there's no going back over it. */
+function add(ans: Answers, category: string): Walk {
+  const { name: what, video } = ans;
+  const rest: Answers = { ...ans };
+  delete rest.name;
+  delete rest.video;
+  const thing: Thing | undefined = what !== undefined ? { name: what, category, cadence: ans.cadence, ...(video !== undefined ? { video } : {}) } : undefined;
+  return {
+    step: "added",
+    answers: { ...rest, cadence: { kind: "daily" }, partOf: category, added: thing !== undefined ? [...ans.added, thing] : ans.added, effortAdded: ans.effort !== undefined },
+    back: [],
+  };
+}
+
 /** The walkthrough's one reducer. An answer that doesn't fit the step, or isn't valid, changes
  * nothing. Going back keeps every answer, so a step shows what was said there last. */
 export function walk(w: Walk, a: WalkAction): Walk {
   if (a.type === "close") return finished(w) ? w : { ...w, step: "closed" };
   if (a.type === "back") {
-    // Story O7: by the backup step the items are written, so there's no going back over them.
+    // Story O7: by the backup step everything is added, so there's no going back over it.
     if (finished(w) || w.step === "backup" || w.back.length === 0) return w;
     const back = w.back.slice(0, -1);
     const step = w.back[w.back.length - 1] ?? "welcome";
@@ -207,7 +178,7 @@ export function walk(w: Walk, a: WalkAction): Walk {
       // Skip leaves the subject in the centre, as it was added.
       return a.type === "bg-subject-done" || a.type === "skip" ? go(w, "welcome") : w;
     case "welcome":
-      if (a.type === "walk") return go(w, "skill");
+      if (a.type === "walk") return go(w, "thing");
       if (a.type === "skip") return { ...w, step: "closed" };
       return w;
     case "effort": {
@@ -223,103 +194,44 @@ export function walk(w: Walk, a: WalkAction): Walk {
         if (n === undefined) return w;
         if (n !== ans.effort && !under.includes(n)) under.push(n);
       }
-      return go(w, "task", { ...ans, under, kind: "task" });
+      return go(w, "thing", { ...ans, under });
     }
-    case "skill":
-      if (a.type === "no-skill") {
-        const rest: Answers = { ...ans };
-        delete rest.skill;
-        delete rest.practice;
-        delete rest.skillOf;
-        return go(w, "what", rest);
-      }
-      if (a.type === "skill") {
-        const skill = name(a.name, MAX_CATEGORY);
-        if (skill === undefined) return w;
-        if (a.inUse !== true) return go(w, "skill-of", { ...ans, skill });
-        const rest: Answers = { ...ans, skill };
-        delete rest.skillOf;
-        return go(w, "skill-do", rest);
-      }
-      return w;
-    case "skill-of": {
-      const skillOf = a.type === "part-of" ? name(a.category, MAX_CATEGORY) : undefined;
-      if (a.type !== "skip" && skillOf === undefined) return w;
+    case "thing": {
+      if (a.type === "is-video") return go(w, "video");
       const rest: Answers = { ...ans };
-      delete rest.skillOf;
-      // A skill can't be part of itself: that's the same as standing on its own.
-      return go(w, "skill-do", skillOf === undefined || skillOf === ans.skill ? rest : { ...rest, skillOf });
+      delete rest.video;
+      delete rest.name;
+      // Story O9: an effort can start with nothing to do for it yet.
+      if (a.type === "skip" && ans.effort !== undefined && !ans.effortAdded) return add(rest, ans.effort);
+      if (a.type !== "thing") return w;
+      const what = name(a.name, MAX_NAME);
+      return what === undefined ? w : go(w, "often", { ...rest, name: what });
     }
-    case "skill-do": {
-      if (a.type === "skip") {
-        const rest: Answers = { ...ans };
-        delete rest.practice;
-        return go(w, "skill-often", rest);
-      }
-      if (a.type !== "practice") return w;
-      const practice = name(a.name, MAX_CATEGORY);
-      return practice === undefined ? w : go(w, "skill-often", { ...ans, practice, skillParts: practice === ans.practice ? ans.skillParts : [] });
+    case "video": {
+      if (a.type !== "video" || youtubeId(a.id) !== a.id) return w;
+      const what = name(a.name, MAX_NAME);
+      return what === undefined ? w : go(w, "video-part", { ...ans, name: what, video: { id: a.id } });
     }
-    case "skill-often":
-      if (a.type !== "often") return w;
-      // As for a task: a time of day is daily only, so any other cadence is one part, untimed.
-      if (ans.practice === undefined || a.often !== "daily") {
-        return go(w, "what", { ...ans, skillOften: a.often, skillInParts: false, skillParts: [{ name: ans.practice ?? ans.skill ?? "" }] });
-      }
-      return go(w, "skill-shape", { ...ans, skillOften: a.often });
-    case "skill-shape":
-      return a.type === "shape" ? go(w, "skill-parts", { ...ans, skillInParts: a.inParts }) : w;
-    case "skill-parts": {
-      const skillParts = a.type === "parts" ? validParts(a.parts, ans.skillInParts) : undefined;
-      return skillParts === undefined ? w : go(w, "what", { ...ans, skillParts });
-    }
-    case "what":
-      if (a.type !== "what") return w;
-      return go(w, a.kind === "task" ? "task" : a.kind === "video" ? "video" : "review", { ...ans, kind: a.kind });
-    case "task": {
-      // Story O9: an effort can start with no task yet.
-      if (a.type === "skip" && ans.effort !== undefined) return go(w, "review", { ...ans, kind: "none" });
-      if (a.type !== "task") return w;
-      const task = name(a.name, MAX_CATEGORY);
-      // Story O9: an effort's first task is part of the effort, so there's nothing to ask.
-      return task === undefined ? w : go(w, ans.effort !== undefined ? "task-often" : "part-of", { ...ans, task, parts: task === ans.task ? ans.parts : [] });
-    }
-    case "part-of": {
-      const on = ans.kind === "video" ? "review" : "task-often";
-      if (a.type === "skip") {
-        const rest: Answers = { ...ans };
-        delete rest.partOf;
-        return go(w, on, rest);
-      }
-      if (a.type !== "part-of") return w;
-      const partOf = name(a.category, MAX_CATEGORY);
-      return partOf === undefined ? w : go(w, on, { ...ans, partOf });
-    }
-    case "task-often":
-      if (a.type !== "often") return w;
-      // A time of day is daily only (Cadence.atTime), so any other cadence is one part, untimed.
-      if (a.often !== "daily") {
-        return go(w, "review", { ...ans, taskOften: a.often, inParts: false, parts: [{ name: ans.task ?? "" }] });
-      }
-      return go(w, "task-shape", { ...ans, taskOften: a.often });
-    case "task-shape":
-      return a.type === "shape" ? go(w, "task-parts", { ...ans, inParts: a.inParts }) : w;
-    case "task-parts": {
-      const parts = a.type === "parts" ? validParts(a.parts, ans.inParts) : undefined;
-      return parts === undefined ? w : go(w, "review", { ...ans, parts });
-    }
-    case "video":
-      return a.type === "video" && youtubeId(a.id) === a.id ? go(w, "video-part", { ...ans, video: { id: a.id } }) : w;
     case "video-part": {
       if (a.type !== "range" || ans.video === undefined || !validRange(a.start, a.end)) return w;
       const video: VideoAnswer = { id: ans.video.id };
       if (a.start !== undefined && a.start > 0) video.start = a.start;
       if (a.end !== undefined) video.end = a.end;
-      // A skill with nothing named for it is the video's own item, as before O14; otherwise ask.
-      return go(w, videoIsSkill(ans) ? "review" : "part-of", { ...ans, video });
+      return go(w, "often", { ...ans, video });
     }
-    case "review":
-      return a.type === "confirm" ? go(w, a.askBackup === true ? "backup" : "done") : w;
+    case "often":
+      if (a.type !== "often") return w;
+      // Story O9: what's done for an effort is part of the effort, so there's nothing to ask.
+      return ans.effort !== undefined ? add({ ...ans, cadence: a.cadence }, ans.effort) : go(w, "part-of", { ...ans, cadence: a.cadence });
+    case "part-of": {
+      if (a.type !== "part-of") return w;
+      const category = a.category.trim() === "" ? GENERAL : name(a.category, MAX_CATEGORY);
+      return category === undefined ? w : add(ans, category);
+    }
+    case "added":
+      if (a.type === "another") return go(w, "thing");
+      if (a.type === "enough") return go(w, a.askBackup === true ? "backup" : "done");
+      return w;
     case "backup":
       // Story O7: Back up now, or Not now (skip); either way the walkthrough is done.
       return a.type === "backed-up" || a.type === "skip" ? go(w, "done") : w;
@@ -329,7 +241,7 @@ export function walk(w: Walk, a: WalkAction): Walk {
   }
 }
 
-// ── What the answers add ─────────────────────────────────────────────────────
+// ── What it writes ───────────────────────────────────────────────────────────
 
 /** Story O9: what starting an effort says about category names (B2's events, as its arrange form
  * writes them): the effort's label, and what goes under it. */
@@ -358,59 +270,33 @@ export function partLink(playerBase: string, v: VideoAnswer, title: string): str
   return `${playerBase}?${q.toString()}`;
 }
 
-/** The items and loops the answers add. Only the branch last chosen at "what" counts: an answer
- * kept from a branch that was backed out of adds nothing. */
-export function plan(a: Answers, playerBase: string, newId: () => string): Planned {
-  const items: ItemSeed[] = [];
-  const loops: Planned["loops"] = [];
-  const arrange: Arrangement[] = [];
-  if (a.effort !== undefined) {
-    arrange.push({ kind: "category-labeled", category: a.effort, label: "effort" });
-    for (const c of a.under) arrange.push({ kind: "category-placed", category: c, parent: a.effort });
+/** What going from one step to the next puts in the log (ADR-0064): the thing just added, and the effort the
+ * first time. Undefined for every other step, so nothing half said is ever written. */
+export function written(before: Walk, after: Walk, playerBase: string, newId: () => string): Planned | undefined {
+  const [was, now] = [before.answers, after.answers];
+  const thing = now.added.length > was.added.length ? now.added.at(-1) : undefined;
+  const effort = now.effortAdded && !was.effortAdded ? now.effort : undefined;
+  if (thing === undefined && effort === undefined) return undefined;
+  const out: Planned = { items: [], arrange: [], loops: [] };
+  if (effort !== undefined) {
+    out.arrange.push({ kind: "category-labeled", category: effort, label: "effort" });
+    for (const c of now.under) out.arrange.push({ kind: "category-placed", category: c, parent: effort });
   }
-  if (a.skill !== undefined && a.skillOf !== undefined) {
-    arrange.push({ kind: "category-placed", category: a.skill, parent: a.skillOf });
-  }
-  // One item per part. In parts, what they're parts of is kept as the sub-category ("Practice", in
-  // Cello), so its name isn't lost.
-  const addParts = (parts: readonly Part[], often: Often, category: string, whole: string | undefined): void => {
-    for (const p of parts) {
-      items.push({
-        id: newId(),
-        name: p.name,
-        category,
-        ...(whole !== undefined && whole !== category ? { subCategory: whole } : {}),
-        cadence: { kind: often, ...(often === "daily" && p.time !== undefined ? { atTime: p.time } : {}) },
-      });
-    }
-  };
-  const addVideo = (v: VideoAnswer, title: string, category: string, often: Often): void => {
+  if (thing !== undefined) {
+    const { name: title, category, cadence, video: v } = thing;
     const id = newId();
-    items.push({
+    out.items.push({
       id,
       name: title,
       category,
-      cadence: { kind: often },
-      bvSource: {
-        showId: `youtube-${v.id}`,
-        showTitle: title,
-        steps: [{ nodeId: PART_NODE, title: "Practice part", videoId: v.id, ...rangeOf(v) }],
-      },
+      cadence,
+      ...(v !== undefined
+        ? { bvSource: { showId: `youtube-${v.id}`, showTitle: title, steps: [{ nodeId: PART_NODE, title: "Practice part", videoId: v.id, ...rangeOf(v) }] } }
+        : {}),
     });
-    loops.push({ itemId: id, nodeId: PART_NODE, playerUrl: partLink(playerBase, v, title) });
-  };
-  const video = a.kind === "video" ? a.video : undefined;
-
-  if (a.skill !== undefined) {
-    if (a.practice !== undefined) addParts(a.skillParts, a.skillOften, a.skill, a.skillInParts ? a.practice : undefined);
-    else if (video !== undefined) addVideo(video, a.skill, a.skill, a.skillOften);
-    else items.push({ id: newId(), name: a.skill, category: a.skill, cadence: { kind: a.skillOften } });
+    if (v !== undefined) out.loops.push({ itemId: id, nodeId: PART_NODE, playerUrl: partLink(playerBase, v, title) });
   }
-  if (video !== undefined && !videoIsSkill(a)) addVideo(video, "Video practice", a.partOf ?? GENERAL, "daily");
-  if (a.kind === "task" && a.task !== undefined) {
-    addParts(a.parts, a.taskOften, a.effort ?? a.partOf ?? GENERAL, a.inParts ? a.task : undefined);
-  }
-  return { items, arrange, loops };
+  return out;
 }
 
 function rangeOf(v: VideoAnswer): { start?: number; end?: number } {
