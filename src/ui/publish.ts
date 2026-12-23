@@ -8,7 +8,7 @@ import { commitUrl, type Build } from "../core/postbuild";
 import { SAME_ADDRESS, keyFormHtml } from "./sitekey";
 import { MAX_ALT, MAX_BODY, MAX_IMAGES, MAX_TITLE } from "../core/post";
 import { dayKey } from "../core/time";
-import { esc } from "./format";
+import { esc, fmtDay } from "./format";
 
 export interface PublishFields {
   title: string;
@@ -53,6 +53,8 @@ export interface PublishUi {
   category?: string;
   entryId?: string;
   stage: "edit" | "preview";
+  /** GitHub was opened from the preview, so "I've committed it" is the next thing to press. */
+  opened?: boolean;
   fields: PublishFields;
   photos: PublishPhoto[];
   /** Photos being cleaned, so the form says so. */
@@ -98,7 +100,7 @@ function photosEdit(p: PublishUi): string {
     : "";
   const add =
     p.photos.length < MAX_IMAGES
-      ? `<label class="pub-add">Add photos <input type="file" accept="image/*" multiple data-pub-photos /></label>`
+      ? `<label class="do pub-add">Add photos…<input type="file" accept="image/*" multiple data-pub-photos /></label>`
       : `<p class="sub">That's the most for one post (${String(MAX_IMAGES)}).</p>`;
   return `
     <fieldset class="pub-photos">
@@ -200,9 +202,11 @@ export function publishHtml(p: PublishUi, site: Site | undefined, what: string, 
       </section>`;
   }
   const v = p.preview;
-  const own = btn("publish-done", "I've committed it");
-  const rest = `${btn("publish-edit", "Edit")}${btn("publish-keep", p.postId !== undefined ? "Save changes" : "Save for later")}${btn("publish-cancel", p.postId !== undefined ? "Close" : "Cancel")}`;
-  const m = manualSteps(v);
+  // Ryan's design pass (2026-12-23): the way to publish is numbered steps, with the next one to press
+  // the primary button; going back, saving and cancelling are quieter, below.
+  const own = `<button type="button" class="do${p.opened === true ? " primary" : ""}" data-action="publish-done">I've committed it</button>`;
+  const rest = `<p class="pub-quiet">${btn("publish-edit", "Edit")}${btn("publish-keep", p.postId !== undefined ? "Save changes" : "Save for later")}${btn("publish-cancel", p.postId !== undefined ? "Close" : "Cancel")}</p>`;
+  const steps = manualSteps(v, own, p.opened === true);
   const where = `<p class="sub">${ways.key !== undefined ? "It's" : "After you commit, it's"} on your site in a minute or two, at ${esc(postUrl(site, v.dir))}</p>`;
   if (ways.key !== undefined) {
     // Story W11 (ADR-0046): with this device's key, one tap; GitHub by hand is still there.
@@ -211,10 +215,11 @@ export function publishHtml(p: PublishUi, site: Site | undefined, what: string, 
       <header><h2 id="pub-title">This is what will be public</h2></header>
       ${previewFields(p, v)}
       <p>Publish puts it on your site from this device, in one commit to <b>${esc(ways.key)}</b>.</p>
-      <p class="pub-actions"><button type="button" class="do primary" data-action="publish-commit"${ways.busy === true ? " disabled" : ""}>${ways.busy === true ? "Publishing…" : "Publish"}</button>${rest}</p>
+      <p class="pub-actions"><button type="button" class="do primary" data-action="publish-commit"${ways.busy === true ? " disabled" : ""}>${ways.busy === true ? "Publishing…" : "Publish"}</button></p>
       ${err}
       ${where}
-      <details class="pub-other"${p.error !== "" ? " open" : ""}><summary>Or publish it on GitHub yourself</summary>${m.intro}<p class="pub-actions">${m.lead}${own}</p></details>
+      ${rest}
+      <details class="pub-other"${p.error !== "" ? " open" : ""}><summary>Or publish it on GitHub yourself</summary>${steps}</details>
       <p class="sub">${btn("key-forget", "Forget this device's key")}</p>
     </section>`;
   }
@@ -222,10 +227,10 @@ export function publishHtml(p: PublishUi, site: Site | undefined, what: string, 
     <section class="panel publish" aria-labelledby="pub-title">
       <header><h2 id="pub-title">This is what will be public</h2></header>
       ${previewFields(p, v)}
-      ${m.intro}
-      <p class="pub-actions">${m.lead}${own}${rest}</p>
+      ${steps}
       ${where}
       ${err}
+      ${rest}
       ${keyHtml(site, ways)}
     </section>`;
 }
@@ -242,20 +247,29 @@ function keyHtml(site: Site, ways: PublishWays): string {
       </div>`;
 }
 
-/** How to publish it on GitHub by hand: steps, and the buttons that go before "I've committed it". */
-function manualSteps(v: NonNullable<PublishUi["preview"]>): { intro: string; lead: string } {
-  if (v.files !== undefined && v.upload !== undefined) return photoSteps(v);
-  return {
-    intro: `<p>${
-      v.fits
-        ? "GitHub opens with the post filled in. Press <b>Commit changes</b> there, then come back."
-        : "This post is too long to carry in a link. Copy it, open GitHub's editor, paste it in, and press <b>Commit changes</b>."
-    }</p>`,
-    lead: v.fits
-      ? `<a class="do primary pub-link" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer" data-action="publish-opened">Open GitHub to commit</a>`
-      : `<button type="button" class="do primary" data-action="publish-copy">Copy the post</button>
-       <a class="do pub-link" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer" data-action="publish-opened">Open GitHub's editor</a>`,
-  };
+/** How to publish it on GitHub by hand, as numbered steps ending in `own` ("I've committed it").
+ * `opened`: GitHub has been opened, so its button is no longer the primary one. */
+function manualSteps(v: NonNullable<PublishUi["preview"]>, own: string, opened: boolean): string {
+  if (v.files !== undefined && v.upload !== undefined) return photoSteps(v, own, opened);
+  const first = v.fits
+    ? `<li>Open GitHub. It opens with the post filled in: press <b>Commit changes</b> there.
+        <p><a class="do${opened ? "" : " primary"} pub-link" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer" data-action="publish-opened">Open GitHub to commit</a></p></li>`
+    : `<li>This post is too long to carry in a link. Copy it, open GitHub's editor, paste it in, and press <b>Commit changes</b>.
+        <p class="pub-actions"><button type="button" class="do${opened ? "" : " primary"}" data-action="publish-copy">Copy the post</button>
+        <a class="do pub-link" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer" data-action="publish-opened">Open GitHub's editor</a></p></li>`;
+  return `
+      <ol class="pub-steps">
+        ${first}
+        <li>Come back here once it's committed.<p>${own}</p></li>
+      </ol>`;
+}
+
+/** The post's date as people read it; the file keeps the full one. */
+function dateText(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? iso
+    : d.toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
 function previewFields(p: PublishUi, v: NonNullable<PublishUi["preview"]>): string {
@@ -267,24 +281,23 @@ function previewFields(p: PublishUi, v: NonNullable<PublishUi["preview"]>): stri
       <dt>Title</dt><dd>${esc(v.title)}</dd>
       <dt>Category</dt><dd>${esc(v.category)}</dd>
       ${v.tags.length > 0 ? `<dt>Tags</dt><dd>${v.tags.map(esc).join(", ")}</dd>` : ""}
-      <dt>Date</dt><dd>${esc(v.date)}</dd>
+      <dt>Date</dt><dd>${esc(dateText(v.date))}</dd>
       ${v.video !== undefined ? `<dt>Video</dt><dd>${esc(v.video)}</dd>` : ""}
-      <dt>Notes</dt><dd class="pub-notes">${v.notes !== "" ? esc(v.notes) : "<i>none</i>"}</dd>
+      ${v.notes !== "" ? `<dt>Notes</dt><dd class="pub-notes">${esc(v.notes)}</dd>` : ""}
       ${photos !== "" ? `<dt>Photos</dt><dd class="pub-thumbs">${photos}</dd>` : ""}
     </dl>
     <details class="pub-file"><summary>The file: posts/${esc(v.dir)}/index.md</summary><pre>${esc(v.markdown)}</pre></details>`;
 }
 
 /** Story W3: a post with photos goes up as one commit on GitHub's upload page. */
-function photoSteps(v: NonNullable<PublishUi["preview"]>): { intro: string; lead: string } {
+function photoSteps(v: NonNullable<PublishUi["preview"]>, own: string, opened: boolean): string {
   const files = v.files ?? [];
   const n = String(files.length);
   const all = files.length === 2 ? "both files" : `all ${n} files`;
   const saves = files
     .map((f) => `<li><a class="do small" href="${esc(f.url)}" download="${esc(f.name)}">Save ${esc(f.name)}</a></li>`)
     .join("");
-  return {
-    intro: `
+  return `
       <ol class="pub-steps">
         <li>${
           v.share === undefined || v.share === "failed"
@@ -297,13 +310,10 @@ function photoSteps(v: NonNullable<PublishUi["preview"]>): { intro: string; lead
         }
           <details class="pub-each"${v.share === "failed" ? " open" : ""}><summary>Or save them one at a time</summary><ul class="pub-files">${saves}</ul></details>
         </li>
-        <li><a class="do primary pub-link" href="${esc(v.upload ?? "")}" target="_blank" rel="noopener noreferrer" data-action="publish-opened">Open GitHub's upload page</a>
+        <li><a class="do${opened ? "" : " primary"} pub-link" href="${esc(v.upload ?? "")}" target="_blank" rel="noopener noreferrer" data-action="publish-opened">Open GitHub's upload page</a>
           <p>Add ${all} together, then press <b>Commit changes</b>. The site needs the post and its photos in the same commit.</p></li>
-        <li>Come back here and press <b>I've committed it</b>.</li>
-      </ol>
-`,
-    lead: "",
-  };
+        <li>Come back here once it's committed.<p>${own}</p></li>
+      </ol>`;
 }
 
 /** The details' line about the build. `build`: what GitHub said, "looking" while asking, or
@@ -329,7 +339,7 @@ export function postDetailHtml(p: PublishedPost, site: Site, build: Build | "loo
     <section class="panel post-detail" aria-labelledby="pd-title">
       <header><h2 id="pd-title">“${esc(p.title)}”</h2><button type="button" class="do" data-action="post-detail-close">Close</button></header>
       <dl class="pub-preview">
-        <dt>Published</dt><dd>${esc(p.at.slice(0, 10))}</dd>
+        <dt>Published</dt><dd>${esc(fmtDay(p.at.slice(0, 10)))}</dd>
         <dt>On your site</dt><dd><a href="${esc(postUrl(site, p.dir))}" target="_blank" rel="noopener noreferrer">${esc(postUrl(site, p.dir))}</a></dd>
         ${p.commit !== undefined ? `<dt>Commit</dt><dd><a class="mono" href="${esc(commitUrl(site, p.commit))}" target="_blank" rel="noopener noreferrer">${esc(p.commit.slice(0, 7))}</a></dd>` : ""}
       </dl>
@@ -347,10 +357,10 @@ export function savedHtml(posts: readonly SavedPost[], aboutOf?: (p: SavedPost) 
     .map((p) => {
       const title = p.title === "" ? "(no title yet)" : p.title;
       const n = p.photos.length;
-      const day = dayKey(new Date(p.at));
+      const day = fmtDay(dayKey(new Date(p.at)));
       const about = aboutOf?.(p);
       const on = about !== undefined ? ` <span class="about">about <a href="${esc(about.href)}">${esc(about.name)}</a></span>` : "";
-      return `<li data-saved-row><span class="when mono">${esc(day)}</span> <span class="what"><button class="savedlink" data-action="saved-open" data-post="${esc(p.id)}" aria-label="Open the saved post ${esc(title)}, ${esc(day)}">${esc(title)}</button>${on}</span>${n > 0 ? ` <span class="amount">${String(n)} ${n === 1 ? "photo" : "photos"}</span>` : ""}</li>`;
+      return `<li data-saved-row><span class="when">${esc(day)}</span> <span class="what"><button class="savedlink" data-action="saved-open" data-post="${esc(p.id)}" aria-label="Open the saved post ${esc(title)}, ${esc(day)}">${esc(title)}</button>${on}</span>${n > 0 ? ` <span class="amount">${String(n)} ${n === 1 ? "photo" : "photos"}</span>` : ""}</li>`;
     })
     .join("");
   const photos = posts.some((p) => p.photos.length > 0)
@@ -358,7 +368,7 @@ export function savedHtml(posts: readonly SavedPost[], aboutOf?: (p: SavedPost) 
     : "";
   return `
     <section class="panel saved-posts" aria-labelledby="saved-title">
-      <header><h2 id="saved-title">saved posts</h2><span class="sub">not published</span></header>
+      <header><h2 id="saved-title">Saved posts</h2><span class="sub">not published</span></header>
       <ul class="detlog">${rows}</ul>${photos}
     </section>`;
 }
@@ -370,17 +380,17 @@ export function postsHtml(posts: readonly PublishedPost[], siteOf: (p: Published
   const rows = [...posts]
     .reverse()
     .map((p) => {
-      const when = p.at.slice(0, 10);
+      const when = fmtDay(p.at.slice(0, 10));
       const site = siteOf(p);
       const title = site !== undefined ? `<a href="${esc(postUrl(site, p.dir))}" target="_blank" rel="noopener noreferrer">${esc(p.title)}</a>` : esc(p.title);
       const more = site !== undefined ? ` <button type="button" class="do small" data-action="post-detail" data-dir="${esc(p.dir)}" aria-label="Details of ${esc(p.title)}, ${esc(when)}">Details</button>` : "";
       const on = named && site !== undefined ? ` <small class="sub">on ${esc(site.repo)}</small>` : "";
-      return `<li><span class="when mono">${esc(when)}</span> ${title}${on}${more}</li>`;
+      return `<li><span class="when">${esc(when)}</span> ${title}${on}${more}</li>`;
     })
     .join("");
   return `
     <section class="panel">
-      <header><h2>on your site</h2><span class="sub">${String(posts.length)} ${posts.length === 1 ? "post" : "posts"}</span></header>
+      <header><h2>On your site</h2><span class="sub">${String(posts.length)} ${posts.length === 1 ? "post" : "posts"}</span></header>
       <ul class="detlog posts">${rows}</ul>
     </section>`;
 }

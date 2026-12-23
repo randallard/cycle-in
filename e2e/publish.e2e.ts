@@ -184,7 +184,7 @@ test("publish an item: the preview, GitHub's editor holding that file, and the p
     "Cello",
     "Music",
     "cello, technique",
-    /^2026-12-14T09:05:\d{2}[+-]\d{2}:\d{2}$/,
+    /^Dec 14, 2026,? 9:05\s?AM$/,
     "https://youtu.be/aqz-KE-bpKQ",
     'Bar 12 clean at last.\n\n"Slow is smooth."',
   ]);
@@ -197,6 +197,19 @@ test("publish an item: the preview, GitHub's editor holding that file, and the p
   expect(url.searchParams.get("filename")).toBe("posts/2026-12-14-cello/index.md");
   expect(url.searchParams.get("value")).toBe(file);
   await expect(pub(page).getByRole("link", { name: "Open GitHub to commit" })).toHaveAttribute("target", "_blank");
+  // The steps are numbered, and the next one to press is the primary button (design pass, 2026-12-23).
+  const committed = pub(page).getByRole("button", { name: "I've committed it" });
+  const github = pub(page).getByRole("link", { name: "Open GitHub to commit" });
+  await expect(github).toHaveClass(/primary/);
+  await expect(committed).not.toHaveClass(/primary/);
+  await github.evaluate((a) => {
+    a.addEventListener("click", (e) => {
+      e.preventDefault();
+    });
+  }); // no new tab here
+  await github.click();
+  await expect(committed).toHaveClass(/primary/);
+  await expect(github).not.toHaveClass(/primary/);
 
   // Nothing is recorded by previewing; Edit goes back with what was typed.
   await pub(page).getByRole("button", { name: "Edit" }).click();
