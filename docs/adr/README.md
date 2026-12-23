@@ -119,6 +119,8 @@ That's the valuable part, and it's exactly what an in-place edit destroys.
 | [0046](0046-publish-in-one-tap-with-an-optional-key-scoped-to-the-site-repo.md) | Publish in one tap with an optional key scoped to the site repo; without one, one share sheet | Accepted |
 | [0047](0047-a-done-can-be-removed-from-history-after-the-fact.md) | A Done can be removed from History after the fact, with a step to confirm | Accepted |
 | [0048](0048-an-item-with-no-category-chosen-goes-in-general.md) | An item with no category chosen goes in General, an ordinary category | Superseded by 0065 (in part) |
+| [0047](0047-a-done-can-be-removed-from-history-after-the-fact.md) | A Done can be removed from History after the fact, with a step to confirm | Superseded in part by [0070](0070-the-entries-gear-turns-on-fix-entries.md) |
+| [0048](0048-an-item-with-no-category-chosen-goes-in-general.md) | An item with no category chosen goes in General, an ordinary category | Accepted |
 | [0049](0049-a-post-can-be-about-a-category.md) | A post can be about a category, when its time was logged on one | Accepted |
 | [0050](0050-an-unfinished-post-is-kept-on-this-device-only.md) | An unfinished post is kept on this device, until it's published or cancelled | Accepted |
 | [0051](0051-a-saved-post-is-in-the-log-and-its-photos-in-the-photos-backup.md) | A saved post is in the log, and its photos in the photos backup | Accepted |
@@ -138,6 +140,7 @@ That's the valuable part, and it's exactly what an in-place edit destroys.
 | [0065](0065-the-quickstart-asks-what-you-do-not-for-a-skill.md) | The QuickStart asks what you do, not for a skill | Accepted |
 | [0066](0066-how-long-a-done-took-is-chosen-after-it.md) | How long a Done took is chosen after it | Accepted |
 | [0067](0067-the-board-is-what-to-do-first-then-your-time.md) | The board is what to do first, then your time | Accepted |
+| [0070](0070-the-entries-gear-turns-on-fix-entries.md) | The Entries gear turns on Fix entries, which edits or removes any entry from History | Accepted |
 | [1000](1000-template-standards-adrs-are-inherited.md) | Template standards ADRs are inherited, numbered 1000 and up | Accepted |
 | [1001](1001-project-conventions-is-the-canonical-standard.md) | project-conventions is the canonical provable-code standard | Accepted |
 | [1002](1002-provable-is-a-four-rung-ladder.md) | "Provable" means a four-rung ladder, and a project claims only the rungs CI enforces | Accepted |
