@@ -45,6 +45,8 @@ test("plants on Saturday or Sunday: chosen when adding, off the board till then,
   await page.reload();
   await expect(row.first()).toContainText("weekly · Sat or Sun");
   await row.first().getByRole("button", { name: "Done", exact: true }).click();
+  // Saved once it's off the list; a reload before then could beat it.
+  await expect(row).toHaveCount(0);
   await page.clock.setSystemTime(new Date("2026-12-27T09:00:00"));
   await page.reload();
   await expect(row).toHaveCount(0);
