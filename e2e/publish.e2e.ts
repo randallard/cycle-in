@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { partOf } from "./partof";
 
 const pub = (page: Page) => page.locator("section.publish");
 const status = (page: Page) => page.locator("#app p.status");
@@ -16,7 +17,7 @@ async function noViolations(page: Page): Promise<void> {
 async function addItem(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Add item…" }).click();
   await page.locator('form[data-form="add"] input[name="name"]').fill("Cello");
-  await page.locator('form[data-form="add"] input[name="category"]').fill("Music");
+  await partOf(page.locator('form[data-form="add"]'), "Music");
   await page.locator('form[data-form="add"] button[type="submit"]').click();
   await expect(page.getByRole("link", { name: "Cello" })).toBeVisible();
 }

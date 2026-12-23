@@ -1,6 +1,7 @@
 // Story C3 (ADR-0022): opening an item's page records a visit, once a day, and
 // finishing it gives the visit its end.
 import { expect, test } from "@playwright/test";
+import { partOf } from "./partof";
 
 // The QuickStart (O1) opens an empty cycle-in on its welcome. These tests start from the board.
 test.beforeEach(async ({ page }) => {
@@ -13,7 +14,7 @@ test("opening an item records one visit a day, and Done ends it", async ({ page 
   await page.goto("./");
   await page.getByRole("button", { name: "Add item…" }).click();
   await page.locator('form[data-form="add"] input[name="name"]').fill("Cello");
-  await page.locator('form[data-form="add"] input[name="category"]').fill("music");
+  await partOf(page.locator('form[data-form="add"]'), "music");
   await page.locator('form[data-form="add"] button[type="submit"]').click();
 
   await page.getByRole("link", { name: "Cello" }).click();
@@ -40,7 +41,7 @@ test("at phone width, the visits heading keeps its word whole", async ({ page })
   await page.goto("./");
   await page.getByRole("button", { name: "Add item…" }).click();
   await page.locator('form[data-form="add"] input[name="name"]').fill("Take Beatrice around the property");
-  await page.locator('form[data-form="add"] input[name="category"]').fill("farm");
+  await partOf(page.locator('form[data-form="add"]'), "farm");
   await page.locator('form[data-form="add"] button[type="submit"]').click();
   await page.getByRole("link", { name: "Take Beatrice around the property" }).click();
   const h2 = page.locator("section.panel > header h2", { hasText: "visits" });

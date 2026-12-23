@@ -1,7 +1,7 @@
 // Story S1 (ADR-0061): handing a list over, and what opening one shows.
 import { MAX_LINK, type HandedList } from "../core/handover";
 import { MAX_CATEGORY } from "../core/quickstart";
-import { cadenceLabel, esc, howtoHtml } from "./format";
+import { oftenText, esc, howtoHtml } from "./format";
 
 /** On the category's page: what goes, who could read it, and the message. */
 export function handOverHtml(list: HandedList, message: string, canShare: boolean): string {
@@ -40,7 +40,7 @@ export function handedHtml(list: HandedList | undefined, have: ReadonlySet<strin
           <p>You already have everything on this list.</p>
           <p class="pub-actions"><a class="do" href="#">Go to cycle-in</a></p>`
         : `<header><h2 id="handed">A list for you: ${esc(list.category)}</h2></header>
-          <ul>${fresh.map((i) => `<li><b>${esc(i.name)}</b> <span class="sub">${esc(cadenceLabel(i.cadence))}</span>${howtoHtml(i.howto)}</li>`).join("")}</ul>
+          <ul>${fresh.map((i) => `<li><b>${esc(i.name)}</b> <span class="sub">${esc(oftenText(i.cadence))}</span>${howtoHtml(i.howto)}</li>`).join("")}</ul>
           ${old > 0 ? `<p>You already have ${String(old)} more from it, which ${old === 1 ? "stays as it is" : "stay as they are"}.</p>` : ""}
           <form data-form="handed" class="pub-form">
             <label>Put them in <input type="text" name="category" required maxlength="${String(MAX_CATEGORY)}" value="${esc(list.category)}" autocomplete="off" /></label>

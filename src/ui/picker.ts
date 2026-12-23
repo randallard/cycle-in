@@ -11,7 +11,8 @@ import type { BvNode, BvShow } from "../core/bvimport";
 import { GENERAL } from "../core/categories";
 import { stepsFromNodes, suggestedSteps } from "../core/bvimport";
 import type { BvStep } from "../core/types";
-import { esc, daysField } from "./format";
+import { esc } from "./format";
+import { howOftenHtml } from "./itemform";
 
 export interface PickerState {
   show: BvShow;
@@ -129,14 +130,7 @@ export function pickerHtml(p: PickerState, cats: readonly string[]): string {
         <label>category <input type="text" name="category" list="picker-cats" maxlength="60" placeholder="${GENERAL}" /></label>
         <datalist id="picker-cats">${datalist}</datalist>
         <label>sub-category <input type="text" name="subCategory" maxlength="60" /></label>
-        <label>cadence <select name="kind">
-          <option value="daily">daily</option>
-          <option value="weekly">weekly</option>
-          <option value="monthly">monthly</option>
-          <option value="one-off">one-off</option>
-        </select></label>
-        ${daysField()}
-        <label>at <input type="time" name="time" /></label>
+        ${howOftenHtml(undefined, false)}
         <button class="do" type="submit">Add to rotation</button>
         <button class="do" type="button" data-action="close-picker">Cancel</button>
       </form>

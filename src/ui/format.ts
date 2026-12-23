@@ -119,34 +119,29 @@ export function daysText(c: Cadence): string {
   return names.length === 0 ? last : `${names.join(", ")} ${c.everyDay === true ? "and" : "or"} ${last}`;
 }
 
-/** The days of a weekly item, on any form with a cadence. Styles show it only while weekly is chosen. */
-export function daysField(c?: Cadence): string {
-  const on = c !== undefined ? weekDays(c) : [];
-  return `<fieldset class="week-days"><legend>on (weekly)</legend>
-            ${[1, 2, 3, 4, 5, 6, 0].map((d) => `<label><input type="checkbox" name="day" value="${String(d)}"${on.includes(d) ? " checked" : ""} /> ${DAY_NAMES[d] ?? ""}</label>`).join("")}
-            <label class="which">done on <select name="which"><option value="any">any one of them</option><option value="every"${c?.everyDay === true ? " selected" : ""}>every one of them</option></select></label>
-            <small>None is any time in the week. A day that's missed waits for the next.</small>
-            <small class="straddle">Sunday ends one week and Monday starts the next, so it shows on both.</small></fieldset>`;
-}
-
 /** Story T2 (ADR-0029): the quiet trail after a corrected value, " (was 3h00)", or "". */
 export function wasHtml(was: string | undefined): string {
   return was !== undefined ? `<span class="was"> (was ${esc(was)})</span>` : "";
 }
 
-/** A cadence in words: "daily · 7:00", "one-off · due Dec 15, on top 3 days ahead". */
-export function cadenceLabel(c: Cadence): string {
-  const t = c.atTime;
-  const time =
-    t !== undefined
-      ? ` · ${String(t.hour)}:${String(t.minute).padStart(2, "0")}`
-      : "";
+const LONG_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
+
+/** How often, as you'd say it: "Every day at 8:15 AM", "Saturday or Sunday", "Once, by Dec 30". The forms
+ * and the board say it the same way. */
+export function oftenText(c: Cadence): string {
+  const days = weekDays(c).map((d) => LONG_DAYS[d] ?? "");
+  const last = days.at(-1) ?? "";
+  const list = days.length > 1 ? `${days.slice(0, -1).join(", ")} ${c.everyDay === true ? "and" : "or"} ${last}` : last;
   const due = dueDate(c);
   const lead = leadDays(c);
-  const dueText =
-    due === undefined
-      ? ""
-      : ` · due ${fmtDay(due)}${lead !== undefined ? `, on top ${String(lead)} ${lead === 1 ? "day" : "days"} ahead` : ""}`;
-  const days = daysText(c);
-  return `${c.kind}${days !== "" ? ` · ${days}` : ""}${time}${dueText}`;
+  const base =
+    c.kind === "daily" ? "Every day"
+    : c.kind === "monthly" ? "Once a month"
+    : c.kind === "one-off" ? `Once${due !== undefined ? `, by ${fmtDay(due)}` : ""}`
+    : days.length === 0 ? "Once a week"
+    : days.length === 1 || c.everyDay === true ? `Every ${list}`
+    : list;
+  const t = c.atTime;
+  const time = t !== undefined ? ` at ${new Date(2026, 0, 1, t.hour, t.minute).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "";
+  return `${base}${time}${lead !== undefined ? `, on top ${String(lead)} ${lead === 1 ? "day" : "days"} before` : ""}`;
 }

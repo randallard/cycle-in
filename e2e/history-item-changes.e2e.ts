@@ -3,6 +3,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { partOf } from "./partof";
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -14,7 +15,7 @@ async function add(page: Page, name: string, category: string): Promise<void> {
   await page.getByRole("button", { name: "Add item…" }).click();
   const form = page.locator('form[data-form="add"]');
   await form.locator('input[name="name"]').fill(name);
-  await form.locator('input[name="category"]').fill(category);
+  await partOf(form, category);
   await form.locator('button[type="submit"]').click();
 }
 

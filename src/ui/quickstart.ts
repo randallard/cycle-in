@@ -64,7 +64,7 @@ const fmtSec = (s: number | undefined): string => {
 };
 
 /** Story B6: days are one screen more than most people need here. */
-const DAYS_LATER = `<p class="qs-hint">Only on certain days, like Saturday or Sunday? Choose Every week, then set the days with <b>Change cadence…</b> on its page.</p>`;
+const DAYS_LATER = `<p class="qs-hint">Only on certain days, like Saturday or Sunday? Choose Every week, then set the days with <b>Change how often…</b> on its page.</p>`;
 
 function oftenChoices(current: string): string {
   return OFTEN.map(([kind, label]) => btn(`often:${kind}`, label, kind === current)).join("");

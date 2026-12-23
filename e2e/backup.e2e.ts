@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { partOf } from "./partof";
 
 const choice = (page: Page) => page.locator(".backup-choice");
 const due = (page: Page) => page.locator(".backup-due");
@@ -12,7 +13,7 @@ const status = (page: Page) => page.locator("#app p.status");
 async function addItem(page: Page, name: string): Promise<void> {
   await page.getByRole("button", { name: "Add item…" }).click();
   await page.locator('form[data-form="add"] input[name="name"]').fill(name);
-  await page.locator('form[data-form="add"] input[name="category"]').fill("Pets");
+  await partOf(page.locator('form[data-form="add"]'), "Pets");
   await page.locator('form[data-form="add"] button[type="submit"]').click();
 }
 

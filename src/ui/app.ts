@@ -8,8 +8,8 @@ import { entriesToMove, moveItem } from "../core/move";
 import type { SelectionEntry } from "../core/select";
 import { selectOptions } from "../core/select";
 import { stepProgress } from "../core/steps";
-import type { CadenceRefusal } from "../core/cadence";
-import { MAX_LEAD_DAYS, cadenceFrom, dueDate, leadDays, isItsDay } from "../core/cadence";
+import type { CadenceRefusal, CadenceResult } from "../core/cadence";
+import { MAX_LEAD_DAYS, cadenceFrom, isItsDay } from "../core/cadence";
 import type { DueStatus } from "../core/due";
 import { MAX_DONE_MINUTES, doneChoices, doneOnDay, minutesLogged, plainDoneMinutes, sinceStartMinutes, undoDone } from "../core/donetime";
 import { doneEventIds, itemHistory, type ItemRow } from "../core/itemlog";
@@ -18,7 +18,7 @@ import { deriveVisits, visitedToday } from "../core/visits";
 import type { Period } from "../core/rollup";
 import { dayKey, fromDayKey, isDayKey, nextAt } from "../core/time";
 import type { BvStep, Cadence, ItemState, LogEntryState, PublishedPost, SavedPost, State } from "../core/types";
-import { CADENCE_KINDS, isCadenceKind } from "../core/types";
+import { isCadenceKind } from "../core/types";
 import { newId } from "../shell/ids";
 import type { Guide, QuickStartId, WhatNextSettings } from "../core/whatnext";
 import { DEVICE_STEPS, JOIN_STEPS, POST_STEPS, QUICK_STARTS, SHARE_STEPS, SITE_STEPS, parseGuide, parseWhatNext, postCandidates, showWhatNext, whatNext } from "../core/whatnext";
@@ -64,7 +64,8 @@ import { searchPhotos } from "../shell/openverse";
 import { SEARCH_START, quickstartHtml, subjectActions } from "./quickstart";
 import { CENTRE, subjectAt } from "../core/backdrop";
 import type { BgSearch } from "./quickstart";
-import { cadenceLabel, catColor, checkinHtml, esc, fmtClock, fmtDay, fmtMin, sameName, wasHtml, daysField, daysText, howtoHtml } from "./format";
+import { oftenText, catColor, checkinHtml, esc, fmtClock, fmtDay, fmtMin, sameName, wasHtml, daysText, howtoHtml } from "./format";
+import { addItemHtml, changeOftenHtml, entryPreview, formCategory } from "./itemform";
 import type { HistKind, HistoryModel } from "./history";
 import type { Backdrop } from "./backdrop";
 import { chartSvg, entriesHtml, historyHtml, historyModel, tooltipHtml } from "./history";
@@ -428,7 +429,7 @@ export async function startApp(
     const at = document.activeElement;
     const fields = [...root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea")];
     if (at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement || at instanceof HTMLSelectElement) return;
-    if (fields.some((f) => (f.type === "checkbox" && f instanceof HTMLInputElement ? f.checked !== f.defaultChecked : f.type !== "file" && f.value !== f.defaultValue))) return;
+    if (fields.some((f) => ((f.type === "checkbox" || f.type === "radio") && f instanceof HTMLInputElement ? f.checked !== f.defaultChecked : f.type !== "file" && f.value !== f.defaultValue))) return;
     render();
   }
 
@@ -711,30 +712,7 @@ export async function startApp(
           ${sharedHint(item)}
         </form>`;
     }
-    if (ui.cadenceItem === item.id) {
-      const opts = CADENCE_KINDS
-        .map(
-          (k) =>
-            `<option value="${k}"${k === item.cadence.kind ? " selected" : ""}>${k}</option>`
-        )
-        .join("");
-      const t = item.cadence.atTime;
-      const timeVal =
-        t !== undefined
-          ? `${String(t.hour).padStart(2, "0")}:${String(t.minute).padStart(2, "0")}`
-          : "";
-      return `
-        <form class="inline-form" data-form="cadence" data-item="${esc(item.id)}">
-          <label>cadence <select name="kind">${opts}</select></label>
-          ${daysField(item.cadence)}
-          <label>at <input type="time" name="time" value="${timeVal}" /></label>
-          <label>due (one-off) <input type="date" name="due" value="${esc(dueDate(item.cadence) ?? "")}" /></label>
-          <label>days before <input type="number" name="lead" min="0" max="${String(MAX_LEAD_DAYS)}" step="1" inputmode="numeric" placeholder="${String(DEFAULT_CONFIG.dueSoonDays)}" value="${String(leadDays(item.cadence) ?? "")}"
-            title="how many days before the due date it comes to the top of the board (blank: ${String(DEFAULT_CONFIG.dueSoonDays)})" /></label>
-          <button class="do" type="submit">Change</button>
-          <button class="do" type="button" data-action="close-forms">Cancel</button>
-        </form>`;
-    }
+    if (ui.cadenceItem === item.id) return changeOftenHtml(item.id, item.cadence);
     if (ui.openItem !== item.id) return "";
     const holdVerb = item.held
       ? `<button class="do" data-action="release" data-item="${esc(item.id)}">Release hold</button>`
@@ -749,7 +727,7 @@ export async function startApp(
         ${holdVerb}
         <button class="do" data-action="dismiss" data-item="${esc(item.id)}">Not today</button>
         <button class="do" data-action="bump" data-item="${esc(item.id)}">Bump for tomorrow</button>
-        <button class="do" data-action="open-cadence" data-item="${esc(item.id)}">Change cadence…</button>
+        <button class="do" data-action="open-cadence" data-item="${esc(item.id)}">Change how often…</button>
         <button class="do" data-action="archive" data-item="${esc(item.id)}">Archive</button>
       </span>`;
   }
@@ -890,7 +868,7 @@ export async function startApp(
       .map((e) => {
         const subCat =
           e.item.subCategory !== undefined ? `${e.item.subCategory} · ` : "";
-        return itemRow(e, `${subCat}${cadenceLabel(e.item.cadence)}`);
+        return itemRow(e, `${subCat}${oftenText(e.item.cadence)}`);
       })
       .join("");
     const list =
@@ -1025,31 +1003,48 @@ export async function startApp(
   }
 
   function addForm(cats: readonly string[]): string {
-    if (!ui.addOpen) return "";
-    const datalist = cats.map((c) => `<option value="${esc(c)}"></option>`).join("");
-    return `
-      <section class="balance">
-        <div class="head"><span class="micro">Add an item</span></div>
-        <form class="inline-form" data-form="add">
-          <label>name <input type="text" name="name" required maxlength="120" /></label>
-          <label>category <input type="text" name="category" list="cats" maxlength="60" value="${esc(focusCategory() ?? ui.addedTo ?? "")}" placeholder="${GENERAL}" /></label>
-          <datalist id="cats">${datalist}</datalist>
-          <label>sub-category <input type="text" name="subCategory" maxlength="60" /></label>
-          <label>cadence <select name="kind">
-            <option value="daily">daily</option>
-            <option value="weekly">weekly</option>
-            <option value="monthly">monthly</option>
-            <option value="one-off">one-off</option>
-          </select></label>
-          ${daysField()}
-          <label>at <input type="time" name="time" /></label>
-          <label>due (one-off) <input type="date" name="due" /></label>
-          <label>days before <input type="number" name="lead" min="0" max="${String(MAX_LEAD_DAYS)}" step="1" inputmode="numeric" placeholder="${String(DEFAULT_CONFIG.dueSoonDays)}"
-            title="how many days before the due date it comes to the top of the board (blank: ${String(DEFAULT_CONFIG.dueSoonDays)})" /></label>
-          <button class="do" type="submit">Add to rotation</button>
-          <button class="do" type="button" data-action="close-forms">Cancel</button>
-        </form>
-      </section>`;
+    return ui.addOpen ? addItemHtml(cats, focusCategory() ?? ui.addedTo ?? "") : "";
+  }
+
+  /** The entry a form describes, as it's filled in; or how often, on the form for that alone. */
+  function previewEntry(form: HTMLFormElement): void {
+    const d = new FormData(form);
+    const text = (name: string): string => {
+      const v = d.get(name);
+      return typeof v === "string" ? v.trim() : "";
+    };
+    const kind = text("kind");
+    if (!isCadenceKind(kind)) return;
+    const days = d.getAll("day").map(Number);
+    const made = oftenFrom(kind, text, days);
+    // Two days are "either" and "both"; more are "any one" and "every one".
+    const [any, every] = days.length === 2 ? ["Either day", "Both days"] : ["Any one of them", "Every one of them"];
+    for (const [v, says] of [["any", any], ["every", every]] as const) {
+      const el = form.querySelector(`[name="which"][value="${v}"] + span`);
+      if (el !== null) el.textContent = says;
+    }
+    form.classList.toggle("many-days", days.length > 1);
+    form.classList.toggle("has-due", text("due") !== "");
+    if (!made.ok) return;
+    const now = form.querySelector(".often-now");
+    if (now !== null) now.textContent = oftenText(made.cadence);
+    const preview = form.querySelector(".preview");
+    const cats = categoriesOf(state);
+    if (preview !== null) preview.innerHTML = entryPreview(text("name"), matchCategory(formCategory(form), cats) || GENERAL, made.cadence, cats);
+  }
+
+  /** How often, from a form: only what's showing for that kind counts. */
+  function oftenFrom(kind: Cadence["kind"], str: (name: string) => string, days: readonly number[]): CadenceResult {
+    const m = /^(\d{2}):(\d{2})$/.exec(str("time"));
+    const once = kind === "one-off";
+    return cadenceFrom(kind, m !== null ? { hour: Number(m[1]), minute: Number(m[2]) } : undefined, once ? str("due") : "", once && str("due") !== "" ? str("lead") : "", days, str("which") === "every");
+  }
+
+  /** What's wrong, on the form itself, where it's being looked at. */
+  function sayOnForm(form: HTMLFormElement, text: string): void {
+    const el = form.querySelector(".form-error");
+    if (el === null) sayInPlace(text);
+    else el.textContent = text;
   }
 
   function firstRun(): string {
@@ -1072,6 +1067,7 @@ export async function startApp(
 
   function render(): void {
     draw();
+    for (const f of root.querySelectorAll<HTMLFormElement>("form.itemform")) previewEntry(f);
     hintShared();
   }
 
@@ -1087,10 +1083,11 @@ export async function startApp(
       p.className = "shared-hint";
       p.setAttribute("role", "status");
       p.textContent = `${name} is shared, so this will be too.`;
-      form.append(p);
+      (form.querySelector(".shared-slot") ?? form).append(p);
     };
     for (const f of root.querySelectorAll<HTMLInputElement>('form:not([data-form="share-accept"], [data-form="group-accept"]) input[name="category"], form[data-form="arrange"] input[name="name"]')) {
-      const typed = f.value.trim() === "" && f.placeholder === GENERAL ? GENERAL : f.value;
+      const said = f.form !== null && f.name === "category" ? formCategory(f.form) : f.value;
+      const typed = said.trim() === "" && (f.placeholder === GENERAL || f.form?.dataset["form"] === "add") ? GENERAL : said;
       // The category it would really go in: matched as the form matches it, or as typed for a new name.
       const name = f.name === "name" ? typed.trim() : matchCategory(typed, inUse);
       if (names.has(name) && f.form !== null && f.form.dataset["cat"] !== name) say(f.form, name);
@@ -1201,10 +1198,10 @@ export async function startApp(
           e.due.kind === "overdue" || e.due.kind === "soon"
             ? dueLabel(e.due)
             : e.orange
-              ? `${cadenceLabel(it.cadence)} — it went by`
+              ? `${oftenText(it.cadence)} — it went by`
               : e.reason === "held"
                 ? "pinned until you release it"
-                : cadenceLabel(it.cadence);
+                : oftenText(it.cadence);
         const flavor = esc(`${of !== undefined ? `${of} · ` : ""}${says}`);
         return `
           <div class="card${e.orange ? " overdue" : ""}">
@@ -1863,7 +1860,7 @@ export async function startApp(
             <span class="dot" style="background:${catColor(item.category, cats)}"></span>
             ${esc(item.name)}
           </h2>
-          <p class="detmeta">${sameName(item.name, item.category) && sub === "" ? "" : `${esc(item.category)}${sub} · `}${esc(cadenceLabel(item.cadence))} ${show}</p>
+          <p class="detmeta">${sameName(item.name, item.category) && sub === "" ? "" : `${esc(item.category)}${sub} · `}${esc(oftenText(item.cadence))} ${show}</p>
           ${item.howto !== undefined ? `<p class="detmeta">${howtoHtml(item.howto)}</p>` : ""}
           ${item.shared === true ? `<p class="detmeta">Shared${item.lastDoneDay !== undefined ? ` · ${esc(lastDoneText(item, state, new Date()))}` : ""}</p>` : ""}
           <div class="allverbs">
@@ -1871,7 +1868,7 @@ export async function startApp(
             <button class="do" data-action="start" data-item="${esc(item.id)}">Start</button>
             ${holdVerb}
             <button class="do" data-action="open-log" data-item="${esc(item.id)}">Log time…</button>
-            <button class="do" data-action="open-cadence" data-item="${esc(item.id)}">Change cadence…</button>
+            <button class="do" data-action="open-cadence" data-item="${esc(item.id)}">Change how often…</button>
             <button class="do" data-action="open-category" data-item="${esc(item.id)}">Change category…</button>
             <button class="do" data-action="open-howto" data-item="${esc(item.id)}">${item.howto !== undefined ? "Change" : "Write"} how-to…</button>
             <button class="do" data-action="publish-open" data-item="${esc(item.id)}">Create a post…</button>
@@ -3146,6 +3143,7 @@ export async function startApp(
         closeForms();
         ui.addOpen = true;
         render();
+        root.querySelector<HTMLInputElement>('form[data-form="add"] [name="name"]')?.focus();
         break;
       case "open-quickstart":
         closeForms();
@@ -3726,7 +3724,11 @@ export async function startApp(
 
   // Story W13 (ADR-0050): a phone may drop the page as soon as another app is in front.
   root.addEventListener("input", (e) => {
-    if (e.target instanceof HTMLInputElement && (e.target.name === "category" || e.target.name === "name")) hintShared();
+    if (e.target instanceof HTMLInputElement && ["category", "cat", "name"].includes(e.target.name)) hintShared();
+    if (e.target instanceof HTMLInputElement && e.target.form?.classList.contains("itemform") === true) {
+      previewEntry(e.target.form);
+      if (e.target.name === "cat" && e.target.value === "") e.target.form.querySelector<HTMLInputElement>('[name="category"]')?.focus();
+    }
     if (!(e.target instanceof Element) || e.target.closest('form[data-form="publish"]') === null) return;
     keepPublishForm();
     savePublish();
@@ -3760,12 +3762,6 @@ export async function startApp(
     const num = (name: string): number | undefined => {
       const v = Number(str(name));
       return Number.isFinite(v) && v > 0 ? v : undefined;
-    };
-    const timeOf = (name: string): Cadence["atTime"] => {
-      const m = /^(\d{2}):(\d{2})$/.exec(str(name));
-      return m
-        ? { hour: Number(m[1]), minute: Number(m[2]) }
-        : undefined;
     };
     const now = new Date();
 
@@ -4181,15 +4177,15 @@ export async function startApp(
       if (itemId === undefined) return;
       const cadKind = cadenceKind();
       if (cadKind === undefined) return;
-      const made = cadenceFrom(cadKind, timeOf("time"), str("due"), str("lead"), days(), str("which") === "every");
+      const made = oftenFrom(cadKind, str, days());
       if (!made.ok) {
-        sayInPlace(cadenceRefusal(made.reason));
+        sayOnForm(form, cadenceRefusal(made.reason));
         return;
       }
       const cadName = state.items[itemId]?.name ?? "that";
       closeForms();
       const cad = made.cadence;
-      ui.status = `"${cadName}" is now ${cadenceLabel(cad)}`;
+      ui.status = `"${cadName}" is now ${oftenText(cad)}`;
       ui.statusError = false;
       void dispatch({ kind: "cadence-changed", itemId, cadence: cad });
     } else if (kind === "category") {
@@ -4207,14 +4203,14 @@ export async function startApp(
       void dispatch(...out);
     } else if (kind === "add") {
       const name = str("name");
-      const category = str("category") === "" ? GENERAL : matchCategory(str("category"), categoriesOf(state));
+      const category = matchCategory(formCategory(form), categoriesOf(state)) || GENERAL;
       if (name === "") return;
       const addKind = cadenceKind();
       if (addKind === undefined) return;
       const subCategory = str("subCategory") !== "" ? str("subCategory") : undefined;
-      const made = cadenceFrom(addKind, timeOf("time"), str("due"), str("lead"), days(), str("which") === "every");
+      const made = oftenFrom(addKind, str, days());
       if (!made.ok) {
-        sayInPlace(cadenceRefusal(made.reason));
+        sayOnForm(form, cadenceRefusal(made.reason));
         return;
       }
       closeForms();
@@ -4242,7 +4238,7 @@ export async function startApp(
       if (pickKind === undefined) return;
       const subCategory =
         str("subCategory") !== "" ? str("subCategory") : undefined;
-      const made = cadenceFrom(pickKind, timeOf("time"), "", "", days(), str("which") === "every");
+      const made = oftenFrom(pickKind, str, days());
       if (!made.ok) return; // only a due date can be refused, and this form has none
       const steps = pickerSteps(p);
       delete ui.picker;

@@ -2,6 +2,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { partOf } from "./partof";
 
 const card = (page: Page) => page.locator(".qs-card");
 const heading = (page: Page) => card(page).getByRole("heading").first();
@@ -78,7 +79,7 @@ test("where your things are kept (O15): a form left open on the board is still o
   await choose(page, "I'll find my way");
   await page.getByRole("button", { name: "Add item…" }).click();
   await page.locator('form[data-form="add"] input[name="name"]').fill("Cello");
-  await page.locator('form[data-form="add"] input[name="category"]').fill("Music");
+  await partOf(page.locator('form[data-form="add"]'), "Music");
   await page.locator('form[data-form="add"] button[type="submit"]').click();
   await page.locator('[data-action="open-panel-log"]').first().click();
   const form = page.locator('form[data-form="panel-log"]');
@@ -333,13 +334,13 @@ test("what you do for a skill goes under it; anything else says what it's part o
   const form = page.locator('form[data-form="category"]');
   await expect(form.getByRole("checkbox", { name: "bring what it logged along (5m)" })).toBeChecked();
   await expectNoViolations(page);
-  await form.locator('input[name="category"]').fill("farm");
+  await partOf(form, "farm");
   await form.getByRole("button", { name: "Change" }).click();
   await expect(page.getByText('moved "Walk the puppy" to farm, with what it logged')).toBeVisible();
   await expect(page.locator(".detmeta")).toContainText("farm");
   // Then to Cello, typed in lower case, leaving the time where it is.
   await page.getByRole("button", { name: "Change category…" }).click();
-  await form.locator('input[name="category"]').fill("cello");
+  await partOf(form, "cello");
   await form.getByRole("checkbox").uncheck();
   await form.getByRole("button", { name: "Change" }).click();
   await expect(page.locator(".detmeta")).toContainText("Cello");
@@ -380,8 +381,8 @@ test("Ukulele goes under Music, whose balance counts its time; each card says wh
     buffer: Buffer.from(JSON.stringify({ format: "cycle-in-events", bundleVersion: 1, exportedAt: at, events })),
   });
   await expect(page.locator(".strip .card small")).toHaveText([
-    /Walk around property · daily · 11:30.* — it went by|Practice Cello · daily · 11:30.* — it went by/,
-    /Walk around property · daily · 11:30.* — it went by|Practice Cello · daily · 11:30.* — it went by/,
+    /Walk around property · Every day at 11:30.* — it went by|Practice Cello · Every day at 11:30.* — it went by/,
+    /Walk around property · Every day at 11:30.* — it went by|Practice Cello · Every day at 11:30.* — it went by/,
   ]);
 
   await page.getByRole("button", { name: "QuickStart", exact: true }).click();
