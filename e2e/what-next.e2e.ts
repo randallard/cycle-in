@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { partOf } from "./partof";
+import { addThing } from "./walkthrough";
 
 const card = (page: Page) => page.locator(".qs-card");
 const heading = (page: Page) => card(page).getByRole("heading").first();
@@ -28,13 +29,8 @@ test("the QuickStart ends on What next?; the board keeps it until it's put away;
   await page.goto("./");
   await choose(page, "Skip");
   await choose(page, "Walk me through it");
-  await card(page).getByLabel("Skill").fill("Cello");
-  await choose(page, "Next");
-  await choose(page, "Skip for now");
-  await choose(page, "Just Cello");
-  await choose(page, "Every day");
-  await choose(page, "Not yet");
-  await choose(page, "Add these");
+  await addThing(page, "Cello");
+  await choose(page, "That's all for now");
   await choose(page, "Not now");
   await expect(heading(page)).toHaveText("You're set up");
   const inWalk = card(page).locator(".what-next");
@@ -147,17 +143,13 @@ test("start an effort: name it, put what's there under it, add a first task, and
   await noViolations(page);
   await choose(page, "Next");
 
-  await expect(heading(page)).toHaveText("What's a first task for Staying limber?");
-  await card(page).getByLabel("Task").fill("Morning stretch");
-  await choose(page, "Next");
-  await choose(page, "Every week");
-  await expect(heading(page)).toHaveText("Here's what I'll add");
-  await expect(card(page).locator("ul.qs-plan li")).toHaveText([
-    "Staying limber, a new effort",
-    "Music goes under Staying limber",
-    "Morning stretch in Staying limber, every week",
-  ]);
-  await choose(page, "Add these");
+  await expect(heading(page)).toHaveText("What's one thing to do for Staying limber?");
+  await noViolations(page);
+  // What it's part of isn't asked: it's the effort.
+  await addThing(page, "Morning stretch", { often: "Weekly", effort: true });
+  await expect(card(page)).toContainText("Staying limber is a new effort, with Music under it.");
+  await expect(card(page).locator(".entry")).toHaveText([/Staying limber\s*Morning stretch\s*Once a week/]);
+  await choose(page, "That's all for now");
   await expect(heading(page)).toHaveText("You're set up"); // a plan is chosen, so no backup step
   await expect(card(page).locator(".what-next li.done")).toContainText("Start an effort");
   await choose(page, "Go to my list");
@@ -181,8 +173,9 @@ test("an effort can start with no task yet; Back from the first task returns to 
   await expect(heading(page)).toHaveText("Anything you already do that belongs under Staying limber?");
   await choose(page, "Next");
   await choose(page, "Not yet");
-  await expect(card(page).locator("ul.qs-plan li")).toHaveText(["Staying limber, a new effort"]);
-  await choose(page, "Add these");
+  await expect(heading(page)).toHaveText("Staying limber is started");
+  await noViolations(page);
+  await choose(page, "That's all for now");
   // Nothing added to keep up with, so no backup step either.
   await expect(heading(page)).toHaveText("You're set up");
 });
