@@ -1,7 +1,7 @@
 // Story B2 (ADR-0025): the category table is a pure function of the event set.
 import { describe, expect, it } from "vitest";
 import * as fc from "fast-check";
-import { ancestors, buildCategories, type Categories } from "./categories";
+import { ancestors, buildCategories, type Categories, researchUrl } from "./categories";
 import type { CycleEvent } from "./events";
 import { reduce } from "./reduce";
 import { minutesByCategory, minutesByCategoryTree } from "./rollup";
@@ -186,5 +186,30 @@ describe("efforts, skills and renames", () => {
       ])
     );
     expect(t.byName).toEqual({});
+  });
+});
+
+describe("an effort's research (ADR-0068)", () => {
+  const at = (n: number) => ({ id: `r${String(n)}`, at: `2026-12-23T09:00:0${String(n)}.000Z`, v: 1 as const });
+
+  it("keeps the last address, follows a rename, and is taken off", () => {
+    const said = { ...at(1), kind: "category-researched" as const, category: "Staying limber", url: "https://me.github.io/research-flexibility/" };
+    const renamed = { ...at(2), kind: "category-renamed" as const, from: "Staying limber", to: "Flexibility" };
+    expect(buildCategories([said, renamed]).byName).toEqual({ Flexibility: { research: "https://me.github.io/research-flexibility/" } });
+    expect(buildCategories([said, renamed, { ...at(3), kind: "category-researched", category: "Flexibility" }]).byName).toEqual({});
+  });
+
+  it("reads what's typed, and nothing that isn't a web address", () => {
+    expect(researchUrl(" me.github.io/research-x/ ")).toBe("https://me.github.io/research-x/");
+    for (const bad of ["", "flexibility", "javascript:alert(1)", "javascript://example.org/%0aalert(1)", "ftp://example.org/x", "data:text/html,x", "https://me:pw@example.org/", `https://example.org/${"x".repeat(300)}`, 7, undefined]) expect(researchUrl(bad)).toBeUndefined();
+  });
+
+  it("whatever a payload says, only a web address is ever kept", async () => {
+    await fc.assert(
+      fc.property(fc.oneof(fc.string(), fc.webUrl(), fc.constantFrom("javascript://example.org/%0aalert(1)", "vbscript://x.y/z", "//x.y", "JAVASCRIPT:x.y")), (url) => {
+        const kept = buildCategories([{ ...at(1), kind: "category-researched", category: "A", url }]).byName["A"]?.research;
+        if (kept !== undefined) expect(kept).toMatch(/^https?:\/\/[^\s"<>]+$/);
+      })
+    );
   });
 });

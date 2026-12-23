@@ -343,7 +343,8 @@ export function dialogReduce(s: DialogState, a: DialogAction): DialogState {
     case "edit":
       return s.busy ? s : { busy: false, editing: a.id };
     case "done-editing":
-      return { busy: s.busy, ...(s.message !== undefined ? { message: s.message } : {}) };
+      // "Added. Tap where the subject is." is done with once the subject is; a warning stays.
+      return { busy: s.busy, ...(s.message?.error === true ? { message: s.message } : {}) };
     case "removed": {
       const keep = s.editing !== undefined && s.editing !== a.id ? { editing: s.editing } : {};
       return { busy: s.busy, ...keep, message: { text: "Removed.", error: false } };

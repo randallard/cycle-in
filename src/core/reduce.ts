@@ -257,6 +257,7 @@ export function reduce(events: readonly CycleEvent[]): State {
       case "category-placed":
       case "category-labeled":
       case "category-renamed":
+      case "category-researched":
         categoryEvents.push(e);
         break;
       case "post-published": {
