@@ -133,10 +133,11 @@ const step = fc.record({
     fc.record({ k: fc.constant("log" as const), minutes: fc.nat(300) }),
     fc.record({ k: fc.constant("rename" as const), name: fc.constantFrom("Dishes", "Wash up", "Pots") }),
     fc.record({ k: fc.constant("cadence" as const), cadence: fc.constantFrom(daily, weekly) }),
+    fc.record({ k: fc.constant("howto" as const), text: fc.constantFrom("Hot water", "Rinse first", "") }),
     fc.record({ k: fc.constant("undo" as const), back: fc.nat(12) })
   ),
 });
-function play(steps: readonly { who: string; what: { k: string; day?: string; minutes?: number; name?: string; cadence?: Cadence; back?: number } }[]): [CycleEvent[], CycleEvent[]] {
+function play(steps: readonly { who: string; what: { k: string; day?: string; minutes?: number; name?: string; cadence?: Cadence; text?: string; back?: number } }[]): [CycleEvent[], CycleEvent[]] {
   const logs: Record<string, CycleEvent[]> = { r: [...ryans], s: [...sams] };
   const made: Record<string, string[]> = { r: [], s: [] };
   steps.forEach(({ who, what }, i) => {
@@ -149,6 +150,7 @@ function play(steps: readonly { who: string; what: { k: string; day?: string; mi
       : what.minutes !== undefined ? log(n, "dishes", what.minutes, "n", who)
       : what.name !== undefined ? { ...base, kind: "item-renamed", itemId: "dishes", name: what.name }
       : what.cadence !== undefined ? { ...base, kind: "cadence-changed", itemId: "dishes", cadence: what.cadence }
+      : what.text !== undefined ? { ...base, kind: "item-howto", itemId: "dishes", text: what.text }
       : target !== undefined ? undo(n, target, who)
       : undefined;
     if (e === undefined) return;
@@ -171,7 +173,7 @@ describe("two people sharing, whatever they do", () => {
         const shuffled = r.map((e, i) => ({ e, k: order[i] ?? 0 })).sort((a, b) => a.k - b.k).map((x) => x.e);
         const [mine, theirs] = [reduce(shuffled).items["dishes"], reduce(s).items["dishes"]];
         expect(reduce(shuffled).items).toEqual(reduce(r).items);
-        expect([mine?.name, mine?.cadence, mine?.lastDoneDay]).toEqual([theirs?.name, theirs?.cadence, theirs?.lastDoneDay]);
+        expect([mine?.name, mine?.cadence, mine?.lastDoneDay, mine?.howto]).toEqual([theirs?.name, theirs?.cadence, theirs?.lastDoneDay, theirs?.howto]);
         expect([mine?.category, theirs?.category]).toEqual(["House", "Chores"]);
       }),
       { numRuns: 500 }
@@ -190,7 +192,7 @@ describe("two people sharing, whatever they do", () => {
   it("nothing about an item that isn't shared, nor any category, tag or link, is ever sent", async () => {
     await fc.assert(
       fc.property(fc.array(step, { maxLength: 14 }), (steps) => {
-        const secret = [added(0, "SECRET-ITEM", "SECRET-NAME", "SECRET-CATEGORY"), done(200, "SECRET-ITEM", DAYS[1]), log(201, "SECRET-ITEM", 9, "SECRET-NOTE"), undo(202, "r-200")];
+        const secret = [added(0, "SECRET-ITEM", "SECRET-NAME", "SECRET-CATEGORY"), done(200, "SECRET-ITEM", DAYS[1]), log(201, "SECRET-ITEM", 9, "SECRET-NOTE"), { id: "r-how", at: at(203), v: 1 as const, kind: "item-howto" as const, itemId: "SECRET-ITEM", text: "SECRET-HOWTO" }, undo(202, "r-200")];
         const sent = outgoing([...play(steps)[0], ...secret], ryan);
         expect(JSON.stringify(sent)).not.toContain("SECRET");
         expect(JSON.stringify(sent)).not.toContain("House");
@@ -280,5 +282,26 @@ describe("sharing a whole category (ADR-0060)", () => {
   it("the same item added by two devices of yours is one item, and keeps what was done on it", () => {
     const log = [added(1, "a", "Dishes", "House"), done(2, "a", DAYS[1]), { ...added(3, "a", "Dishes", "Chores"), id: "other-device" }];
     expect(reduce(log).items["a"]).toMatchObject({ category: "House", lastDoneDay: DAYS[1] });
+  });
+});
+
+describe("an item's how-to (ADR-0063)", () => {
+  const how = (n: number, text: string, who = "r"): CycleEvent => ({ id: `${who}-h${String(n)}`, at: at(n), v: 1, kind: "item-howto", itemId: "dishes", text });
+  it("written before sharing, it goes with the offer; changed by either, both have the latest; taken away, neither has it", () => {
+    const r = [added(0, "dishes", "Dishes", "House"), how(1, "Hot water"), { ...share(2, "dishes", "Dishes"), howto: "Hot water" }];
+    const offer = reduce(receive([], outgoing(r, ryan))).sharedOffers[0];
+    expect(offer?.howto).toBe("Hot water");
+    const s = [added(3, "dishes", "Dishes", "Chores", "s"), how(3, "Hot water", "s"), share(3, "dishes", "Dishes", "s"), how(6, "Rinse first", "s")];
+    const [r1, s1] = exchange(r, s);
+    expect([reduce(r1).items["dishes"]?.howto, reduce(s1).items["dishes"]?.howto]).toEqual(["Rinse first", "Rinse first"]);
+    const [r2, s2] = exchange([...r, how(8, "")], s);
+    expect([reduce(r2).items["dishes"]?.howto, reduce(s2).items["dishes"]?.howto]).toEqual([undefined, undefined]);
+  });
+  it("one only the other person had fills yours in, and too long a one is refused", () => {
+    const r = [added(0, "dishes", "Dishes", "House"), share(2, "dishes", "Dishes")];
+    const s = [added(1, "dishes", "Dishes", "Chores", "s"), how(1, "Rinse first", "s"), { ...share(3, "dishes", "Dishes", "s"), howto: "Rinse first" }];
+    expect(reduce(exchange(r, s)[0]).items["dishes"]?.howto).toBe("Rinse first");
+    expect(parseShared({ ...outgoing(r, ryan)[0], fact: { kind: "howto", text: "x".repeat(301) } })).toBeUndefined();
+    expect(reduce([...r, how(4, "x".repeat(301))]).items["dishes"]?.howto).toBeUndefined();
   });
 });

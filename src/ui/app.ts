@@ -16,7 +16,7 @@ import { doneEventIds, itemHistory } from "../core/itemlog";
 import type { Visit } from "../core/visits";
 import { deriveVisits, visitedToday } from "../core/visits";
 import type { Period } from "../core/rollup";
-import { dayKey, fromDayKey, isDayKey } from "../core/time";
+import { dayKey, fromDayKey, isDayKey, nextAt } from "../core/time";
 import type { BvStep, Cadence, ItemState, LogEntryState, PublishedPost, SavedPost, State } from "../core/types";
 import { CADENCE_KINDS, isCadenceKind } from "../core/types";
 import { newId } from "../shell/ids";
@@ -25,10 +25,11 @@ import { DEVICE_STEPS, JOIN_STEPS, POST_STEPS, QUICK_STARTS, SHARE_STEPS, SITE_S
 import { FIRST_SLOT, MAX_AUTHOR, cleanAuthor, inviteMessage, joinFrom, newSlot, parseOwner, parseSite, pagesUrl, postUrl, repoUrl, sameSite, siteOfPost, type Site, type SiteEntry } from "../core/site";
 import { guideHtml, whatNextHtml, type WhatNextPlace } from "./whatnext";
 import { keptHtml } from "./kept";
+import { MAX_HOWTO, cleanHowto } from "../core/howto";
 import { handOverHtml, handedHtml } from "./handover";
 import { handoverMessage, isHandover, listFrom, listOf } from "../core/handover";
 import { lastDoneText, othersHtml, sharingHtml, whenDone } from "./sharing";
-import { outgoing, receive, shareFollowUps, shareInput, type SharedOffer } from "../core/shared";
+import { addInputs, outgoing, receive, shareFollowUps, shareInput, takeInputs, type SharedOffer } from "../core/shared";
 import { deviceFile, shareFrom, shareMessage, sharedFileText, syncTrouble } from "../core/sharesync";
 import { RepoIsPublic, syncShared } from "../shell/sharesync";
 import { buildHtml, oneAtATimeHtml, photosKey, postDetailHtml, postsHtml, publishHtml, savedHtml, touched, unfinishedHtml, type PublishPhoto, type PublishUi } from "./publish";
@@ -63,7 +64,7 @@ import { searchPhotos } from "../shell/openverse";
 import { SEARCH_START, quickstartHtml, subjectActions } from "./quickstart";
 import { CENTRE, subjectAt } from "../core/backdrop";
 import type { BgSearch } from "./quickstart";
-import { cadenceLabel, catColor, checkinHtml, esc, fmtClock, fmtDay, fmtMin, sameName, wasHtml, daysField, daysText } from "./format";
+import { cadenceLabel, catColor, checkinHtml, esc, fmtClock, fmtDay, fmtMin, sameName, wasHtml, daysField, daysText, howtoHtml } from "./format";
 import type { HistKind, HistoryModel } from "./history";
 import type { Backdrop } from "./backdrop";
 import { chartSvg, entriesHtml, historyHtml, historyModel, tooltipHtml } from "./history";
@@ -94,6 +95,10 @@ interface UiState {
   cadenceItem?: string;
   /** Story O14: the item whose category is being changed. */
   categoryItem?: string;
+  /** Story S4: the item whose how-to is being written. */
+  howtoItem?: string;
+  /** Story S4: an item picked on the Sharing page, whose how-to is shown before it's shared. */
+  shareAsk?: string;
   checkinItem?: string;
   /** The item whose Done menu is open, and whether its "other…" minutes box is showing (story T1). */
   doneMenu?: { itemId: string; other: boolean };
@@ -359,12 +364,11 @@ export async function startApp(
   }
   let histModel: HistoryModel | undefined;
 
-  const mkEvent = (e: EventInput): CycleEvent => ({
-    ...e,
-    id: newId(),
-    at: new Date().toISOString(),
-    v: 1,
-  });
+  let lastAt: string | undefined;
+  const mkEvent = (e: EventInput): CycleEvent => {
+    lastAt = nextAt(new Date(), lastAt);
+    return { ...e, id: newId(), at: lastAt, v: 1 };
+  };
 
   async function dispatch(...inputs: EventInput[]): Promise<CycleEvent[]> {
     const written: CycleEvent[] = [];
@@ -734,6 +738,7 @@ export async function startApp(
       ? `<button class="do" data-action="release" data-item="${esc(item.id)}">Release hold</button>`
       : `<button class="do" data-action="hold" data-item="${esc(item.id)}">Hold on list</button>`;
     return `
+      ${item.howto !== undefined ? `<p class="howto-row">${howtoHtml(item.howto)}</p>` : ""}
       <span class="allverbs">
         ${stepControl(item)}
         <button class="do" data-action="start" data-item="${esc(item.id)}">Start</button>
@@ -787,12 +792,15 @@ export async function startApp(
     return `<span class="allverbs donemenu" role="group" aria-label="How long ${esc(item.name)} took">${buttons}</span>`;
   }
 
+  /** What else there is to know about an item, after how often. */
+  const marks = (it: ItemState): string => `${it.shared === true ? " · shared" : ""}${it.howto !== undefined ? " · how-to in ⋯" : ""}`;
+
   function itemRow(entry: SelectionEntry, sub: string): string {
     const it = entry.item;
     return `
       <li class="item">
         ${doneControl(it)}
-        <span class="name"><a class="itemlink" href="#item/${encodeURIComponent(it.id)}"><b>${esc(it.name)}</b></a><small>${esc(sub)}${it.shared === true ? " · shared" : ""}</small></span>
+        <span class="name"><a class="itemlink" href="#item/${encodeURIComponent(it.id)}"><b>${esc(it.name)}</b></a><small>${esc(sub)}${marks(it)}</small></span>
         ${stepChip(it)}
         ${chipFor(entry)}
         <button class="more" data-action="toggle-verbs" data-item="${esc(it.id)}"
@@ -968,10 +976,13 @@ export async function startApp(
       return `<p class="paneltools"><button class="do" data-action="category-unshare" data-cat="${esc(cat)}">Stop sharing this category</button></p>`;
     if (ui.shareCat !== cat) return `<p class="paneltools"><button class="do" data-action="category-share-ask" data-cat="${esc(cat)}">Share this category…</button></p>`;
     const names = itemsIn(cat).map((i) => i.name);
+    const hows = itemsIn(cat).filter((i) => i.howto !== undefined && i.shared !== true);
     const under = childrenOf(state.categories, cat);
     return `
         <div class="share-ask" role="group" aria-label="Share ${esc(cat)}">
-          <p><b>Share all of ${esc(cat)}?</b> ${names.length > 0 ? `Now: ${esc(names.join(", "))}.` : "It has no items yet."} Anything you add or move into it later is shared too.</p>
+          <p><b>Share all of ${esc(cat)}?</b> ${names.length > 0 ? `Now: ${esc(names.join(", "))}.` : "It has no items yet."}</p>
+          ${hows.length > 0 ? `<p>Their how-tos go too:</p><ul>${hows.map((i) => `<li><b>${esc(i.name)}</b>${howtoHtml(i.howto)}</li>`).join("")}</ul>` : ""}
+          <p>Anything you add or move into it later is shared too.</p>
           <p>They'll see its name, and your time and notes on its items from now on.${under.length > 0 ? ` ${esc(under.join(", "))} ${under.length === 1 ? "isn't" : "aren't"} included.` : ""}</p>
           <p class="pub-actions"><button class="do primary" data-action="category-share" data-cat="${esc(cat)}">Share it</button><button class="do" data-action="category-share-cancel">Cancel</button></p>
         </div>`;
@@ -1193,7 +1204,7 @@ export async function startApp(
         return `
           <div class="card${e.orange ? " overdue" : ""}">
             <span class="dot" style="background:${catColor(it.category, cats)}"></span>
-            <span class="what"><a class="itemlink" href="#item/${encodeURIComponent(it.id)}"><b>${esc(it.name)}</b></a><small>${flavor}</small></span>
+            <span class="what"><a class="itemlink" href="#item/${encodeURIComponent(it.id)}"><b>${esc(it.name)}</b></a><small>${flavor}${marks(it)}</small></span>
             ${stepChip(it)}
             ${doneControl(it)}
             <button class="more" data-action="toggle-verbs" data-item="${esc(it.id)}"
@@ -1733,14 +1744,17 @@ export async function startApp(
       ...(has.archived ? [{ kind: "item-unarchived" as const, itemId: o.itemId }] : []),
       ...(has.name !== o.name ? [{ kind: "item-renamed" as const, itemId: o.itemId, name: o.name }] : []),
       ...(JSON.stringify(has.cadence) !== JSON.stringify(o.cadence) ? [{ kind: "cadence-changed" as const, itemId: o.itemId, cadence: o.cadence }] : []),
-      { kind: "item-shared", itemId: o.itemId, name: o.name, cadence: o.cadence, ...(has.lastDoneDay !== undefined ? { lastDoneDay: has.lastDoneDay } : {}) },
+      // Theirs if they have one; if only you do, it goes to them with your yes.
+      ...(o.howto !== undefined && o.howto !== has.howto ? [{ kind: "item-howto" as const, itemId: o.itemId, text: o.howto }] : []),
+      { kind: "item-shared", itemId: o.itemId, name: o.name, cadence: o.cadence, ...(o.howto === undefined && has.howto !== undefined ? { howto: has.howto } : {}), ...(has.lastDoneDay !== undefined ? { lastDoneDay: has.lastDoneDay } : {}) },
     ];
   }
 
   /** Story S2 (ADR-0059): from now on, this item is shared. */
   function shareItem(it: ItemState): void {
     if (it.shared === true || state.sharing === undefined) return;
-    ui.status = `${it.name} is shared. From now on, when you do it, your time and your notes on it go too.`;
+    delete ui.shareAsk;
+    ui.status = `${it.name} is shared${it.howto !== undefined ? ", with its how-to" : ""}. From now on, when you do it, your time and your notes on it go too.`;
     ui.statusError = false;
     void dispatch(shareInput(it, sharedCategory(it.category)));
   }
@@ -1803,6 +1817,7 @@ export async function startApp(
             ${esc(item.name)}
           </h2>
           <p class="detmeta">${sameName(item.name, item.category) && sub === "" ? "" : `${esc(item.category)}${sub} · `}${esc(cadenceLabel(item.cadence))} ${show}</p>
+          ${item.howto !== undefined ? `<p class="detmeta">${howtoHtml(item.howto)}</p>` : ""}
           ${item.shared === true ? `<p class="detmeta">Shared${item.lastDoneDay !== undefined ? ` · ${esc(lastDoneText(item, state, new Date()))}` : ""}</p>` : ""}
           <div class="allverbs">
             ${doneControl(item)}
@@ -1811,12 +1826,14 @@ export async function startApp(
             <button class="do" data-action="open-log" data-item="${esc(item.id)}">Log time…</button>
             <button class="do" data-action="open-cadence" data-item="${esc(item.id)}">Change cadence…</button>
             <button class="do" data-action="open-category" data-item="${esc(item.id)}">Change category…</button>
+            <button class="do" data-action="open-howto" data-item="${esc(item.id)}">${item.howto !== undefined ? "Change" : "Write"} how-to…</button>
             <button class="do" data-action="publish-open" data-item="${esc(item.id)}">Create a post…</button>
             ${shareVerb(item)}
             ${archiveVerb}
           </div>
           ${doneMenuFor(item)}
           ${categoryForm(item, cats)}
+          ${howtoForm(item)}
           ${verbsFor(item)}
         </section>
         ${publishPanel()}
@@ -1841,6 +1858,18 @@ export async function startApp(
           ${visitList(deriveVisits(events).get(item.id) ?? [])}
         </section>
       </div>`;
+  }
+
+  /** Story S4 (ADR-0063): how it's done, saying who else will see it. */
+  function howtoForm(item: ItemState): string {
+    if (ui.howtoItem !== item.id) return "";
+    return `
+      <form class="inline-form" data-form="howto" data-item="${esc(item.id)}">
+        <label class="howto-label">how to do it <textarea name="howto" rows="3" maxlength="${String(MAX_HOWTO)}" placeholder="e.g. Two scoops. The bag is in the pantry.">${esc(item.howto ?? "")}</textarea></label>
+        <span class="checkin-hint micro">${item.shared === true ? "Shared: the others see this too, and can change it" : "It goes along if you share this or hand it over"}</span>
+        <button class="do" type="submit">Save</button>
+        <button class="do" type="button" data-action="close-forms">Cancel</button>
+      </form>`;
   }
 
   /** Story O14 (ADR-0048): change an item's category, with the time it logged unless unticked. */
@@ -2372,6 +2401,7 @@ export async function startApp(
     histModel = undefined;
     const repo = state.sharing?.repo;
     const joining = shareFrom(`?share=${encodeURIComponent(readKey(JOINING_KEY) ?? "")}`);
+    const asking = ui.shareAsk !== undefined ? state.items[ui.shareAsk] : undefined;
     root.innerHTML = sharingHtml(state, {
       now,
       dateStr: now.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }),
@@ -2384,6 +2414,7 @@ export async function startApp(
       ...(sync.at !== undefined ? { synced: `at ${sync.at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` } : {}),
       ...(sync.trouble !== undefined ? { trouble: sync.trouble } : {}),
       categories: categoriesOf(state),
+      ...(asking !== undefined && asking.shared !== true ? { asking } : {}),
       ...(joining !== undefined ? { joining } : {}),
       message: repo !== undefined ? shareMessage(appBase(), repo) : "",
       canShare: canShareText(),
@@ -2570,6 +2601,8 @@ export async function startApp(
     delete ui.logItem;
     delete ui.cadenceItem;
     delete ui.categoryItem;
+    delete ui.howtoItem;
+    delete ui.shareAsk;
     delete ui.checkinItem;
     delete ui.loopForm;
     delete ui.logPanelCat;
@@ -3013,6 +3046,16 @@ export async function startApp(
         if (itemId !== undefined) ui.categoryItem = itemId;
         render();
         root.querySelector<HTMLInputElement>('form[data-form="category"] input[name="category"]')?.focus();
+        break;
+      case "open-howto":
+        closeForms();
+        if (itemId !== undefined) ui.howtoItem = itemId;
+        render();
+        root.querySelector<HTMLTextAreaElement>('form[data-form="howto"] textarea')?.focus();
+        break;
+      case "share-ask-cancel":
+        delete ui.shareAsk;
+        render();
         break;
       case "open-loop": {
         const node = target.dataset["node"];
@@ -3734,7 +3777,34 @@ export async function startApp(
 
     if (kind === "share-item") {
       const it = state.items[str("item")];
-      if (it !== undefined) shareItem(it);
+      if (it === undefined) return;
+      // ADR-0063: a how-to goes too, so it's seen first. On the item itself it's already showing.
+      if (it.howto !== undefined && it.shared !== true) {
+        ui.shareAsk = it.id;
+        render();
+        root.querySelector<HTMLElement>('.share-ask [data-action="share-start"]')?.focus();
+        return;
+      }
+      shareItem(it);
+      return;
+    }
+
+    if (kind === "howto") {
+      const it = state.items[form.dataset["item"] ?? ""];
+      const words = cleanHowto(str("howto"));
+      if (it === undefined) return;
+      if (words === undefined) {
+        sayInPlace(`A how-to is at most ${String(MAX_HOWTO)} characters.`);
+        return;
+      }
+      closeForms();
+      if (words === (it.howto ?? "")) {
+        render();
+        return;
+      }
+      ui.status = words === "" ? `${it.name} has no how-to now` : `saved how to do ${it.name}`;
+      ui.statusError = false;
+      void dispatch({ kind: "item-howto", itemId: it.id, text: words });
       return;
     }
 
@@ -3767,7 +3837,7 @@ export async function startApp(
       ui.status = `Added ${fresh.length === 1 ? "1 thing" : `${String(fresh.length)} things`} to ${category}.`;
       ui.statusError = false;
       history.replaceState(null, "", "#"); // the board, and Back doesn't come here again
-      void dispatch(...fresh.map((i): EventInput => ({ kind: "item-added", item: { id: i.id, name: i.name, category, cadence: i.cadence } })));
+      void dispatch(...fresh.flatMap((i): EventInput[] => addInputs(i, category)));
       return;
     }
 
@@ -3798,10 +3868,7 @@ export async function startApp(
       }
       const category = matchCategory(str("category"), categoriesOf(state));
       if (category === "") return;
-      void dispatch(
-        { kind: "item-added", item: { id: o.itemId, name: o.name, category, cadence: o.cadence } },
-        { kind: "item-shared", itemId: o.itemId, name: o.name, cadence: o.cadence }
-      );
+      void dispatch(...takeInputs(o, category));
       return;
     }
 

@@ -1,6 +1,7 @@
 import { isCommit } from "./postbuild";
 import { foldSavedPosts } from "./savedpost";
-import { addDoneDay, foldGroups, foldShared } from "./shared";
+import { cleanHowto } from "./howto";
+import { addDoneDay, foldGroups, foldShared, setHowto } from "./shared";
 import { sharingFrom } from "./sharesync";
 import type { CycleEvent } from "./events";
 import { compareEvents } from "./events";
@@ -100,6 +101,12 @@ export function reduce(events: readonly CycleEvent[]): State {
       case "cadence-changed": {
         const it = state.items[e.itemId];
         if (it) it.cadence = e.cadence;
+        break;
+      }
+      case "item-howto": {
+        const it = state.items[e.itemId];
+        const text = cleanHowto(e.text);
+        if (it && text !== undefined) setHowto(it, text);
         break;
       }
       case "item-archived": {

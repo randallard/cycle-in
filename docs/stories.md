@@ -1603,7 +1603,7 @@ one.*
 - **Built 2026-12-22** ([journal](journal/2026-12-22-7-s3-a-whole-category.md)): Share on a category's page, the
   warning wherever an item is added or moved, and one card on the Sharing page for the whole category.
 
-### S4. A how-to on an item: Accepted 2026-12-22, after B6
+### S4. A how-to on an item: Built 2026-12-22 ([journal](journal/2026-12-22-12-s4-how-to.md))
 *As Ryan, I want to write a few words on how a chore is done, so whoever does it knows.*
 - From shaping S1: like *two scoops, morning*. Ryan, on who sees it: anyone the item is given to.
 - **The plan** ([ADR-0063](adr/0063-an-items-how-to-goes-with-it.md)): the how-to on an item's page and

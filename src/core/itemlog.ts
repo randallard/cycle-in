@@ -136,6 +136,7 @@ export function itemHistory(events: readonly CycleEvent[], state: State): ItemRo
       case "site-set": // W1: about the person's site, not an item
       case "post-saved": // W10 (ADR-0051): listed on its item's or category's page, as saved posts
       case "post-deleted":
+      case "item-howto": // S4: on the item's page as it is now, not as a change
       case "sharing-set":
       case "item-shared": // S2: its screens, and who did what, come with part 3
       case "item-unshared":

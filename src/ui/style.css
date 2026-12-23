@@ -752,3 +752,13 @@ form:has(select[name="kind"] option[value="weekly"]:checked) .week-days { displa
 .week-days .which, .week-days .straddle { display: none; }
 .week-days:has(input:checked) .which { display: inline-flex; }
 .week-days:has([value="0"]:checked):has([value="1"]:checked):has([value="any"]:checked) .straddle { display: block; }
+
+/* Story S4 (ADR-0063): how an item is done. */
+.howto { display: block; white-space: pre-line; overflow-wrap: anywhere; font-size: 0.95rem; line-height: 1.45; color: var(--ink); margin: 0.2rem 0; }
+.howto-row { flex-basis: 100%; margin: 0.3rem 0; }
+.howto-label { flex-basis: 100%; }
+.howto-label textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 0.3rem; padding: 0.5rem; font: inherit; color: var(--ink); background: var(--panel-2); border: 1px solid var(--line); border-radius: 0.4rem; }
+
+/* A link among an item's buttons looks like them, and in the strip at the top they sit together. */
+.allverbs a.do { font-weight: 500; font-size: 0.72rem; padding: 0.4rem 0.65rem; }
+.card .allverbs .do { margin-left: 0; }
