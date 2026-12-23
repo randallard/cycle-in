@@ -420,6 +420,12 @@ research site's `research.json` is how cycle-in will read the outcome (kiss-ai's
 step 9). R3, R4 and R5 still stand, reading research from there instead of from an in-app
 notebook. The decision and its reasons are in `work/kiss-ai`'s journal for 2026-12-14 and 12-15.
 
+**2026-12-23: the way in from cycle-in** ([ADR-0068](adr/0068-an-effort-links-to-its-research.md), on
+`research-quickstart`). **Research an effort** is on What next? once there's an effort, and *Research
+it…* is on the effort's page: what research is, the walkthrough, and the address of the research once
+it has one, which the effort's page then links to (B2's link to research). Reading `research.json` is
+still to come.
+
 **The loop:** research (R1) → publish (R2) → tasks (B2a) → review (R4) → more research. Every step
 is saved as it happens, so it can stop anywhere, and R3 shows where each one stands.
 

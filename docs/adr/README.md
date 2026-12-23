@@ -140,6 +140,7 @@ That's the valuable part, and it's exactly what an in-place edit destroys.
 | [0065](0065-the-quickstart-asks-what-you-do-not-for-a-skill.md) | The QuickStart asks what you do, not for a skill | Accepted |
 | [0066](0066-how-long-a-done-took-is-chosen-after-it.md) | How long a Done took is chosen after it | Accepted |
 | [0067](0067-the-board-is-what-to-do-first-then-your-time.md) | The board is what to do first, then your time | Accepted |
+| [0068](0068-an-effort-links-to-its-research.md) | An effort links to its research, and research starts from the effort | Accepted |
 | [0070](0070-the-entries-gear-turns-on-fix-entries.md) | The Entries gear turns on Fix entries, which edits or removes any entry from History | Accepted |
 | [1000](1000-template-standards-adrs-are-inherited.md) | Template standards ADRs are inherited, numbered 1000 and up | Accepted |
 | [1001](1001-project-conventions-is-the-canonical-standard.md) | project-conventions is the canonical provable-code standard | Accepted |

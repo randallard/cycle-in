@@ -3,7 +3,7 @@ import { parseBvConfig } from "../core/bvimport";
 import type { CycleEvent } from "../core/events";
 import { reduce } from "../core/reduce";
 import { isPeriod } from "../core/rollup";
-import { GENERAL, ancestors, byTopLevel, categoryName, childrenOf, currentName, matchCategory, withUnder, type CategoryLabel } from "../core/categories";
+import { GENERAL, ancestors, byTopLevel, categoryName, childrenOf, currentName, matchCategory, researchUrl, withUnder, type CategoryLabel } from "../core/categories";
 import { entriesToMove, moveItem } from "../core/move";
 import type { SelectionEntry } from "../core/select";
 import { selectOptions } from "../core/select";
@@ -21,7 +21,7 @@ import type { BvStep, Cadence, ItemState, LogEntryState, PublishedPost, SavedPos
 import { isCadenceKind } from "../core/types";
 import { newId } from "../shell/ids";
 import type { Guide, QuickStartId, WhatNextSettings } from "../core/whatnext";
-import { DEVICE_STEPS, JOIN_STEPS, POST_STEPS, QUICK_STARTS, SHARE_STEPS, SITE_STEPS, parseGuide, parseWhatNext, postCandidates, showWhatNext, whatNext } from "../core/whatnext";
+import { DEVICE_STEPS, JOIN_STEPS, POST_STEPS, QUICK_STARTS, SHARE_STEPS, SITE_STEPS, effortsToResearch, parseGuide, parseWhatNext, postCandidates, showWhatNext, whatNext } from "../core/whatnext";
 import { FIRST_SLOT, MAX_AUTHOR, cleanAuthor, inviteMessage, joinFrom, newSlot, parseOwner, parseSite, pagesUrl, postUrl, repoUrl, sameSite, siteOfPost, type Site, type SiteEntry } from "../core/site";
 import { guideHtml, whatNextHtml, type WhatNextPlace } from "./whatnext";
 import { keptHtml } from "./kept";
@@ -66,7 +66,7 @@ import { CENTRE, subjectAt } from "../core/backdrop";
 import type { BgSearch } from "./quickstart";
 import { oftenText, catColor, checkinHtml, esc, fmtClock, fmtDay, fmtMin, sameName, wasHtml, daysText, fmtTimeOfDay, howtoHtml } from "./format";
 import { TIME_PERIODS, boardTopHtml, dayBarHtml, doneTimeHtml, minutesText, yourTimeHtml } from "./board";
-import { arrangeHtml, categoryTimeHtml, logCategoryHtml } from "./category";
+import { arrangeHtml, categoryTimeHtml, logCategoryHtml, researchHtml, saidUrl } from "./category";
 import { addItemHtml, changeOftenHtml, entryPreview, formCategory } from "./itemform";
 import type { HistKind, HistoryModel } from "./history";
 import type { Backdrop } from "./backdrop";
@@ -176,6 +176,9 @@ interface UiState {
   addedTo?: string;
   /** The category whose name, place and kind are being changed. */
   arrangeCat?: string;
+  /** ADR-0068: the effort whose research is being looked at, and what was wrong with its address. */
+  researchCat?: string;
+  researchError?: string;
   /** Story S1: the category being handed over. */
   handCat?: string;
   /** Story W15: clearing the old address's copy was asked for, and waits for a yes. */
@@ -834,6 +837,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
           <h2 id="category-name"><span class="dot" style="background:${color}"></span>${esc(cat)}</h2>
           ${info?.label !== undefined ? `<span class="chip kind">${info.label}</span>` : ""}${sharedCategory(cat) !== undefined ? `<span class="chip kind">shared</span>` : ""}
           ${info?.parent !== undefined ? `<p class="under">part of <a href="#focus/${encodeURIComponent(info.parent)}">${esc(info.parent)}</a></p>` : ""}
+          ${info?.research !== undefined ? `<p class="under">research at <a href="${esc(info.research)}" target="_blank" rel="noopener noreferrer">${esc(saidUrl(info.research))}</a></p>` : ""}
         </header>
         ${categoryTimeHtml(state, cat, cats, now)}
         <div class="sheet">
@@ -853,7 +857,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
 
   /** What's done to a category once in a while: sharing it, handing it over, and what it's called. */
   function categoryMore(cat: string, cats: readonly string[]): string {
-    const open = ui.arrangeCat === cat ? arrangeForm(cat, cats) : ui.shareCat === cat ? shareAskHtml(cat) : ui.handCat === cat ? handOver(cat) : "";
+    const open = ui.arrangeCat === cat ? arrangeForm(cat, cats) : ui.shareCat === cat ? shareAskHtml(cat) : ui.handCat === cat ? handOver(cat) : ui.researchCat === cat ? researchHtml(cat, state.categories.byName[cat] ?? {}, effortsToResearch(state).filter((c) => c !== cat), ui.researchError ?? "") : "";
     if (open !== "") return `<div class="sheet opened">${open}</div>`;
     const c = esc(cat);
     const share =
@@ -863,7 +867,9 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
           ? `<button class="do" data-action="category-unshare" data-cat="${c}">Stop sharing this category</button>`
           : `<button class="do" data-action="category-share-ask" data-cat="${c}">Share this category…</button>`;
     const hand = listOf(cat, Object.values(state.items)).items.length > 0 ? `<button class="do" data-action="hand-open" data-cat="${c}">Hand over this list…</button>` : "";
-    return `<p class="acts seldom"><button class="do" data-action="arrange-open" data-cat="${c}">Name and place…</button>${share}${hand}</p>`;
+    const info = state.categories.byName[cat];
+    const research = info?.label === "effort" || info?.research !== undefined ? `<button class="do" data-action="research-open" data-cat="${c}">${info.research !== undefined ? "Its research…" : "Research it…"}</button>` : "";
+    return `<p class="acts seldom">${research}<button class="do" data-action="arrange-open" data-cat="${c}">Name and place…</button>${share}${hand}</p>`;
   }
 
   const sharedCategory = (cat: string) => state.sharedCategories.find((g) => g.category === cat);
@@ -1167,6 +1173,23 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
     render();
   }
 
+  /** ADR-0068: an effort's research, on its own page, wherever it was asked for. */
+  function openResearch(cat: string): void {
+    delete ui.guide;
+    delete ui.arrangeCat;
+    delete ui.shareCat;
+    delete ui.handCat;
+    delete ui.researchError;
+    ui.researchCat = cat;
+    const page = `#focus/${encodeURIComponent(cat)}`;
+    // Not by setting the hash: going to a page closes what's open on it.
+    if (location.hash !== page) history.pushState(null, "", page);
+    render();
+    const title = root.querySelector<HTMLElement>("#research-title");
+    title?.scrollIntoView({ block: "center" });
+    root.querySelector<HTMLElement>('[data-form="research"]')?.closest(".sheet")?.querySelector<HTMLElement>("a.do")?.focus({ preventScroll: true });
+  }
+
   function startQuickStart(id: QuickStartId): void {
     if (id === "share") return; // not built yet, and not on the card
     closeForms();
@@ -1179,6 +1202,11 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
       ui.quick = startEffort;
       ui.quickError = "";
       render();
+      return;
+    }
+    if (id === "research") {
+      const [first] = effortsToResearch(state);
+      if (first !== undefined) openResearch(first);
       return;
     }
     if (id === "share-items") {
@@ -3299,8 +3327,19 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
         render();
         root.querySelector<HTMLElement>('form[data-form="arrange"] [name="name"]')?.focus();
         break;
+      case "research-open":
+        if (target.dataset["cat"] !== undefined) openResearch(target.dataset["cat"]);
+        break;
+      case "research-close":
+        delete ui.researchCat;
+        delete ui.researchError;
+        render();
+        root.querySelector<HTMLElement>('[data-action="research-open"]')?.focus();
+        break;
       case "arrange-close":
         delete ui.arrangeCat;
+    delete ui.researchCat;
+    delete ui.researchError;
         render();
         root.querySelector<HTMLElement>('[data-action="arrange-open"]')?.focus();
         break;
@@ -3976,6 +4015,30 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
       return;
     }
 
+    if (kind === "research") {
+      const cat = form.dataset["cat"];
+      if (cat === undefined) return;
+      const had = state.categories.byName[cat]?.research;
+      const typed = str("url");
+      const url = researchUrl(typed);
+      if (typed !== "" && url === undefined) {
+        ui.researchError = "That isn't a web address. Copy it from your browser's address bar.";
+        render();
+        root.querySelector<HTMLInputElement>('form[data-form="research"] [name="url"]')?.focus();
+        return;
+      }
+      delete ui.researchCat;
+      delete ui.researchError;
+      if (url === had) {
+        render();
+        return;
+      }
+      ui.status = url !== undefined ? `${cat} links to its research` : `${cat} no longer links to its research`;
+      ui.statusError = false;
+      void dispatch({ kind: "category-researched", category: cat, ...(url !== undefined ? { url } : {}) });
+      return;
+    }
+
     if (kind === "arrange") {
       const cat = form.dataset["cat"];
       if (cat === undefined) return;
@@ -3998,6 +4061,8 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
         out.push({ kind: "category-placed", category: cat, ...(parent !== undefined ? { parent } : {}) });
       if (name !== cat) out.push({ kind: "category-renamed", from: cat, to: name });
       delete ui.arrangeCat;
+    delete ui.researchCat;
+    delete ui.researchError;
       if (out.length === 0) {
         render();
         return;
@@ -4294,6 +4359,8 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
     delete ui.shareCat;
     delete ui.handCat;
     delete ui.arrangeCat;
+    delete ui.researchCat;
+    delete ui.researchError;
     delete ui.addedTo;
     delete ui.floats;
     delete ui.showAll;
