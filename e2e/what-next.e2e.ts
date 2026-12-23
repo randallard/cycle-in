@@ -5,6 +5,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { partOf } from "./partof";
 import { addThing } from "./walkthrough";
+import { openMore } from "./more";
 
 const card = (page: Page) => page.locator(".qs-card");
 const heading = (page: Page) => card(page).getByRole("heading").first();
@@ -47,6 +48,7 @@ test("the QuickStart ends on What next?; the board keeps it until it's put away;
   await page.reload();
   await expect(board(page)).toHaveCount(0);
 
+  await openMore(page);
   await page.locator(".top nav").getByRole("button", { name: "What next?" }).click();
   await expect(board(page).getByRole("heading")).toHaveText("What next?");
   await board(page).getByRole("button", { name: "Close" }).click();
@@ -100,6 +102,7 @@ test("with photos there's a photos step; Back and Close work, and Close keeps it
     localStorage.setItem("cycle-in.quickstart-seen", "e2e");
   });
   await page.goto("./");
+  await openMore(page);
   await page.getByRole("button", { name: "Background…" }).click();
   await page.locator('dialog.bgd input[data-bg="upload"]').setInputFiles("public/backgrounds/animal-3.jpg");
   await page.locator("dialog.bgd").getByRole("button", { name: "Done" }).click();
@@ -255,6 +258,7 @@ test("start your public site: the template, Pages, the address into the log, sit
 
   // The address is in the log: after a reload it's still ticked, and Again picks up at naming the site.
   await page.reload();
+  await openMore(page);
   await page.locator(".top nav").getByRole("button", { name: "What next?" }).click();
   await expect(board(page).locator("li.done b")).toHaveText(["Use it on another device", "Start your public site"]);
   await board(page).getByRole("button", { name: "Again: Start your public site" }).click();

@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { partOf } from "./partof";
+import { logOn, timeOf } from "./yourtime";
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -19,8 +20,6 @@ async function add(page: Page, name: string, category: string): Promise<void> {
   await form.locator('button[type="submit"]').click();
 }
 
-const today = (page: Page, category: string) =>
-  page.locator(`section.panel:has(h2:text-is("${category}")) .stats li`).first().locator(".v");
 
 async function expectNoViolations(page: Page): Promise<void> {
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
@@ -32,12 +31,13 @@ test("an entry is corrected with a trail, removed and put back, in the item's lo
   await add(page, "Sweep", "home");
   await add(page, "Scales", "music");
 
-  // Three hours, logged by mistake through Done ▾ other….
-  await page.getByRole("button", { name: "Choose how long Sweep took" }).click();
+  // Three hours, logged by mistake through Change time, other….
+  await page.locator("li.item", { hasText: "Sweep" }).getByRole("button", { name: "Done", exact: true }).click();
+  await page.getByRole("button", { name: "Change time for Sweep" }).click();
   await page.getByRole("button", { name: "other…" }).click();
   await page.locator('form[data-form="done-other"] input[name="minutes"]').fill("180");
-  await page.locator('form[data-form="done-other"]').getByRole("button", { name: "Done", exact: true }).click();
-  await expect(today(page, "home")).toHaveText("3h00");
+  await page.locator('form[data-form="done-other"]').getByRole("button", { name: "Save" }).click();
+  await expect(timeOf(page, "home")).toHaveText("3 h");
 
   // Edit it to one hour on the item's page, reached through History's link (the done item has
   // left the board): the log shows the trail, the total the new value.
@@ -68,7 +68,7 @@ test("an entry is corrected with a trail, removed and put back, in the item's lo
   await page.locator('form[data-form="edit-entry"]').getByRole("button", { name: "Remove" }).click();
   await expect(removedRow).toHaveCount(1);
   await page.goto("./");
-  await expect(today(page, "home")).toHaveText("0m");
+  await expect(timeOf(page, "home")).toHaveText("none yet");
   await page.getByRole("link", { name: "History" }).click();
   await page.getByRole("button", { name: "Time only" }).click(); // T4: time entries, not item changes
   const row = page.locator("tr.removed", { hasText: "Sweep" });
@@ -81,18 +81,13 @@ test("an entry is corrected with a trail, removed and put back, in the item's lo
   await expect(page.locator("tr.removed")).toHaveCount(0);
   await expect(page.locator("tr", { hasText: "Sweep" }).locator(".was")).toHaveText(" (was 3h00)");
   await page.goto("./");
-  await expect(today(page, "home")).toHaveText("1h00");
+  await expect(timeOf(page, "home")).toHaveText("1 h");
 });
 
 test("History shows the 15 most recent entries, then all of them on request", async ({ page }) => {
   await page.goto("./");
   await add(page, "Scales", "music");
-  const panel = page.locator('section.panel:has(h2:text-is("music"))');
-  for (let i = 0; i < 17; i++) {
-    await panel.getByRole("button", { name: "Log time…" }).click();
-    await panel.locator('form[data-form="panel-log"] input[name="minutes"]').fill("5");
-    await panel.locator('form[data-form="panel-log"]').getByRole("button", { name: "Save log" }).click();
-  }
+  for (let i = 0; i < 17; i++) await logOn(page, "music", 5);
   await page.getByRole("link", { name: "History" }).click();
   await page.getByRole("button", { name: "Time only" }).click(); // T4: time entries, not item changes
   await expect(page.locator('section[aria-label="Log entries"] tbody tr')).toHaveCount(15);

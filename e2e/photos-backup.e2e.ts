@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Browser, Page, TestInfo } from "@playwright/test";
+import { openMore } from "./more";
 
 const dialog = (page: Page) => page.locator("dialog.bgd");
 
@@ -30,6 +31,7 @@ async function importFile(page: Page, path: string): Promise<void> {
 
 test("photos backed up on one device come across to another, which is asked about the style", async ({ browser }, info) => {
   const a = await device(browser, info);
+  await openMore(a);
   await a.getByRole("button", { name: "Background…" }).click();
   await dialog(a).locator('input[data-bg="upload"]').setInputFiles("public/backgrounds/animal-1.jpg");
   await expect(dialog(a).getByRole("heading", { name: /Your photos/ })).toContainText("(1 of 35)");
@@ -56,6 +58,7 @@ test("photos backed up on one device come across to another, which is asked abou
   // The data's own backup is unchanged: it carries no photos.
   await dialog(a).getByRole("button", { name: "Close" }).click();
   const events = a.waitForEvent("download");
+  await openMore(a);
   await a.getByRole("button", { name: "Back up", exact: true }).click();
   await a.locator(".backup-choice").getByRole("button", { name: "Back up now" }).click();
   const evPath = info.outputPath("events.json");
@@ -86,6 +89,7 @@ test("photos backed up on one device come across to another, which is asked abou
 
   // A device that chose otherwise is asked to keep its own or switch.
   const c = await device(browser, info);
+  await openMore(c);
   await c.getByRole("button", { name: "Background…" }).click();
   await dialog(c).getByRole("radio", { name: /^None/ }).check();
   await dialog(c).locator('input[data-bg="upload"]').setInputFiles("public/backgrounds/sky-3.jpg");
