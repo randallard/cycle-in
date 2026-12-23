@@ -265,11 +265,12 @@ tr[data-row-href]:hover .itemlink { text-decoration: underline; }
 .item-detail .itemform .pick-line { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; color: var(--ink-2); }
 .item-detail .itemform .form-error:empty { display: none; }
 .item-log > header h2, .item-visits h2 { text-transform: none; }
-.item-visits > summary { display: flex; align-items: baseline; gap: 0.6rem; cursor: pointer; list-style: none; }
+.item-visits > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.6rem; cursor: pointer; list-style: none; }
 .item-visits > summary::-webkit-details-marker { display: none; }
 .item-visits > summary::before { content: "▸"; color: var(--ink-2); font-size: 0.9rem; }
 .item-visits[open] > summary::before { content: "▾"; }
-.item-visits > summary h2 { margin: 0; font-size: 0.95rem; }
+.item-visits > summary h2 { margin: 0; font-size: 0.95rem; flex: none; }
+.item-visits > summary .sub { min-width: 0; }
 .item-visits > summary .sub { color: var(--ink-3); font-size: 0.85rem; }
 .panel.steps > header { align-items: baseline; }
 .panel.steps > header .sub { margin-left: auto; font-size: 0.75rem; color: var(--ink-3); }
