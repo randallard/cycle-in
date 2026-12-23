@@ -436,10 +436,14 @@ dialog.bgd::backdrop { background: rgb(0 0 0 / 0.55); }
   position: sticky; top: -1.25rem; z-index: 1; background: var(--panel);
   margin: -1.25rem -1.5rem 0; padding: 1.25rem 1.5rem 0.6rem;
 }
-.bgd-style { border: 1px solid var(--line); border-radius: 0.5rem; margin: 1rem 0 0; padding: 0.5rem 0.85rem 0.7rem; }
-.bgd-style legend { font-size: 0.85rem; color: var(--ink-2); padding: 0 0.3rem; }
-.bgd-style label { display: block; padding: 0.25rem 0; cursor: pointer; }
-.bgd-style small { color: var(--ink-2); }
+/* Design pass (2026-12-23): how this device shows photos, as tap choices, with a line about the style chosen. */
+.bgd-device { margin-top: 1.25rem; padding-top: 0.25rem; border-top: 1px solid var(--line); }
+.bgd-style { border: 0; margin: 0.75rem 0 0; padding: 0; min-width: 0; display: grid; gap: 0.5rem; }
+.bgd-style legend { font-size: 0.9rem; font-weight: 600; color: var(--ink); padding: 0; margin-bottom: 0.45rem; }
+.bgd-style p.says { display: none; margin: 0; font-size: 0.85rem; color: var(--ink-2); }
+.bgd-style:has([value="frost"]:checked) .says-frost, .bgd-style:has([value="window"]:checked) .says-window,
+.bgd-style:has([value="none"]:checked) .says-none { display: block; }
+.bgd-fade { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; cursor: pointer; }
 .bgd-add { margin: 0; }
 .bgd-upload { position: relative; display: inline-block; font-size: 0.85rem; padding: 0.55rem 0.85rem; }
 .bgd-upload:focus-within { outline: 2px solid var(--ink-2); outline-offset: 2px; }
@@ -452,12 +456,16 @@ dialog.bgd::backdrop { background: rgb(0 0 0 / 0.55); }
 }
 .bgd-link input::placeholder { color: var(--ink-3); opacity: 1; }
 .bgd .status { margin-top: 0.75rem; }
-.bgd-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; }
-.bgd-list li { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
-.bgd-list img { width: 4.5rem; height: 3rem; object-fit: cover; border-radius: 0.35rem; border: 1px solid var(--line); }
-.bgd-what { flex: 1 1 10rem; font-size: 0.85rem; }
+.bgd .status:empty { display: none; }
+.bgd-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); }
+.bgd-list li { display: grid; gap: 0.35rem; align-content: start; }
+.bgd-list img { width: 100%; aspect-ratio: 3 / 2; height: auto; object-fit: cover; border-radius: 0.4rem; border: 1px solid var(--line); }
+.bgd-list li.shown img { outline: 3px solid #1f62b8; outline-offset: 1px; }
+.bgd-what { font-size: 0.8rem; color: var(--ink-2); }
+.bgd-what b { display: block; color: var(--ink); font-weight: 600; }
 .bgd-what small { display: block; color: var(--overdue); }
 .bgd-acts { display: flex; gap: 0.4rem; }
+.bgd-acts .do { font-size: 0.78rem; padding: 0.35rem 0.6rem; }
 .bgd-edit { margin-top: 1rem; padding: 0.85rem; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--panel-2); }
 .bgd-edit h3 { margin-top: 0; }
 .bgd-pick { position: relative; display: block; margin: 0.75rem auto; padding: 0; border: 0; background: none; cursor: crosshair; line-height: 0; }
@@ -479,7 +487,7 @@ html.peek .bg-credit:not([hidden]) {
 html.peek .bg-credit a { color: #fff; }
 
 /* Story M4: backing up and moving photos, and import's question about the style. */
-.bgd-backup { margin-top: 0.75rem; }
+.bgd-backup { margin-top: 1.25rem; padding-top: 0.25rem; border-top: 1px solid var(--line); }
 .bgd-changed { margin: 0.4rem 0; }
 .bgd-ask { margin: 0.5rem 0; padding: 0.6rem 0.75rem; border: 1px solid var(--ink-2); border-radius: 0.5rem; }
 .bgd-ask p { margin: 0 0 0.5rem; }
@@ -542,12 +550,18 @@ td.what .change { color: var(--ink-2); margin-left: 0.25rem; }
 .backup-choice { margin: 0.75rem 0; padding: 1rem 1.1rem; background: var(--panel); border: 1px solid var(--line); border-radius: 0.75rem; }
 .backup-choice h2 { margin: 0 0 0.4rem; font-size: 1.05rem; }
 .backup-choice p { color: var(--ink-2); margin: 0 0 0.6rem; }
-.backup-form fieldset { border: 1px solid var(--line); border-radius: 0.5rem; margin: 0 0 0.6rem; padding: 0.4rem 0.75rem 0.6rem; }
-.backup-form legend { color: var(--ink-2); font-size: 0.85rem; }
-.backup-form label { display: block; margin: 0.3rem 0; }
-.backup-form small { color: var(--ink-2); }
-.backup-note { display: block; margin-top: 0.3rem; }
-.backup-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+/* Design pass (2026-12-23): tap choices like Add item's, and one line about the one chosen. */
+.backup-form fieldset { border: 0; margin: 0 0 1.1rem; padding: 0; min-width: 0; display: grid; gap: 0.55rem; }
+.backup-form legend { font-weight: 600; font-size: 0.95rem; color: var(--ink); padding: 0; margin-bottom: 0.5rem; }
+.backup-form .picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); }
+.backup-form .pick small { font-weight: 400; font-size: 0.78rem; }
+.backup-form .pick span { height: 100%; box-sizing: border-box; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; align-content: center; column-gap: 0.3rem; text-align: center; }
+.backup-form p.says { display: none; margin: 0; font-size: 0.88rem; color: var(--ink-2); }
+.backup-form:has([value="email"]:checked) .says-email, .backup-form:has([value="folder"]:checked) .says-folder,
+.backup-form:has([value="daily"]:checked) .says-daily, .backup-form:has([value="twice"]:checked) .says-twice,
+.backup-form:has([value="changes"]:checked) .says-changes, .backup-form:has([value="weekly"]:checked) .says-weekly { display: block; }
+.backup-form p.backup-note { margin: 0; font-size: 0.8rem; color: var(--ink-3); }
+.backup-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0; }
 .backup-actions a { color: var(--ink-2); font-size: 0.85rem; }
 .backup-choice button.do, .backup-due button.do { font-size: 0.85rem; padding: 0.45rem 0.8rem; }
 /* Story O7: the same question as the QuickStart's last step, inside its card. */

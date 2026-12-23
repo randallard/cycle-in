@@ -4,39 +4,45 @@ import type { BackupHow, BackupPlan, BackupSettings } from "../core/backup";
 import { CHANGES_PLAN } from "../core/backup";
 import { esc } from "./format";
 
-const HOWS: readonly [BackupHow, string, string][] = [
-  ["email", "Email it to yourself (recommended)", "The same email is how you move to another device: open it there and import it."],
-  ["folder", "Save it to a folder you sync", "Google Drive, iCloud Files, or wherever your files are backed up."],
+// Ryan's design pass (2026-12-23): both questions stay in view (the schedule matters most), asked as tap
+// choices like Add item's, with one plain line about the one chosen.
+const HOWS: readonly (readonly [BackupHow, string, string])[] = [
+  ["email", "Email it to yourself", "The same email is how you move to another device: open it there and import it."],
+  ["folder", "A folder you sync", "Google Drive, iCloud Files, or wherever your files are backed up."],
 ];
 
-const PLANS: readonly [BackupPlan, string][] = [
-  ["daily", "Once a day (recommended)"],
-  ["twice", "Twice a day: once before 5 pm, once after"],
-  ["changes", `After every ${String(CHANGES_PLAN)} changes`],
-  ["weekly", "Once a week"],
+const PLANS: readonly (readonly [BackupPlan, string, string])[] = [
+  ["daily", "Once a day", "The first time you open cycle-in each day."],
+  ["twice", "Twice a day", "Once before 5 pm, and once after."],
+  ["changes", `Every ${String(CHANGES_PLAN)} changes`, `After ${String(CHANGES_PLAN)} Dones, logged times or edits.`],
+  ["weekly", "Once a week", "When it's been a week since the last one."],
 ];
+
+/** The recommended choice in each question. */
+const BEST: readonly string[] = ["email", "daily"];
 
 /** Asking for a plan. `current` is set when changing one already chosen. `inWalk`: story O7, the
  * QuickStart's last step, inside its card, where Not now is the walkthrough's own answer. */
 export function backupChoiceHtml(current: BackupSettings | undefined, base: string, inWalk = false): string {
   const how = current?.how ?? "email";
   const plan = current?.plan ?? "daily";
-  const radios = <T extends string>(name: string, opts: readonly (readonly [T, string, string?])[], on: T): string =>
-    opts
+  const picks = <T extends string>(name: string, opts: readonly (readonly [T, string, string])[], on: T): string =>
+    `<div class="picks">${opts
       .map(
-        ([v, label, hint]) => `
-        <label><input type="radio" name="${name}" value="${v}"${v === on ? " checked" : ""} />
-          <b>${esc(label)}</b>${hint !== undefined ? ` <small>${esc(hint)}</small>` : ""}</label>`
+        ([v, label]) =>
+          `<label class="pick"><input type="radio" name="${name}" value="${v}"${v === on ? " checked" : ""} /><span>${esc(label)}${
+            BEST.includes(v) ? ` <small>recommended</small>` : ""
+          }</span></label>`
       )
-      .join("");
+      .join("")}</div>${opts.map(([v, , says]) => `<p class="says says-${v}">${esc(says)}</p>`).join("")}`;
   return `
     <section class="${inWalk ? "backup-walk" : "backup-choice"}" aria-labelledby="backup-title">
       <h2 id="backup-title">${current === undefined ? "Keep this safe" : "Your backup plan"}</h2>
       <p>Everything in cycle-in lives in this browser, on this device. A lost phone or a cleared browser loses it. A backup is one file, and takes a tap or two.</p>
       <form data-form="backup" class="backup-form">
-        <fieldset><legend>How</legend>${radios("backup-how", HOWS, how)}</fieldset>
-        <fieldset><legend>When to remind you</legend>${radios("backup-plan", PLANS.map(([v, l]) => [v, l] as const), plan)}
-          <small class="backup-note">Only when something has changed since your last backup.</small></fieldset>
+        <fieldset><legend>How?</legend>${picks("backup-how", HOWS, how)}</fieldset>
+        <fieldset><legend>When should I remind you?</legend>${picks("backup-plan", PLANS, plan)}
+          <p class="backup-note">Only when something has changed since your last backup.</p></fieldset>
         <p class="backup-actions">
           <button class="do primary" type="submit">Back up now</button>
           ${
