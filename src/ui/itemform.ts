@@ -51,14 +51,18 @@ export function howOftenHtml(c: Cadence = { kind: "daily" }, due = true): string
           </fieldset>`;
 }
 
-/** What it's part of: the categories in use to tap, `chosen` first, or another typed in. `intro`: the line
- * under the question ("" for none); the item's page leaves it out when moving an item. */
+/** What it's part of: the categories in use to tap, `chosen` first, or another typed in. With few in use,
+ * `ideas` are offered too. `intro`: the line under the question ("" for none); the item's page leaves it
+ * out when moving an item. */
 export function partOfHtml(
   cats: readonly string[],
   chosen: string,
+  ideas: readonly string[] = [],
   intro = `cycle-in adds up the time you give each category. Leave it, and it goes in ${GENERAL}.`
 ): string {
-  const offered = [...new Set([...(chosen !== "" ? [chosen] : []), ...cats])].slice(0, MAX_CHIPS);
+  // The ideas make up the numbers till there are a few of one's own.
+  const own = [...new Set([...(chosen !== "" ? [chosen] : []), ...cats])];
+  const offered = [...new Set([...own, ...(own.length < 4 ? ideas : [])])].slice(0, MAX_CHIPS);
   const typed = `<input type="text" name="category" list="cats" maxlength="${String(MAX_CATEGORY)}" autocomplete="off" aria-label="Category" placeholder="e.g. Home, Health or Music" />
             <datalist id="cats">${cats.map((c) => `<option value="${esc(c)}"></option>`).join("")}</datalist>`;
   return `
@@ -74,10 +78,11 @@ export function partOfHtml(
 }
 
 /** The entry as it will be on the list; what isn't said yet is left open. */
-export function entryPreview(name: string, category: string, cadence: Cadence, cats: readonly string[]): string {
-  const known = cats.includes(category) ? cats : [...cats, category].sort();
-  return `<div class="entry" style="--c:${catColor(category, known)}"><span class="entry-says">On your list</span>
-            <b>${esc(category)}</b><span class="entry-name">${name !== "" ? esc(name) : `<span class="open">what it is</span>`}</span><span class="entry-often">${esc(oftenText(cadence))}</span></div>`;
+export function entryPreview(name: string, category: string | undefined, cadence: Cadence | undefined, cats: readonly string[], says = "On your list"): string {
+  const known = category === undefined || cats.includes(category) ? cats : [...cats, category].sort();
+  const open = (text: string): string => `<span class="open">${text}</span>`;
+  return `<div class="entry" style="--c:${category !== undefined ? catColor(category, known) : "var(--ink-3)"}">${says !== "" ? `<span class="entry-says">${says}</span>` : ""}
+            <b>${category !== undefined ? esc(category) : open("what it's part of")}</b><span class="entry-name">${name !== "" ? esc(name) : open("what it is")}</span><span class="entry-often">${cadence !== undefined ? esc(oftenText(cadence)) : open("how often")}</span></div>`;
 }
 
 export function addItemHtml(cats: readonly string[], chosen: string): string {

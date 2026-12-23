@@ -118,7 +118,7 @@ That's the valuable part, and it's exactly what an in-place edit destroys.
 | [0045](0045-a-plain-done-after-start-logs-the-time-since-it.md) | A plain Done after Start logs the time since it | Accepted |
 | [0046](0046-publish-in-one-tap-with-an-optional-key-scoped-to-the-site-repo.md) | Publish in one tap with an optional key scoped to the site repo; without one, one share sheet | Accepted |
 | [0047](0047-a-done-can-be-removed-from-history-after-the-fact.md) | A Done can be removed from History after the fact, with a step to confirm | Accepted |
-| [0048](0048-an-item-with-no-category-chosen-goes-in-general.md) | An item with no category chosen goes in General, an ordinary category | Accepted |
+| [0048](0048-an-item-with-no-category-chosen-goes-in-general.md) | An item with no category chosen goes in General, an ordinary category | Superseded by 0065 (in part) |
 | [0049](0049-a-post-can-be-about-a-category.md) | A post can be about a category, when its time was logged on one | Accepted |
 | [0050](0050-an-unfinished-post-is-kept-on-this-device-only.md) | An unfinished post is kept on this device, until it's published or cancelled | Accepted |
 | [0051](0051-a-saved-post-is-in-the-log-and-its-photos-in-the-photos-backup.md) | A saved post is in the log, and its photos in the photos backup | Accepted |
@@ -134,6 +134,8 @@ That's the valuable part, and it's exactly what an in-place edit destroys.
 | [0061](0061-a-list-is-handed-over-in-a-link.md) | A list is handed over in a link | Superseded by 0063 (in part) |
 | [0062](0062-a-weekly-item-can-have-days.md) | A weekly item can have days | Accepted |
 | [0063](0063-an-items-how-to-goes-with-it.md) | An item's how-to goes with it | Accepted |
+| [0064](0064-the-quickstart-adds-each-thing-as-its-said.md) | The QuickStart adds each thing as it's said | Accepted |
+| [0065](0065-the-quickstart-asks-what-you-do-not-for-a-skill.md) | The QuickStart asks what you do, not for a skill | Accepted |
 | [0071](0071-an-items-page-logs-time-and-notes-with-one-form.md) | An item's page logs time and notes with one form | Accepted |
 | [1000](1000-template-standards-adrs-are-inherited.md) | Template standards ADRs are inherited, numbered 1000 and up | Accepted |
 | [1001](1001-project-conventions-is-the-canonical-standard.md) | project-conventions is the canonical provable-code standard | Accepted |
