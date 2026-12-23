@@ -51,14 +51,19 @@ export function howOftenHtml(c: Cadence = { kind: "daily" }, due = true): string
           </fieldset>`;
 }
 
-/** What it's part of: the categories in use to tap, `chosen` first, or another typed in. */
-function partOfHtml(cats: readonly string[], chosen: string): string {
+/** What it's part of: the categories in use to tap, `chosen` first, or another typed in. `intro`: the line
+ * under the question ("" for none); the item's page leaves it out when moving an item. */
+export function partOfHtml(
+  cats: readonly string[],
+  chosen: string,
+  intro = `cycle-in adds up the time you give each category. Leave it, and it goes in ${GENERAL}.`
+): string {
   const offered = [...new Set([...(chosen !== "" ? [chosen] : []), ...cats])].slice(0, MAX_CHIPS);
   const typed = `<input type="text" name="category" list="cats" maxlength="${String(MAX_CATEGORY)}" autocomplete="off" aria-label="Category" placeholder="e.g. Home, Health or Music" />
             <datalist id="cats">${cats.map((c) => `<option value="${esc(c)}"></option>`).join("")}</datalist>`;
   return `
           <fieldset class="part-of"><legend>What's it part of?</legend>
-            <p>cycle-in adds up the time you give each category. Leave it, and it goes in ${GENERAL}.</p>
+            ${intro !== "" ? `<p>${intro}</p>` : ""}
             ${
               offered.length > 0
                 ? `<div class="picks">${offered.map((c) => pick("radio", "cat", c, c, c === chosen)).join("")}${pick("radio", "cat", "", "Something else", false)}</div>

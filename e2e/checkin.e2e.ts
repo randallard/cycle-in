@@ -21,10 +21,10 @@ test("a check-in saves with a link, a note, or nothing, and refuses a non-web li
   const form = page.locator('form[data-form="checkin"]');
   const log = page.locator("ul.detlog:not(.visits) > li");
   const addCheckin = async (fields: { link?: string; notes?: string }) => {
-    await page.getByRole("button", { name: "Add check-in…" }).click();
+    await page.getByRole("button", { name: "Log time…" }).click();
     if (fields.link !== undefined) await form.locator('input[name="link"]').fill(fields.link);
     if (fields.notes !== undefined) await form.locator('input[name="notes"]').fill(fields.notes);
-    await form.getByRole("button", { name: "Save check-in" }).click();
+    await form.getByRole("button", { name: "Save", exact: true }).click();
   };
 
   // Neither: a bare check-in, which shows its time (story C5).
@@ -43,9 +43,9 @@ test("a check-in saves with a link, a note, or nothing, and refuses a non-web li
   await expect(page.getByRole("link", { name: "example.com/take-3 ↗" })).toHaveAttribute("href", "https://example.com/take-3");
 
   // A non-web link is refused, and the form stays open with what was typed.
-  await page.getByRole("button", { name: "Add check-in…" }).click();
+  await page.getByRole("button", { name: "Log time…" }).click();
   await form.locator('input[name="link"]').fill("mailto:me@example.com");
-  await form.getByRole("button", { name: "Save check-in" }).click();
+  await form.getByRole("button", { name: "Save", exact: true }).click();
   await expect(form).toBeVisible();
   await expect(log).toHaveCount(3);
 });

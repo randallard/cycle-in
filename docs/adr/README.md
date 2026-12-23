@@ -134,6 +134,7 @@ That's the valuable part, and it's exactly what an in-place edit destroys.
 | [0061](0061-a-list-is-handed-over-in-a-link.md) | A list is handed over in a link | Superseded by 0063 (in part) |
 | [0062](0062-a-weekly-item-can-have-days.md) | A weekly item can have days | Accepted |
 | [0063](0063-an-items-how-to-goes-with-it.md) | An item's how-to goes with it | Accepted |
+| [0071](0071-an-items-page-logs-time-and-notes-with-one-form.md) | An item's page logs time and notes with one form | Accepted |
 | [1000](1000-template-standards-adrs-are-inherited.md) | Template standards ADRs are inherited, numbered 1000 and up | Accepted |
 | [1001](1001-project-conventions-is-the-canonical-standard.md) | project-conventions is the canonical provable-code standard | Accepted |
 | [1002](1002-provable-is-a-four-rung-ladder.md) | "Provable" means a four-rung ladder, and a project claims only the rungs CI enforces | Accepted |

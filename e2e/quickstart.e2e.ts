@@ -335,14 +335,14 @@ test("what you do for a skill goes under it; anything else says what it's part o
   await expect(form.getByRole("checkbox", { name: "bring what it logged along (5m)" })).toBeChecked();
   await expectNoViolations(page);
   await partOf(form, "farm");
-  await form.getByRole("button", { name: "Change" }).click();
+  await form.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText('moved "Walk the puppy" to farm, with what it logged')).toBeVisible();
   await expect(page.locator(".detmeta")).toContainText("farm");
   // Then to Cello, typed in lower case, leaving the time where it is.
   await page.getByRole("button", { name: "Change category…" }).click();
   await partOf(form, "cello");
   await form.getByRole("checkbox").uncheck();
-  await form.getByRole("button", { name: "Change" }).click();
+  await form.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator(".detmeta")).toContainText("Cello");
   await page.goto("./#history");
   await page.getByRole("button", { name: "Time only" }).click();

@@ -193,7 +193,7 @@ test("the quick start: set up, invite by a link, share from the item's page, and
   await ryan.getByRole("link", { name: "Dishes", exact: true }).click();
   await ryan.getByRole("button", { name: "Share", exact: true }).click();
   await expect(ryan.locator("#app p.status")).toContainText("Dishes is shared");
-  await ryan.getByRole("button", { name: "Add check-in…" }).click();
+  await ryan.getByRole("button", { name: "Log time…" }).click();
   await expect(ryan.locator('form[data-form="checkin"]')).toContainText("go to the others too");
   await ryan.getByRole("button", { name: "Cancel" }).click();
   await soon.poll(() => hub.puts).toBe(1);
@@ -317,7 +317,7 @@ test("putting something in a shared category says so first, from the QuickStart,
   await page.goto("./#");
   await page.getByRole("link", { name: "Rake", exact: true }).click();
   await page.getByRole("button", { name: "Change category…" }).click();
-  await page.locator('form[data-form="category"] input[name="category"]').fill("house");
+  await partOf(page.locator('form[data-form="category"]'), "house");
   await expect(said).toContainText("House is shared");
   await page.locator('form[data-form="category"] button[type="submit"]').click();
   await expect(page.locator(".shared-too")).toContainText("Rake");
@@ -522,7 +522,7 @@ test("a how-to (S4): written on the item, seen before it goes, and there for who
   await ryan.getByRole("button", { name: "Write how-to…" }).click();
   const form = ryan.locator('form[data-form="howto"]');
   await expect(form).toContainText("It goes along if you share this or hand it over");
-  await form.getByLabel("how to do it").fill("Two scoops.\nThe bag is in the pantry.");
+  await form.getByLabel("How do you do it?").fill("Two scoops.\nThe bag is in the pantry.");
   await noViolations(ryan);
   await form.getByRole("button", { name: "Save" }).click();
   await expect(ryan.locator(".detail .howto")).toHaveText("Two scoops.\nThe bag is in the pantry.");
@@ -567,7 +567,7 @@ test("a how-to (S4): written on the item, seen before it goes, and there for who
   await sam.getByRole("link", { name: "Feed the dog", exact: true }).click();
   await sam.getByRole("button", { name: "Change how-to…" }).click();
   await expect(sam.locator('form[data-form="howto"]')).toContainText("the others see this too");
-  await sam.getByLabel("how to do it").fill("Three scoops now.");
+  await sam.getByLabel("How do you do it?").fill("Three scoops now.");
   await sam.locator('form[data-form="howto"]').getByRole("button", { name: "Save" }).click();
   await soon.poll(() => [...hub.files.values()].join("")).toContain("Three scoops now.");
   await syncNow(ryan);

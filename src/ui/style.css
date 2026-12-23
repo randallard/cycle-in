@@ -240,6 +240,37 @@ tr[data-row-href]:hover .itemlink { text-decoration: underline; }
 .detmeta { margin: 0 0 0.9rem; color: var(--ink-2); font-size: 0.85rem; display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: baseline; }
 .detmeta .sub { color: var(--ink-3); }
 .detail .allverbs { padding-top: 0; }
+/* Design pass on the item's page (2026-12-23). Every rule here is scoped to .item-detail, .item-log or
+   .item-visits. Three rows, in the order they're wanted: doing it, changing it, the rest; a form opens under
+   the row it came from, in the add form's style (.itemform). */
+.item-detail .detname { font-size: 1.35rem; margin-top: 0; }
+.item-detail :is(.verbs-do, .verbs-change, .verbs-rest) { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.item-detail .verbs-do { margin-top: 0.3rem; }
+.item-detail .verbs-do :is(button.do, .donesplit button.do) { font-size: 0.95rem; font-weight: 600; min-height: 2.75rem; padding: 0.4rem 0.85rem; }
+.item-detail .verbs-change { margin-top: 1rem; padding-top: 0.9rem; border-top: 1px solid var(--line); }
+.item-detail .verbs-change { align-items: center; }
+.item-detail .verbs-change .said { font-size: 0.85rem; color: var(--ink-2); margin-right: 0.15rem; }
+.item-detail .verbs-change button.do { font-size: 0.85rem; min-height: 2.4rem; }
+.item-detail .verbs-rest { margin-top: 0.75rem; align-items: center; gap: 0.25rem; }
+.item-detail .verbs-rest a.do { display: inline-flex; align-items: center; min-height: 2.4rem; }
+.item-detail .verbs-rest :is(button.do, a.do) { font-size: 0.8rem; font-weight: 500; background: transparent; border-color: transparent; color: var(--ink-2); padding-left: 0.5rem; padding-right: 0.5rem; text-decoration: underline; text-underline-offset: 3px; }
+.item-detail .verbs-rest :is(button.do, a.do):hover { color: var(--ink); }
+.item-detail .itemform { margin: 1rem 0 0.25rem; padding: 1rem; background: var(--panel-2); border: 1px solid var(--line); border-radius: 0.5rem; gap: 1rem; }
+.item-detail .itemform :is(input[type="url"], textarea) {
+  width: 100%; min-height: 2.75rem; padding: 0.55rem 0.75rem; font: inherit; font-size: 1rem; color: var(--ink);
+  border: 1px solid var(--ink-3); border-radius: 0.5rem;
+}
+.item-detail .itemform :is(input, textarea):not([type="checkbox"], [type="radio"]) { background: var(--panel); }
+.item-detail .itemform textarea { min-height: 5.5rem; resize: vertical; }
+.item-detail .itemform .pick-line { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; color: var(--ink-2); }
+.item-detail .itemform .form-error:empty { display: none; }
+.item-log > header h2, .item-visits h2 { text-transform: none; }
+.item-visits > summary { display: flex; align-items: baseline; gap: 0.6rem; cursor: pointer; list-style: none; }
+.item-visits > summary::-webkit-details-marker { display: none; }
+.item-visits > summary::before { content: "▸"; color: var(--ink-2); font-size: 0.9rem; }
+.item-visits[open] > summary::before { content: "▾"; }
+.item-visits > summary h2 { margin: 0; font-size: 0.95rem; }
+.item-visits > summary .sub { color: var(--ink-3); font-size: 0.85rem; }
 .panel.steps > header { align-items: baseline; }
 .panel.steps > header .sub { margin-left: auto; font-size: 0.75rem; color: var(--ink-3); }
 .detsteps { list-style: none; margin: 0.6rem 0 0; padding: 0; }
