@@ -88,12 +88,12 @@ export interface HistoryModel {
   totalEntries: number;
   /** Story T4: Everything, Time only or Item changes. */
   kind: HistKind;
-  /** Story T5: the Done whose row is asking "Remove this Done?", by its event id. */
-  confirmRemove?: string;
   /** Story T5 (ADR-0047): the Entries gear menu is open. */
   menuOpen?: boolean;
-  /** Story T5 (ADR-0047): Remove… shows on each Done, chosen from the gear menu. */
-  removing?: boolean;
+  /** ADR-0070: Edit… shows on each time and Done row, chosen from the gear menu (Fix entries…). */
+  fixing?: boolean;
+  /** ADR-0070: the edit box open under a row (`rowKey`), built by app.ts. */
+  editing?: { row: string; form: string };
   /** Story W12: Create post… shows on each row, chosen from the gear menu. */
   posting?: boolean;
   /** Story W12: the post being written, under the row it's about (`rowKey`). It opens there, and the
@@ -451,12 +451,19 @@ function byTagHtml(m: HistoryModel): string {
         </li>`
     )
     .join("");
+  // Design pass (2026-12-22): with no tags, one line rather than a panel explaining tags.
+  if (items === "")
+    return `
+    <section class="panel bytag-none" style="border-top-color: var(--ink-3)">
+      <h2>By tag</h2>
+      <p class="cap">No tagged entries in this range.</p>
+    </section>`;
   return `
     <section class="panel" style="border-top-color: var(--ink-3)">
       <h2>By tag</h2>
       <p class="cap">An entry counts once in its category; tags are extra lenses, so tag
       totals can overlap each other and the category totals.</p>
-      <ul class="brk">${items !== "" ? items : "<li>No tagged entries in this range.</li>"}</ul>
+      <ul class="brk">${items}</ul>
     </section>`;
 }
 
@@ -471,7 +478,7 @@ export function changeLabel(c: ItemChange): string {
     case "moved":
       return "Moved";
     case "cadence":
-      return "Cadence changed";
+      return "How often changed";
     case "done":
       return "Done";
     case "archived":
@@ -546,6 +553,12 @@ function postButton(m: HistoryModel, r: { itemId?: string; category: string; ent
   return ` <button class="do small" data-action="publish-open"${about}${entry} data-row="${esc(row)}"${m.writing !== undefined ? " disabled" : ""} aria-label="Create post about ${esc(what)}">Create post…</button>`;
 }
 
+/** ADR-0070: Edit… on a row while fixing; hidden (keeping its space) while another row's box is open. */
+function editButton(m: HistoryModel, row: string, what: string): string {
+  if (m.fixing !== true || m.editing?.row === row) return "";
+  return ` <button class="do small" data-action="hist-edit" data-row="${esc(row)}" aria-label="Edit ${esc(what)}">Edit…</button>`;
+}
+
 function itemRowHtml(r: ItemTableRow, m: HistoryModel): string {
   const name = r.linked && m.posting !== true
     ? `<a class="itemlink" href="#item/${encodeURIComponent(r.itemId)}"><b>${esc(r.name)}</b></a>`
@@ -555,19 +568,11 @@ function itemRowHtml(r: ItemTableRow, m: HistoryModel): string {
     c.kind === "done" && c.minutes !== undefined
       ? `${esc(fmtMin(c.minutes))}${wasHtml(c.wasMinutes !== undefined ? fmtMin(c.wasMinutes) : undefined)}`
       : "—";
-  // Story T5 (ADR-0047): a Done can be removed here, after the fact, with one step to confirm, once
-  // Remove a Done is chosen from the gear menu; the rows stay clean otherwise (Ryan, phone review).
+  // ADR-0070: once Fix entries… is chosen from the gear, a Done gets Edit…, whose box can remove it.
   const when = fmtDay(r.day);
   // A move still names the category: where it went is the point of the row.
   const once = c.kind !== "moved" && sameName(r.name, r.category);
-  const remove =
-    c.kind !== "done" || m.removing !== true
-      ? ""
-      : m.confirmRemove === r.eventId
-        ? ` <span class="confirm" role="group" aria-label="Remove this Done?">Remove this Done?
-            <button class="do small" data-action="remove-done" data-event="${esc(r.eventId)}">Remove</button>
-            <button class="do small" data-action="remove-done-keep">Keep</button></span>`
-        : ` <button class="do small" data-action="remove-done-ask" data-event="${esc(r.eventId)}" aria-label="Remove ${esc(r.name)}'s Done on ${esc(when)}">Remove…</button>`;
+  const remove = c.kind === "done" ? editButton(m, rowKey(r), `${r.name}'s Done on ${when}`) : "";
   const post = r.linked
     ? postButton(m, { itemId: r.itemId, category: r.category, ...(c.kind === "done" && c.entryId !== undefined ? { entryId: c.entryId } : {}) }, rowKey(r), `${r.name}, ${changeLabel(c)} on ${when}`)
     : "";
@@ -589,7 +594,7 @@ function gearHtml(m: HistoryModel): string {
   const menu = open
     ? `<div class="histmenu" id="hist-menu" role="group" aria-label="Entries options">
         <button class="do" data-action="hist-posting" aria-pressed="${String(m.posting === true)}">Create a post…</button>
-        <button class="do" data-action="hist-removing" aria-pressed="${String(m.removing === true)}">Remove a Done…</button>
+        <button class="do" data-action="hist-fixing" aria-pressed="${String(m.fixing === true)}">Fix entries…</button>
       </div>`
     : "";
   return `<span class="gearwrap"><button class="do gear" data-action="hist-menu" aria-expanded="${String(open)}"${open ? ` aria-controls="hist-menu"` : ""} aria-label="Entries options">⚙\uFE0E</button>${menu}</span>`;
@@ -599,8 +604,8 @@ function gearHtml(m: HistoryModel): string {
 function removingHtml(m: HistoryModel): string {
   if (m.posting === true)
     return `<p class="removing-note"${m.writing !== undefined ? ` style="visibility:hidden"` : ""}>Choose Create post… on what you'd like to write about. <button class="do small" data-action="hist-posting-off">Finished</button></p>`;
-  if (m.removing !== true) return "";
-  return `<p class="removing-note">Choose Remove… on the Done to take back. <button class="do small" data-action="hist-removing-off">Finished</button></p>`;
+  if (m.fixing !== true) return "";
+  return `<p class="removing-note">Choose Edit… on the entry to fix. <button class="do small" data-action="hist-fixing-off">Finished</button></p>`;
 }
 
 /** Story T4: Everything · Time only · Item changes. */
@@ -631,7 +636,7 @@ export function entriesHtml(m: HistoryModel): string {
           : undefined;
       // The time of a row with no link or note is under When, so it isn't repeated here.
       const once = r.item !== undefined && r.was?.category === undefined && sameName(r.item, r.category);
-      const what = `${once ? dotHtml(r.category, m, " phone") : ""}${name}${r.step !== undefined ? `<span class="chip step">${esc(r.step)}</span> ` : ""}${r.shows.kind === "time" ? "" : checkinHtml(r.shows)}${r.removed ? "" : postButton(m, r, rowKey(r), `${r.item ?? r.category}, ${r.happened} on ${dateStr}`)}`;
+      const what = `${once ? dotHtml(r.category, m, " phone") : ""}${name}${r.step !== undefined ? `<span class="chip step">${esc(r.step)}</span> ` : ""}${r.shows.kind === "time" ? "" : checkinHtml(r.shows)}${r.removed ? "" : postButton(m, r, rowKey(r), `${r.item ?? r.category}, ${r.happened} on ${dateStr}`)}${r.removed ? "" : editButton(m, rowKey(r), `${r.item ?? r.category}'s ${r.minutes !== undefined ? fmtMin(r.minutes) : "check-in"} on ${dateStr}`)}`;
       return `
         <tr${r.removed ? ` class="removed"` : ""}${rowLink(m, r.item !== undefined ? r.itemId : undefined, !r.removed)}>
           ${happenedHtml(r.happened)}
@@ -645,8 +650,14 @@ export function entriesHtml(m: HistoryModel): string {
   };
   const w = m.writing;
   const shown = w !== undefined && m.rows.some((r) => rowKey(r) === w.row);
+  const e = m.editing;
   const rows = m.rows
-    .map((r) => rowHtml(r) + (shown && rowKey(r) === w.row ? `<tr class="postrow"><td colspan="7">${w.form}</td></tr>` : ""))
+    .map(
+      (r) =>
+        rowHtml(r) +
+        (shown && rowKey(r) === w.row ? `<tr class="postrow"><td colspan="7">${w.form}</td></tr>` : "") +
+        (e !== undefined && rowKey(r) === e.row ? `<tr class="postrow editrow"><td colspan="7">${e.form}</td></tr>` : "")
+    )
     .join("");
   // Its row has been filtered out: the form stays, above the list.
   const above = w !== undefined && !shown ? w.form : "";

@@ -1,5 +1,5 @@
 # ADR-0047: A Done can be removed from History after the fact, with a step to confirm
-- Status: Accepted
+- Status: Superseded by [ADR-0070](0070-the-entries-gear-turns-on-fix-entries.md) in part: what the gear offers (Fix entries…, which edits as well as removes) and where Remove…/its confirm sit (inside the entry's edit box); the rest stands
 - Date: 2026-12-17
 - Deciders: Ryan (UAT on his phone, 2026-12-17: a second, accidental Done on "Take Beatrice around
   the property" stayed in History with no way to take it back; finding 13, built as the first item

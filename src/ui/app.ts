@@ -12,7 +12,7 @@ import type { CadenceRefusal, CadenceResult } from "../core/cadence";
 import { MAX_LEAD_DAYS, cadenceFrom, isItsDay, isUpcoming } from "../core/cadence";
 import type { DueStatus } from "../core/due";
 import { MAX_DONE_MINUTES, doneOnDay, minutesLogged, plainDoneMinutes, sinceStartMinutes, undoDone } from "../core/donetime";
-import { doneEventIds, itemHistory } from "../core/itemlog";
+import { doneEventIds, itemHistory, type ItemRow } from "../core/itemlog";
 import type { Visit } from "../core/visits";
 import { deriveVisits, visitedToday } from "../core/visits";
 import type { Period } from "../core/rollup";
@@ -105,9 +105,11 @@ interface UiState {
   checkinItem?: string;
   /** Story T5: the Done (its event id) whose History row asks "Remove this Done?". */
   removeDoneAsk?: string;
-  /** Story T5 (ADR-0047): the Entries gear menu, and Remove a Done chosen from it. */
+  /** Story T5 (ADR-0047): the Entries gear menu; ADR-0070: Fix entries chosen from it, and the row
+   * (`rowKey` in history.ts: an entry id or a Done's event id) whose edit box is open. */
   histMenu?: boolean;
-  histRemoving?: boolean;
+  histFixing?: boolean;
+  histEdit?: string;
   /** Story W12: choosing what to post about, from the same gear. */
   histPosting?: boolean;
   /** Story W13: another post was asked for while one is unfinished. */
@@ -902,9 +904,12 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
 
   /** The gear's choices, on whichever list is showing. */
   function histWith(model: HistoryModel): HistoryModel {
-    if (ui.removeDoneAsk !== undefined) model.confirmRemove = ui.removeDoneAsk;
     if (ui.histMenu === true) model.menuOpen = true;
-    if (ui.histRemoving === true) model.removing = true;
+    if (ui.histFixing === true) {
+      model.fixing = true;
+      const form = ui.histEdit !== undefined ? histEditForm(ui.histEdit) : "";
+      if (ui.histEdit !== undefined && form !== "") model.editing = { row: ui.histEdit, form };
+    }
     if (ui.histPosting === true) model.posting = true;
     const form = fromSaved() ? "" : publishPanel();
     if (form !== "") model.writing = { row: (ui.publishAsk ?? ui.publish)?.row ?? "", form };
@@ -1480,19 +1485,19 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
       const amount = entryAmount(l);
       const what = `<span class="what">${checkinHtml(checkinShows(l, visits))}</span>`;
       if (removedIds.has(l.id)) {
-        return `<li class="removed"><span class="when mono">${esc(l.effectiveDay)}</span> ${what}${
+        return `<li class="removed"><span class="when mono">${esc(fmtDay(l.effectiveDay))}</span> ${what}${
           amount !== "" ? ` <s class="amount mono">${esc(amount)}</s>` : ""
         } <span class="chip">removed</span> <button class="do small" data-action="put-back" data-entry="${esc(l.id)}" aria-label="Put back ${esc(entryWhat(l))}">Put back</button></li>`;
       }
       const editing = ui.editEntry === l.id;
-      return `<li><span class="when mono">${esc(l.effectiveDay)}</span>${wasHtml(
-        l.was?.effectiveDay
+      return `<li><span class="when mono">${esc(fmtDay(l.effectiveDay))}</span>${wasHtml(
+        l.was?.effectiveDay !== undefined ? fmtDay(l.was.effectiveDay) : undefined
       )} ${what}${amount !== "" ? ` <span class="amount mono">${esc(amount)}</span>${wasHtml(l.was?.minutes !== undefined ? fmtMin(l.was.minutes) : undefined)}` : ""}${wasHtml(
         l.was?.category
       )}${
         editing
           ? editEntryForm(l)
-          : ` <button class="do small" data-action="edit-entry" data-entry="${esc(l.id)}" aria-label="Edit ${esc(entryWhat(l))}">edit</button>${
+          : ` <button class="do small" data-action="edit-entry" data-entry="${esc(l.id)}" aria-label="Edit ${esc(entryWhat(l))}">Edit…</button>${
               // Story W2: a check-in with something to say can be its own post.
               l.link !== undefined || l.notes !== undefined
                 ? ` <button class="do small" data-action="publish-open" data-item="${esc(item.id)}" data-entry="${esc(l.id)}" aria-label="Create post about ${esc(entryWhat(l))}">create post</button>`
@@ -1532,18 +1537,60 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
     return `${owner}'s ${amount !== "" ? amount : "check-in"} on ${fmtDay(l.effectiveDay)}`;
   }
 
-  /** Story T2: the edit box for one entry: its minutes and its day, Save, Remove, Cancel. */
-  function editEntryForm(l: LogEntryState): string {
+  /** Story T2: the edit box for one entry: its minutes and its day, Save and Cancel, and the removing
+   * action set apart below them (design pass, 2026-12-22). ADR-0070: History opens the same box; for
+   * a Done's own minutes it has no day (a Done's day isn't changed) and removes the Done instead. */
+  function editEntryForm(l: LogEntryState, done?: ItemRow): string {
     return `
-      <form class="inline-form" data-form="edit-entry" data-entry="${esc(l.id)}">
-        <label>minutes <input type="number" name="minutes" min="1" max="1440" step="1" value="${
-          l.minutes !== undefined ? String(l.minutes) : ""
-        }"${l.minutes !== undefined ? " required" : ""} /></label>
-        <label>day <input type="date" name="day" value="${esc(l.effectiveDay)}" max="${esc(dayKey(new Date()))}" required /></label>
-        <button class="do" type="submit">Save</button>
-        <button class="do" type="button" data-action="remove-entry" data-entry="${esc(l.id)}">Remove</button>
-        <button class="do" type="button" data-action="close-forms">Cancel</button>
+      <form class="inline-form entry-edit" data-form="edit-entry" data-entry="${esc(l.id)}">
+        <div class="fields">
+          <label>Minutes <input type="number" name="minutes" min="1" max="1440" step="1" value="${
+            l.minutes !== undefined ? String(l.minutes) : ""
+          }"${l.minutes !== undefined ? " required" : ""} /></label>${
+            done !== undefined
+              ? ""
+              : `
+          <label>Day <input type="date" name="day" value="${esc(l.effectiveDay)}" max="${esc(dayKey(new Date()))}" required /></label>`
+          }
+        </div>
+        <div class="acts">
+          <button class="do primary" type="submit">Save</button>
+          <button class="do" type="button" data-action="close-forms">Cancel</button>
+        </div>
+        <div class="takeback">${
+          done !== undefined
+            ? removeDoneHtml(done)
+            : `<button class="do" type="button" data-action="remove-entry" data-entry="${esc(l.id)}">Remove entry</button>`
+        }</div>
       </form>`;
+  }
+
+  /** ADR-0070: removing a Done, from its edit box: one step to confirm, inside the box. */
+  function removeDoneHtml(row: ItemRow): string {
+    const minutes = row.change.kind === "done" ? row.change.minutes : undefined;
+    if (ui.removeDoneAsk !== row.eventId)
+      return `<button class="do" type="button" data-action="remove-done-ask" data-event="${esc(row.eventId)}" aria-label="Remove ${esc(row.name)}'s Done on ${esc(fmtDay(row.day))}…">Remove this Done…</button>`;
+    return `<span class="confirm" role="group" aria-label="Remove this Done?">Remove this Done${minutes !== undefined ? ` and its ${esc(fmtMin(minutes))}` : ""}?
+            <button class="do" type="button" data-action="remove-done" data-event="${esc(row.eventId)}">Remove</button>
+            <button class="do" type="button" data-action="remove-done-keep">Keep</button></span>`;
+  }
+
+  /** ADR-0070: the box under a History row: a time entry's, or a Done's (its minutes, if it logged
+   * any, and Remove this Done…). "" when the row has gone. */
+  function histEditForm(row: string): string {
+    const entry = state.logEntries.find((l) => l.id === row);
+    if (entry !== undefined) return editEntryForm(entry);
+    const done = itemHistory(events, state).find((r) => r.eventId === row);
+    if (done === undefined || done.change.kind !== "done") return "";
+    const entryId = done.change.entryId;
+    const own = entryId !== undefined ? state.logEntries.find((l) => l.id === entryId) : undefined;
+    if (own !== undefined) return editEntryForm(own, done);
+    return `
+      <div class="inline-form entry-edit" role="group" aria-label="Edit ${esc(done.name)}'s Done on ${esc(fmtDay(done.day))}">
+        <p class="fields">Done on ${esc(fmtDay(done.day))}, with no time logged.</p>
+        <div class="acts"><button class="do" type="button" data-action="close-forms">Cancel</button></div>
+        <div class="takeback">${removeDoneHtml(done)}</div>
+      </div>`;
   }
 
   /** The step a new check-in documents: the looping step when the item loops one it still has
@@ -2304,7 +2351,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
       day: "numeric",
     });
     root.innerHTML = `
-      <div class="board">
+      <div class="board history">
         <div class="top">
           <h1><a href="#">cycle-in</a></h1>
           <span class="date">${esc(dateStr)} · history</span>
@@ -2504,6 +2551,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
     delete ui.logPanelCat;
     delete ui.doneTime;
     delete ui.editEntry;
+    delete ui.histEdit;
     delete ui.publishAsk;
     delete ui.histPosting;
     delete ui.postDetail;
@@ -2718,20 +2766,33 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
         ui.histMenu = ui.histMenu !== true;
         render();
         break;
-      case "hist-removing":
+      // ADR-0070: Fix entries… shows Edit… on each time and Done row, on any of the three lists.
+      case "hist-fixing":
         delete ui.histMenu;
         delete ui.histPosting;
-        ui.histRemoving = ui.histRemoving !== true;
-        // Time only shows no Dones: show the item changes, where they are.
-        if (ui.histRemoving && ui.histKind === "time") ui.histKind = "items";
-        if (!ui.histRemoving) delete ui.removeDoneAsk;
+        ui.histFixing = ui.histFixing !== true;
+        if (!ui.histFixing) {
+          delete ui.histEdit;
+          delete ui.removeDoneAsk;
+        }
         render();
-        root.querySelector<HTMLElement>(ui.histRemoving ? ".removing-note button" : "button.gear")?.focus();
+        root.querySelector<HTMLElement>(ui.histFixing ? ".removing-note button" : "button.gear")?.focus();
         break;
+      case "hist-edit": {
+        const row = target.dataset["row"];
+        if (row === undefined) break;
+        closeForms();
+        delete ui.removeDoneAsk;
+        ui.histEdit = row;
+        render();
+        root.querySelector<HTMLElement>('.entry-edit input[name="minutes"], .entry-edit button')?.focus();
+        break;
+      }
       // Story W12: choose a row to write a post about.
       case "hist-posting":
         delete ui.histMenu;
-        delete ui.histRemoving;
+        delete ui.histFixing;
+        delete ui.histEdit;
         delete ui.removeDoneAsk;
         ui.histPosting = ui.histPosting !== true;
         render();
@@ -2742,8 +2803,9 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
         render();
         root.querySelector<HTMLElement>("button.gear")?.focus();
         break;
-      case "hist-removing-off":
-        delete ui.histRemoving;
+      case "hist-fixing-off":
+        delete ui.histFixing;
+        delete ui.histEdit;
         delete ui.removeDoneAsk;
         render();
         root.querySelector<HTMLElement>("button.gear")?.focus();
@@ -2752,6 +2814,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
         const ev = target.dataset["event"];
         if (ev !== undefined) ui.removeDoneAsk = ev;
         render();
+        root.querySelector<HTMLElement>('[data-action="remove-done-keep"]')?.focus();
         break;
       }
       case "remove-done-keep":
@@ -2761,6 +2824,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
       case "remove-done": {
         const row = itemHistory(events, state).find((r) => r.eventId === target.dataset["event"]);
         delete ui.removeDoneAsk;
+        delete ui.histEdit;
         if (row === undefined || row.change.kind !== "done") {
           render();
           break;
@@ -3989,7 +4053,8 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
         sayInPlace("minutes is a whole number from 1 to 1440");
         return;
       }
-      const day = str("day");
+      // ADR-0070: a Done's own minutes are edited without a day.
+      const day = form.querySelector('[name="day"]') !== null ? str("day") : entry.effectiveDay;
       if (!isDayKey(day) || day > dayKey(new Date())) {
         sayInPlace("choose a day up to today");
         return;
@@ -4223,7 +4288,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
     // Story O13 opens a publish form and moves to its item's page: keep that form.
     if ((ui.publishAsk ?? ui.publish)?.place !== location.hash) closeForms();
     delete ui.histMenu;
-    delete ui.histRemoving;
+    delete ui.histFixing;
     delete ui.histPosting;
     delete ui.removeDoneAsk;
     delete ui.shareCat;
