@@ -9,6 +9,8 @@ import { openMore } from "./more";
 
 /** A change is sent three seconds after it's made, which leaves the usual five little to spare. */
 const soon = expect.configure({ timeout: 15_000 });
+// Two people and several of those waits: the longest takes most of the usual half minute on a quiet machine.
+test.describe.configure({ timeout: 90_000 });
 const REPO = "/repos/our-farm/shared";
 const KEY = `github_pat_${"A1b2".repeat(20)}`;
 
