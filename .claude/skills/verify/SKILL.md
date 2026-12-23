@@ -68,7 +68,7 @@ Attach `pageerror` + `console` listeners and assert they stayed empty — a
 | Route | View |
 |---|---|
 | `#` | the board (today's choices, balance, planning) |
-| `#item/<id>` | time-option detail — verbs, steps, logged time & check-ins |
+| `#item/<id>` | an item's page — Done, Start, Log time…; Change how often, category, how-to; the rest; steps; time and notes; visits (folded) |
 | `#history` | stacked-column rollups |
 | `#focus/<category>` | board filtered to one category |
 
@@ -82,7 +82,7 @@ Attach `pageerror` + `console` listeners and assert they stayed empty — a
   name+category, `Add to rotation`.
 - **Steps:** `data-action="advance"` / `data-action="set-step"` on the detail
   view, and the `.stepctl` inside the board's `⋯` verbs.
-- **Check-ins:** `Add check-in…` → `form[data-form="checkin"]`.
+- **Logging time or a note on an item's page:** `Log time…` → `form[data-form="checkin"]` (minutes, note, link, tags under More).
 - **Import bundle:** hidden `#import-file` input, same `setInputFiles` trick.
 
 ## Gotchas

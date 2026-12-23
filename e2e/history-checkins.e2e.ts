@@ -112,10 +112,10 @@ test("each check-in shows its link, note, both or time, grouped under its step",
   await expectNoViolations(page);
 
   // A new check-in while the chorus loops attaches to the chorus.
-  await page.getByRole("button", { name: "Add check-in…" }).click();
-  await expect(page.locator('form[data-form="checkin"]')).toContainText("attaches to step 2 · Chorus (looping)");
+  await page.getByRole("button", { name: "Log time…" }).click();
+  await expect(page.locator('form[data-form="checkin"]')).toContainText("It goes with step 2 · Chorus (looping).");
   await page.locator('form[data-form="checkin"] input[name="notes"]').fill("chorus again");
-  await page.getByRole("button", { name: "Save check-in" }).click();
+  await page.locator('form[data-form="checkin"]').getByRole("button", { name: "Save", exact: true }).click();
   await expect(groups.nth(1)).toContainText("chorus again");
 
   // The History page's entries table shows the same, with the item and its step.

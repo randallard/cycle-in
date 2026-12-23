@@ -52,8 +52,14 @@ export function howOftenHtml(c: Cadence = { kind: "daily" }, due = true): string
 }
 
 /** What it's part of: the categories in use to tap, `chosen` first, or another typed in. With few in use,
- * `ideas` are offered too. */
-export function partOfHtml(cats: readonly string[], chosen: string, ideas: readonly string[] = []): string {
+ * `ideas` are offered too. `intro`: the line under the question ("" for none); the item's page leaves it
+ * out when moving an item. */
+export function partOfHtml(
+  cats: readonly string[],
+  chosen: string,
+  ideas: readonly string[] = [],
+  intro = `cycle-in adds up the time you give each category. Leave it, and it goes in ${GENERAL}.`
+): string {
   // The ideas make up the numbers till there are a few of one's own.
   const own = [...new Set([...(chosen !== "" ? [chosen] : []), ...cats])];
   const offered = [...new Set([...own, ...(own.length < 4 ? ideas : [])])].slice(0, MAX_CHIPS);
@@ -61,7 +67,7 @@ export function partOfHtml(cats: readonly string[], chosen: string, ideas: reado
             <datalist id="cats">${cats.map((c) => `<option value="${esc(c)}"></option>`).join("")}</datalist>`;
   return `
           <fieldset class="part-of"><legend>What's it part of?</legend>
-            <p>cycle-in adds up the time you give each category. Leave it, and it goes in ${GENERAL}.</p>
+            ${intro !== "" ? `<p>${intro}</p>` : ""}
             ${
               offered.length > 0
                 ? `<div class="picks">${offered.map((c) => pick("radio", "cat", c, c, c === chosen)).join("")}${pick("radio", "cat", "", "Something else", false)}</div>

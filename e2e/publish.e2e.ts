@@ -220,11 +220,11 @@ test("publish an item: the preview, GitHub's editor holding that file, and the p
 test("a check-in as its own post: its note and link start the post, and it's marked published", async ({ page }) => {
   await setSite(page);
   await page.getByRole("link", { name: "Cello" }).click();
-  await page.getByRole("button", { name: "Add check-in…" }).click();
+  await page.getByRole("button", { name: "Log time…" }).click();
   const form = page.locator('form[data-form="checkin"]');
   await form.locator('input[name="link"]').fill("https://youtu.be/aqz-KE-bpKQ?t=90");
   await form.locator('input[name="notes"]').fill("bar 12 clean");
-  await form.getByRole("button", { name: "Save check-in" }).click();
+  await form.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByRole("button", { name: /^Create post about Cello's check-in/ }).click();
   await expect(pub(page).getByRole("heading")).toHaveText("Post about this check-in");
   await expect(pub(page).getByLabel("Title")).toHaveValue("Cello: bar 12 clean");
