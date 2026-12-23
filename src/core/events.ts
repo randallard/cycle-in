@@ -98,6 +98,9 @@ export type CycleEvent = EventBase &
     | { kind: "category-placed"; category: string; parent?: string }
     | { kind: "category-labeled"; category: string; label?: "skill" | "effort" }
     | { kind: "category-renamed"; from: string; to: string }
+    /** ADR-0068: where the research on an effort is, a site made with research-kit. Left out, it's
+     * taken off. The last one wins. */
+    | { kind: "category-researched"; category: string; url?: string }
     /** Story W1 (ADR-0035): your public site's repo, by its GitHub address. Left out, there's no
      * site. The last one wins. */
     | /** ADR-0055: `slot` names one of your sites; without it, the first. */

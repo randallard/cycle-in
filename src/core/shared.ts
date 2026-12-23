@@ -284,6 +284,7 @@ export function outgoing(events: readonly CycleEvent[], me: Person): SharedEvent
       case "category-placed":
       case "category-labeled":
       case "category-renamed":
+      case "category-researched":
       case "site-set":
       case "sharing-set":
       case "post-published":

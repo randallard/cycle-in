@@ -1,5 +1,5 @@
 // A category's own page, the parts that aren't rows (docs/stories.md, the design pass). Pure HTML.
-import { type CategoryInfo, childrenOf } from "../core/categories";
+import { type CategoryInfo, MAX_RESEARCH_URL, childrenOf } from "../core/categories";
 import { MAX_CATEGORY } from "../core/quickstart";
 import { minutesByCategory, minutesByCategoryTree } from "../core/rollup";
 import type { State } from "../core/types";
@@ -41,6 +41,29 @@ export function arrangeHtml(cat: string, info: CategoryInfo, parents: readonly s
           <p class="form-error" role="alert"></p>
           <p class="form-actions"><button class="do primary" type="submit">Save</button><button class="do" type="button" data-action="arrange-close">Cancel</button></p>
         </form>`;
+}
+
+/** Where newcomers to research start (research-kit ADR-0019): it's kept there, with the tools. */
+export const RESEARCH_WALKTHROUGH = "https://github.com/randallard/research-kit/blob/main/docs/walkthrough.md";
+
+/** An address as it's said on the page: without the scheme or a last slash. */
+export const saidUrl = (url: string): string => url.replace(/^https?:\/\//, "").replace(/\/$/, "");
+
+/** ADR-0068: what researching an effort is, where to start, and where its research ended up. */
+export function researchHtml(cat: string, info: CategoryInfo, others: readonly string[], error: string): string {
+  const has = info.research !== undefined;
+  return `
+        <h3 id="research-title">Research ${esc(cat)}</h3>
+        <p>Find out what's worth doing before you do it. You start with a question, look at the best evidence, check each source, and decide what to do. It gets a site of its own, to come back to or send people to.</p>
+        <p>You do it on a computer, with Claude Code as a research partner. It's public unless you choose otherwise.</p>
+        <p class="form-actions"><a class="do${has ? "" : " primary"}" href="${RESEARCH_WALKTHROUGH}" target="_blank" rel="noopener noreferrer">Open the walkthrough</a></p>
+        <form class="itemform" data-form="research" data-cat="${esc(cat)}" aria-labelledby="research-title">
+          <label>Where is your research? <input type="text" inputmode="url" name="url" maxlength="${String(MAX_RESEARCH_URL)}" value="${esc(info.research ?? "")}" placeholder="you.github.io/research-${esc(cat.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "topic")}" autocomplete="off" autocapitalize="none" spellcheck="false" /></label>
+          <p>${has ? "Empty it to take the link off." : `Once it has an address, paste it here, and ${esc(cat)} links to it.`}</p>
+          ${error !== "" ? `<p class="form-error" role="alert">${esc(error)}</p>` : ""}
+          <p class="form-actions"><button class="do${has ? " primary" : ""}" type="submit">Save</button><button class="do" type="button" data-action="research-close">${has ? "Cancel" : "Not yet"}</button></p>
+        </form>
+        ${others.length > 0 ? `<p>Or research ${others.map((o) => `<button type="button" class="linkish" data-action="research-open" data-cat="${esc(o)}">${esc(o)}</button>`).join(", ")}.</p>` : ""}`;
 }
 
 /** Time on the category itself, not on one of its items. */

@@ -2,7 +2,7 @@
 // which ones to offer, which are done, and when the card shows on the board.
 import type { ItemState, State } from "./types";
 
-export type QuickStartId = "effort" | "device" | "site" | "post" | "shared-site" | "join" | "share-items" | "share";
+export type QuickStartId = "effort" | "research" | "device" | "site" | "post" | "shared-site" | "join" | "share-items" | "share";
 
 export interface QuickStartInfo {
   id: QuickStartId;
@@ -21,6 +21,15 @@ export interface QuickStartInfo {
 /** In the order the card lists them (Ryan, 2026-12-14; stories O9–O12). */
 export const QUICK_STARTS: readonly QuickStartInfo[] = [
   { id: "effort", title: "Start an effort", blurb: "Something bigger to work on, with your skills and tasks under it.", minutes: 3, built: true },
+  {
+    id: "research",
+    title: "Research an effort",
+    blurb: "Find out what's worth doing before you do it, checked source by source, on a site of its own.",
+    minutes: 10,
+    needs: "Needs a computer, a free GitHub account and Claude Code.",
+    built: true,
+    after: "effort",
+  },
   {
     id: "device",
     title: "Use it on another device",
@@ -93,10 +102,19 @@ export function whatNext(state: State, s: WhatNextSettings): WhatNextEntry[] {
   }));
 }
 
+/** Efforts by name, the ones with no research yet first: which one to start with. */
+export function effortsToResearch(state: State): string[] {
+  return Object.entries(state.categories.byName)
+    .filter(([, c]) => c.label === "effort")
+    .sort(([a, x], [b, y]) => Number(x.research !== undefined) - Number(y.research !== undefined) || a.localeCompare(b) || (a < b ? -1 : 1))
+    .map(([name]) => name);
+}
+
 /** Whether a quick start is done: from the log where it can tell, else this device's setting. */
 export function quickStartDone(id: QuickStartId, state: State, s: WhatNextSettings): boolean {
   if (s.done.includes(id)) return true;
   if (id === "effort") return Object.values(state.categories.byName).some((c) => c.label === "effort");
+  if (id === "research") return Object.values(state.categories.byName).some((c) => c.research !== undefined); // ADR-0068
   if (id === "site") return state.site !== undefined; // W1: the address is in the log
   if (id === "share-items") return state.sharing !== undefined; // S2: the private repo is in the log
   if (id === "post") return state.posts.length > 0; // W2: a post-published event

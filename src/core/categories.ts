@@ -11,6 +11,8 @@ export interface CategoryInfo {
   parent?: string;
   /** Absent: a plain category, as every category was before B2. */
   label?: CategoryLabel;
+  /** ADR-0068: the address of its research, always http(s). */
+  research?: string;
 }
 
 export interface Categories {
@@ -22,7 +24,7 @@ export interface Categories {
 
 export type CategoryEvent = Extract<
   CycleEvent,
-  { kind: "category-placed" | "category-labeled" | "category-renamed" }
+  { kind: "category-placed" | "category-labeled" | "category-renamed" | "category-researched" }
 >;
 
 export function emptyCategories(): Categories {
@@ -45,6 +47,19 @@ export function categoryName(v: unknown): string | undefined {
   if (typeof v !== "string") return undefined;
   const t = v.trim();
   return t !== "" && t.length <= MAX_CATEGORY ? t : undefined;
+}
+
+/** The most an address can be, so a pasted page doesn't end up in the log. */
+export const MAX_RESEARCH_URL = 300;
+
+/** A web address, tidied by the browser's own reading of it; anything else is no address. It ends up
+ * in a link, so a payload is checked here every time, not only when it's typed. */
+export function researchUrl(v: unknown): string | undefined {
+  if (typeof v !== "string" || v.length > MAX_RESEARCH_URL) return undefined;
+  const t = v.trim();
+  const u = URL.parse(/^[a-z][a-z0-9+.-]*:/i.test(t) ? t : `https://${t}`);
+  if (u === null || (u.protocol !== "https:" && u.protocol !== "http:") || !u.hostname.includes(".") || u.username !== "" || u.password !== "") return undefined;
+  return u.href;
 }
 
 /** The current name for `name`, following renames. */
@@ -112,6 +127,15 @@ export function buildCategories(events: readonly CategoryEvent[]): Categories {
         else if (label === "skill" || label === "effort") infoOf(cat).label = label;
         break;
       }
+      case "category-researched": {
+        const c = categoryName(e.category);
+        if (c === undefined) break;
+        const raw: unknown = e.url;
+        const url = researchUrl(raw);
+        if (raw === undefined) delete infoOf(resolve(c)).research;
+        else if (url !== undefined) infoOf(resolve(c)).research = url;
+        break;
+      }
       case "category-renamed": {
         const from = categoryName(e.from);
         const to = categoryName(e.to);
@@ -135,6 +159,7 @@ export function buildCategories(events: readonly CategoryEvent[]): Categories {
           // The target keeps what it already had; it takes the rest from the renamed one.
           if (t.parent === undefined && moved.parent !== undefined) t.parent = moved.parent;
           if (t.label === undefined && moved.label !== undefined) t.label = moved.label;
+          if (t.research === undefined && moved.research !== undefined) t.research = moved.research;
         }
         break;
       }
@@ -148,7 +173,8 @@ export function buildCategories(events: readonly CategoryEvent[]): Categories {
     const out: CategoryInfo = {};
     if (i.parent !== undefined) out.parent = resolve(i.parent);
     if (i.label !== undefined) out.label = i.label;
-    if (out.parent !== undefined || out.label !== undefined) byName[n] = out;
+    if (i.research !== undefined) out.research = i.research;
+    if (out.parent !== undefined || out.label !== undefined || out.research !== undefined) byName[n] = out;
   }
   for (const n of Object.keys(byName).sort()) {
     const seen = new Set<string>([n]);
@@ -163,7 +189,7 @@ export function buildCategories(events: readonly CategoryEvent[]): Categories {
   }
   const kept: Record<string, CategoryInfo> = {};
   for (const [n, i] of Object.entries(byName)) {
-    if (i.parent !== undefined || i.label !== undefined) kept[n] = i;
+    if (i.parent !== undefined || i.label !== undefined || i.research !== undefined) kept[n] = i;
   }
 
   const alias: Record<string, string> = {};
