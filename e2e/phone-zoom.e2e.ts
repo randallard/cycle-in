@@ -4,6 +4,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { partOf } from "./partof";
+import { openMore } from "./more";
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -47,6 +48,7 @@ test("no field is small enough to make a phone zoom in", async ({ page }) => {
   small.push(...(await smallFields(page, "publish")));
 
   await page.goto("./");
+  await openMore(page);
   await page.getByRole("button", { name: "Background…" }).click();
   small.push(...(await smallFields(page, "background")));
   await page.keyboard.press("Escape");

@@ -4,6 +4,8 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { partOf } from "./partof";
 import { addThing } from "./walkthrough";
+import { openMore } from "./more";
+import { nameAndPlace } from "./arrange";
 
 const card = (page: Page) => page.locator(".qs-card");
 const heading = (page: Page) => card(page).getByRole("heading").first();
@@ -24,9 +26,9 @@ test("an empty cycle-in opens on the welcome, and I'll find my way is remembered
   await expect(heading(page)).toHaveText("Want help getting started?");
   await expectNoViolations(page);
   await choose(page, "I'll find my way");
-  await expect(page.getByText("Nothing in rotation yet")).toBeVisible();
+  await expect(page.getByText("Nothing on your list yet")).toBeVisible();
   await page.reload();
-  await expect(page.getByText("Nothing in rotation yet")).toBeVisible();
+  await expect(page.getByText("Nothing on your list yet")).toBeVisible();
   // It can be opened again from the board.
   await page.getByRole("button", { name: "Walk me through it" }).click();
   await expect(heading(page)).toHaveText("Welcome to cycle-in");
@@ -82,7 +84,8 @@ test("where your things are kept (O15): a form left open on the board is still o
   await page.locator('form[data-form="add"] input[name="name"]').fill("Cello");
   await partOf(page.locator('form[data-form="add"]'), "Music");
   await page.locator('form[data-form="add"] button[type="submit"]').click();
-  await page.locator('[data-action="open-panel-log"]').first().click();
+  await page.goto("./#focus/Music");
+  await page.locator('[data-action="open-panel-log"]').click();
   const form = page.locator('form[data-form="panel-log"]');
   await expect(form).toBeVisible();
   await page.locator("footer.page").getByRole("link", { name: "Where your things are kept" }).click();
@@ -109,7 +112,7 @@ test("the quick starts, from the welcome and from an empty board", async ({ page
   await page.locator(".quickstart nav").getByRole("button", { name: "Close" }).click();
   // Come back later: the empty board keeps the list, under the first-run buttons, until it's put away.
   await page.reload();
-  await expect(page.getByText("Nothing in rotation yet")).toBeVisible();
+  await expect(page.getByText("Nothing on your list yet")).toBeVisible();
   await expect(list).toHaveCount(1);
   await expectNoViolations(page);
   await list.getByRole("button", { name: "Put this away" }).click();
@@ -163,10 +166,13 @@ test("Ryan's water habit: one thing at 9 pm, another at 7 am, each on the list a
   await expectNoViolations(page);
   await choose(page, "Go to my list");
 
+  // At any hour one or both may be for later, folded; opened, they're there.
+  if ((await page.locator(".later").count()) > 0) await page.locator(".later summary").click();
   await expect(page.getByRole("link", { name: "Set out a glass of water" })).toBeVisible();
   await expect(page.locator(".backup-choice")).toHaveCount(0);
   await page.reload();
   await expect(page.locator(".qs-card")).toHaveCount(0);
+  if ((await page.locator(".later").count()) > 0) await page.locator(".later summary").click();
   await expect(page.getByRole("link", { name: "Drink the glass of water" })).toBeVisible();
 });
 
@@ -234,7 +240,7 @@ test("Back keeps what was typed, nothing typed says so, and Close puts it away w
   await page.locator(".quickstart nav").getByRole("button", { name: "← Back" }).click();
   await expect(card(page).locator('[name="name"]')).toHaveValue("Piano scales");
   await page.locator(".quickstart nav").getByRole("button", { name: "Close" }).click();
-  await expect(page.getByText("Nothing in rotation yet")).toBeVisible();
+  await expect(page.getByText("Nothing on your list yet")).toBeVisible();
 });
 
 // 2026-12-13: on Ryan's phone (plain http over the home network, so not a secure context) adding did
@@ -255,6 +261,7 @@ test("Add it works where the page isn't a secure context (a phone on the dev ser
   await choose(page, "Not now");
   await expect(heading(page)).toHaveText("You're set up");
   await choose(page, "Go to my list");
+  if ((await page.locator(".later").count()) > 0) await page.locator(".later summary").click();
   await expect(page.getByRole("link", { name: "Drink the glass of water" })).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -337,11 +344,9 @@ test("Ukulele goes under Music, whose balance counts its time; each card says wh
     name: "b.json", mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify({ format: "cycle-in-events", bundleVersion: 1, exportedAt: at, events })),
   });
-  await expect(page.locator(".strip .card small")).toHaveText([
-    /Walk around property · Every day at 11:30.* — it went by|Practice Cello · Every day at 11:30.* — it went by/,
-    /Walk around property · Every day at 11:30.* — it went by|Practice Cello · Every day at 11:30.* — it went by/,
-  ]);
+  await expect(page.getByRole("region", { name: "First" }).locator("small")).toHaveText([/^(Walk around property|Practice Cello), was for 11:30/, /^(Walk around property|Practice Cello), was for 11:30/]);
 
+  await openMore(page);
   await page.getByRole("button", { name: "QuickStart", exact: true }).click();
   await choose(page, "Skip");
   await choose(page, "Walk me through it");
@@ -350,19 +355,19 @@ test("Ukulele goes under Music, whose balance counts its time; each card says wh
   await choose(page, "Go to my list");
   // Ukulele goes under Music from its own page.
   await page.goto("./#focus/Ukulele");
-  await page.locator('form[data-form="arrange"] select[name="parent"]').selectOption("Music");
-  await page.locator('form[data-form="arrange"]').getByRole("button", { name: "Save" }).click();
+  const place = await nameAndPlace(page);
+  await place.getByLabel("Is it part of something bigger?").selectOption("Music");
+  await place.getByRole("button", { name: "Save" }).click();
   await page.goto("./#");
-  await page.locator("li.item", { hasText: "Practice" }).getByRole("button", { name: "Done", exact: true }).click();
+  await page.locator("li.item", { hasText: "Once a week" }).getByRole("button", { name: "Done", exact: true }).click();
 
   const groups = page.locator(".balance .leggroup");
   await expect(groups).toHaveCount(2);
   const music = groups.filter({ hasText: "Music" }).locator(".leg");
   await expect(music).toHaveCount(2);
   await expect(music.nth(0)).toContainText("Music");
-  await expect(music.nth(0)).toContainText("5m today");
+  await expect(music.nth(0)).toContainText("5 min");
   await expect(music.nth(1)).toContainText("Ukulele");
-  await expect(page.locator(".balance .tick")).toHaveCount(1);
   // UAT finding 35: a category in the balance opens its focus page, from its name or its part of the bar.
   await music.nth(1).click();
   await expect(page).toHaveURL(/#focus\/Ukulele$/);
@@ -371,14 +376,11 @@ test("Ukulele goes under Music, whose balance counts its time; each card says wh
   await expect(page).toHaveURL(/#focus\/Music$/);
   await page.getByRole("link", { name: "← all categories" }).click();
 
-  // UAT finding 33: a panel links to its focus page, except on that page.
-  const panel = page.locator(".panel").filter({ has: page.getByRole("heading", { name: "Music", exact: true }) });
-  await panel.getByRole("link", { name: "focus →" }).click();
-  await expect(page.getByRole("link", { name: "← all categories" })).toBeVisible();
-  await expect(panel).toBeVisible();
-  await expect(page.getByRole("link", { name: "focus →" })).toHaveCount(0);
-  await page.getByRole("link", { name: "← all categories" }).click();
-  await expect(panel.getByRole("link", { name: "focus →" })).toBeVisible();
+  // The thin bar says the day so far, and leads to it in full.
+  await page.getByRole("button", { name: /^Your time today: Music 5 min\. Show it in full/ }).click();
+  await expect(page.getByRole("heading", { name: "Your time" })).toBeFocused();
+  await page.getByRole("button", { name: "Week", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Week", exact: true })).toHaveAttribute("aria-pressed", "true");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await expectNoViolations(page);
 });

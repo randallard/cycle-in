@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { partOf } from "./partof";
+import { openMore } from "./more";
 
 const card = (page: Page) => page.locator(".qs-card");
 const heading = (page: Page) => card(page).getByRole("heading").first();
@@ -39,6 +40,7 @@ test.beforeEach(async ({ page }) => {
 
 test("share a site: an organization, the site in it, your name and key, then the message for your partner", async ({ page }) => {
   await page.goto("./");
+  await openMore(page);
   await page.locator(".top nav").getByRole("button", { name: "What next?" }).click();
   await page.getByRole("button", { name: "Start: Share a site with someone" }).click();
   await expect(heading(page)).toHaveText("Share a site with someone");
@@ -95,6 +97,7 @@ test("share a site: an organization, the site in it, your name and key, then the
   await expect(page.locator(".qs-card")).toHaveCount(0);
 
   // The message again, later: Share a site, again, offers to invite someone to it.
+  await openMore(page);
   await page.locator(".top nav").getByRole("button", { name: "What next?" }).click();
   await page.getByRole("button", { name: /Share a site with someone/ }).click();
   await expect(heading(page)).toHaveText("Share a site with someone");
@@ -144,6 +147,7 @@ test("a join link for a site that's already yours goes straight to your name, ad
   await choose(page, "Save");
   await choose(page, "Not now");
   // Still one site: Start your public site offers to change just it.
+  await openMore(page);
   await page.locator(".top nav").getByRole("button", { name: "What next?" }).click();
   await page.getByRole("button", { name: /Start your public site/ }).click();
   await expect(card(page).getByRole("button", { name: /^Change / })).toHaveText(["Change meadow"]);

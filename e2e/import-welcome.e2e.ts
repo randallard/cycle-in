@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { openMore } from "./more";
 
 const card = (page: Page) => page.locator(".qs-card");
 const status = (page: Page) => page.locator("#app p.status");
@@ -75,6 +76,7 @@ test("a file that isn't a backup says so and stays on the welcome; one good file
 test("with something here already, the QuickStart doesn't offer it", async ({ page }) => {
   await page.goto("./");
   await picker(page).setInputFiles(DATA);
+  await openMore(page);
   await page.locator(".top nav").getByRole("button", { name: "QuickStart" }).click();
   await expect(card(page)).toBeVisible();
   await expect(card(page).getByText("Already use cycle-in?")).toHaveCount(0);

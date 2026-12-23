@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Browser, Page, TestInfo } from "@playwright/test";
 import { partOf } from "./partof";
+import { openMore } from "./more";
 
 const pub = (page: Page) => page.locator("section.publish");
 const saved = (page: Page) => page.getByRole("region", { name: "saved posts" });
@@ -184,6 +185,7 @@ test("on another device: the words with the data, the photos with the photos bac
   await dialog(a).getByRole("button", { name: "Close" }).click();
   await a.getByRole("link", { name: "← board" }).click();
   const dataFile = a.waitForEvent("download");
+  await openMore(a);
   await a.locator(".top nav").getByRole("button", { name: "Back up", exact: true }).click();
   const now = a.getByRole("button", { name: "Back up now" });
   if (await now.isVisible()) await now.click();
@@ -293,6 +295,7 @@ test("every saved post is a tap from the board, says what it's about, and opens 
     await expect(saved(page)).toContainText(title);
     await page.getByRole("link", { name: "← board" }).click();
   }
+  await openMore(page);
   await expect(link).toHaveText("Saved posts (2)");
   await noViolations(page);
   await link.click();

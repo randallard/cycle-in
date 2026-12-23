@@ -103,7 +103,7 @@ That's the valuable part, and it's exactly what an in-place edit destroys.
 | [0025](0025-efforts-are-category-names-with-a-parent-and-a-label.md) | Efforts are category names with a parent and a label, not a new tree | Accepted |
 | [0026](0026-a-due-date-is-part-of-a-one-off-cadence.md) | A due date is part of a one-off's cadence, not a new event | Accepted |
 | [0027](0027-a-dated-one-off-comes-to-the-top-its-own-number-of-days-ahead.md) | A dated one-off comes to the top its own number of days ahead (three by default), and is marked overdue after | Accepted |
-| [0028](0028-a-done-logs-time-five-minutes-unless-chosen-or-already-logged.md) | A Done logs time: five minutes, or what the menu chooses, unless time is already logged that day | Superseded by 0045 (in part) |
+| [0028](0028-a-done-logs-time-five-minutes-unless-chosen-or-already-logged.md) | A Done logs time: five minutes, or what the menu chooses, unless time is already logged that day | Superseded by 0045 and 0066 (in part) |
 | [0029](0029-a-corrected-entry-shows-its-old-value-in-the-items-log.md) | A corrected or removed entry shows its old value wherever entries are listed | Accepted |
 | [0030](0030-undo-a-done-retracts-what-it-wrote-from-the-status-line.md) | Undo a Done retracts exactly what the Done wrote, from the status line | Superseded in part by [0047](0047-a-done-can-be-removed-from-history-after-the-fact.md) |
 | [0031](0031-photos-live-in-their-own-indexeddb-database.md) | Photos live in their own IndexedDB database, outside the event log, the bundle and the repo | Accepted |
@@ -136,6 +136,8 @@ That's the valuable part, and it's exactly what an in-place edit destroys.
 | [0063](0063-an-items-how-to-goes-with-it.md) | An item's how-to goes with it | Accepted |
 | [0064](0064-the-quickstart-adds-each-thing-as-its-said.md) | The QuickStart adds each thing as it's said | Accepted |
 | [0065](0065-the-quickstart-asks-what-you-do-not-for-a-skill.md) | The QuickStart asks what you do, not for a skill | Accepted |
+| [0066](0066-how-long-a-done-took-is-chosen-after-it.md) | How long a Done took is chosen after it | Accepted |
+| [0067](0067-the-board-is-what-to-do-first-then-your-time.md) | The board is what to do first, then your time | Accepted |
 | [0071](0071-an-items-page-logs-time-and-notes-with-one-form.md) | An item's page logs time and notes with one form | Accepted |
 | [1000](1000-template-standards-adrs-are-inherited.md) | Template standards ADRs are inherited, numbered 1000 and up | Accepted |
 | [1001](1001-project-conventions-is-the-canonical-standard.md) | project-conventions is the canonical provable-code standard | Accepted |
