@@ -535,6 +535,28 @@ button.do.gear:hover, button.do.gear[aria-expanded="true"] { color: var(--ink); 
 #hist-chart { min-height: 274px; }
 .removing-note { margin: 0.5rem 0 0; font-size: 0.85rem; color: var(--ink-2); }
 td.what .change { color: var(--ink-2); margin-left: 0.25rem; }
+/* Design pass on History (2026-12-22, ADR-0070). Every rule here is scoped to .history or .entry-edit.
+ * The entry edit box: fields, then Save and Cancel, then the removing action on a line of its own,
+ * so it's never the button beside Save. */
+.entry-edit { display: grid; gap: 0.6rem; justify-items: start; padding: 0.6rem 0.75rem 0.7rem; margin-top: 0.35rem;
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 0.5rem; }
+.entry-edit .fields { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; margin: 0; font-size: 0.85rem; color: var(--ink-2); }
+.entry-edit label { font-size: 0.8rem; }
+.entry-edit input { background: var(--panel); max-width: none; }
+.entry-edit input[type="date"] { width: 10rem; }
+.entry-edit .acts { display: flex; gap: 0.5rem; }
+.entry-edit .takeback { padding-top: 0.55rem; border-top: 1px solid var(--line); width: 100%; font-size: 0.85rem; }
+.entry-edit .takeback .confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.entry-edit button.do { font-size: 0.8rem; padding: 0.4rem 0.8rem; }
+/* On a phone the three tiles sit side by side in one short row, so Entries isn't 2,000 px down. */
+@media (max-width: 640px) {
+  .history .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; }
+  .history .tile { padding: 0.55rem 0.6rem; min-width: 0; }
+  .history .tile .v { font-size: 1.05rem; overflow-wrap: anywhere; }
+  .history .tile .d { font-size: 0.68rem; }
+}
+.history .bytag-none { align-self: start; }
+.history .bytag-none .cap { font-size: 0.8rem; color: var(--ink-2); }
 
 /* Story K1: the backup plan question, and the line when a backup is due. */
 .backup-choice { margin: 0.75rem 0; padding: 1rem 1.1rem; background: var(--panel); border: 1px solid var(--line); border-radius: 0.75rem; }
