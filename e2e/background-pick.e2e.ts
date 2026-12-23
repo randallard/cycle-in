@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { openMore } from "./more";
 
 const card = (page: Page) => page.locator(".qs-card");
 const heading = (page: Page) => card(page).getByRole("heading");
@@ -18,7 +19,8 @@ async function expectNoViolations(page: Page): Promise<void> {
 /** Leave the walkthrough for the board, then peek at the photo. */
 async function peek(page: Page): Promise<void> {
   await choose(page, "I'll find my way");
-  await page.getByRole("button", { name: "Peek", exact: true }).click();
+  await openMore(page);
+  await page.getByRole("button", { name: "Peek at the photo" }).click();
   await expect(page.locator("html")).toHaveClass(/peek/);
 }
 
@@ -50,11 +52,13 @@ test("an example: picked from the grid, shown behind the app, credited on peek",
   await expect(credit).toBeHidden();
 
   // The Background dialog names it by its credit.
+  await openMore(page);
   await page.getByRole("button", { name: "Background…" }).click();
   await expect(page.getByText(/^Pug Dog by Matthew Henry, from StockSnap/)).toBeVisible();
   await page.getByRole("button", { name: "Close" }).click();
 
   // With a photo on this device, the QuickStart now starts at the welcome.
+  await openMore(page);
   await page.getByRole("button", { name: "QuickStart" }).click();
   await expect(heading(page)).toHaveText("Welcome to cycle-in");
   await expect(card(page).getByRole("button", { name: "Walk me through it" })).toBeVisible();
@@ -174,6 +178,7 @@ test("upload your own: where its subject is, as Background… asks, and no credi
 
   // The photo keeps it: Background… shows the same point.
   await page.locator("html").click();
+  await openMore(page);
   await page.getByRole("button", { name: "Background…" }).click();
   const dialog = page.getByRole("dialog", { name: "Background" });
   await dialog.getByRole("button", { name: /^Set the subject of the photo/ }).click();
