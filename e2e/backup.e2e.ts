@@ -5,6 +5,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { partOf } from "./partof";
+import { openMore } from "./more";
 
 const choice = (page: Page) => page.locator(".backup-choice");
 const due = (page: Page) => page.locator(".backup-due");
@@ -113,6 +114,7 @@ test("where the device can share files, the share sheet takes it; putting it awa
   await page.evaluate(() => {
     (window as unknown as { refuse: boolean }).refuse = false;
   });
+  await openMore(page);
   await page.getByRole("button", { name: "Back up", exact: true }).click();
   await expect(status(page)).toContainText("Backed up.");
   const shared = await page.evaluate(() => (window as unknown as { shared: string[] }).shared);

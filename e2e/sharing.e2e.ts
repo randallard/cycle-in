@@ -5,9 +5,12 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Browser, Page, Route, TestInfo } from "@playwright/test";
 import { partOf } from "./partof";
+import { openMore } from "./more";
 
 /** A change is sent three seconds after it's made, which leaves the usual five little to spare. */
 const soon = expect.configure({ timeout: 15_000 });
+// Two people and several of those waits: the longest takes most of the usual half minute on a quiet machine.
+test.describe.configure({ timeout: 90_000 });
 const REPO = "/repos/our-farm/shared";
 const KEY = `github_pat_${"A1b2".repeat(20)}`;
 
@@ -175,6 +178,7 @@ test("the quick start: set up, invite by a link, share from the item's page, and
   const hub = new Hub();
   const ryan = await open(browser, info, hub);
   await ryan.goto("./");
+  await openMore(ryan);
   await ryan.locator(".top nav").getByRole("button", { name: "What next?" }).click();
   await ryan.getByRole("button", { name: "Start: Share items with someone, privately" }).click();
   await expect(ryan.getByRole("link", { name: "Make a private repo" })).toHaveAttribute("href", /visibility=private/);
@@ -325,6 +329,7 @@ test("putting something in a shared category says so first, from the QuickStart,
 
   // The QuickStart says so as it's chosen.
   await page.goto("./#");
+  await openMore(page);
   await page.getByRole("button", { name: "QuickStart" }).click();
   const card = page.locator(".qs-card");
   await card.getByRole("button", { name: "Skip", exact: true }).click();
@@ -499,6 +504,7 @@ test("every item of a long list arrives with its how-to (S4)", async ({ browser 
   await page.goto(`./#list=${Buffer.from(JSON.stringify([1, "House", items])).toString("base64url")}`);
   await page.getByRole("button", { name: "Add all 20" }).click();
   await expect(page.locator("#app p.status")).toContainText("Added 20 things");
+  await openMore(page);
   await page.getByRole("button", { name: "Back up" , exact: true }).waitFor();
   for (let i = 0; i < 20; i++) {
     await page.goto(`./#item/id-${String(i)}`);

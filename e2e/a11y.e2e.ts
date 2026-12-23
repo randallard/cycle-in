@@ -32,7 +32,7 @@ async function addItem(page: Page, name: string): Promise<void> {
 
 test("the empty board", async ({ page }) => {
   await page.goto("./");
-  await expect(page.getByText("Nothing in rotation yet")).toBeVisible();
+  await expect(page.getByText("Nothing on your list yet")).toBeVisible();
   await expectNoViolations(page);
 });
 

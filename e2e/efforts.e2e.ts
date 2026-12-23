@@ -2,6 +2,7 @@
 // include everything under it.
 import { expect, test, type Page } from "@playwright/test";
 import { partOf } from "./partof";
+import { logOn } from "./yourtime";
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -16,19 +17,12 @@ async function addItem(page: Page, name: string, category: string): Promise<void
   await page.locator('form[data-form="add"] button[type="submit"]').click();
 }
 
-async function logTime(page: Page, category: string, minutes: number): Promise<void> {
-  const panel = page.locator("section.panel", { has: page.getByRole("heading", { name: category, exact: true }) });
-  await panel.getByRole("button", { name: "Log time…" }).click();
-  await panel.locator('input[name="minutes"]').fill(String(minutes));
-  await panel.getByRole("button", { name: "Save log" }).click();
-}
-
 test("Cello goes under Musicianship as a skill, its time counts toward both, and a rename sticks", async ({ page }) => {
   await page.goto("./");
   await addItem(page, "Scales", "Celo");
   await addItem(page, "Ear training", "Musicianship");
-  await logTime(page, "Celo", 20);
-  await logTime(page, "Musicianship", 10);
+  await logOn(page, "Celo", 20);
+  await logOn(page, "Musicianship", 10);
 
   // Musicianship is an effort.
   await page.goto("./#focus/Musicianship");

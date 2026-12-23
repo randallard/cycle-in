@@ -5,6 +5,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { partOf } from "./partof";
+import { openMore } from "./more";
 
 const photo = (key: string): string => fileURLToPath(new URL(`../public/backgrounds/${key}.jpg`, import.meta.url));
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
@@ -124,6 +125,7 @@ async function settled(page: Page): Promise<void> {
 }
 
 async function upload(page: Page, key: string): Promise<void> {
+  await openMore(page);
   await page.getByRole("button", { name: "Background…" }).click();
   const dialog = page.getByRole("dialog", { name: "Background" });
   await expect(dialog).toBeVisible();
@@ -134,7 +136,8 @@ async function upload(page: Page, key: string): Promise<void> {
 test("a photo behind the board, frosted: text stays backed, axe is clean, peek shows the photo", async ({ page }) => {
   await page.goto("./");
   await addItem(page, "Scales");
-  await expect(page.getByRole("button", { name: "Peek" })).toBeHidden();
+  await openMore(page);
+  await expect(page.getByRole("button", { name: "Peek at the photo" })).toBeHidden();
   await upload(page, "animal-2"); // a golden dog on a near-white ground: the hard case for dark text… and light
   const dialog = page.getByRole("dialog", { name: "Background" });
   await expectNoViolations(page); // the dialog, with the subject picker open
@@ -157,7 +160,8 @@ test("a photo behind the board, frosted: text stays backed, axe is clean, peek s
   expect(await textNotCovered(page, PHOTO_INKS[scheme()] ?? [])).toEqual([]);
   await expectNoViolations(page);
 
-  await page.getByRole("button", { name: "Peek" }).click();
+  await openMore(page);
+  await page.getByRole("button", { name: "Peek at the photo" }).click();
   await expect(html).toHaveClass(/peek/);
   await expect(page.locator("#app")).toHaveCSS("opacity", "0");
   await page.mouse.click(10, 10);
@@ -182,6 +186,7 @@ test("the window style, and the history view over a photo", async ({ page }) => 
   expect(await textNotCovered(page, PHOTO_INKS[scheme()] ?? [])).toEqual([]);
   await expectNoViolations(page);
 
+  await openMore(page);
   await page.getByRole("button", { name: "Background…" }).click();
   await dialog.getByRole("radio", { name: /Frosted panels/ }).check();
   await dialog.getByRole("button", { name: "Close" }).click();
@@ -193,6 +198,7 @@ test("the window style, and the history view over a photo", async ({ page }) => 
 
 test("links: a page link is turned away, an image link is kept as a copy; photos can be removed", async ({ page, baseURL }) => {
   await page.goto("./");
+  await openMore(page);
   await page.getByRole("button", { name: "Background…" }).click();
   const dialog = page.getByRole("dialog", { name: "Background" });
   const url = dialog.getByRole("textbox", { name: /paste a link/ });
@@ -232,6 +238,7 @@ test("over the hardest photo, a panel's real pixels hold AA for every text colou
   const theme = scheme();
   await page.goto("./");
   await addItem(page, "Scales");
+  await openMore(page);
   await page.getByRole("button", { name: "Background…" }).click();
   const dialog = page.getByRole("dialog", { name: "Background" });
   await dialog.locator('input[data-bg="upload"]').setInputFiles(await plainPhoto(page, theme === "dark" ? "#ffffff" : "#000000"));
@@ -264,12 +271,14 @@ test("a different photo on each open and each new day, the same one while moving
       const m = /"id":"([^"]*)","day":"([^"]*)"/.exec(localStorage.getItem("cycle-in.backdrop-shown") ?? "");
       return { id: m?.[1] ?? "", day: m?.[2] ?? "" };
     });
+  await openMore(page);
   await expect(page.getByRole("button", { name: "Next photo" })).toBeHidden();
   for (const key of ["landscape-2", "sky-3", "garden-1"]) {
     await upload(page, key);
     await dialog.getByRole("button", { name: "Done" }).click();
     await dialog.getByRole("button", { name: "Close" }).click();
   }
+  await openMore(page);
   await expect(page.getByRole("button", { name: "Next photo" })).toBeVisible();
 
   // Each open shows another, never the one before.
@@ -295,6 +304,7 @@ test("a different photo on each open and each new day, the same one while moving
   // Next photo shows another.
   await page.goto("./#");
   before = await shownSrc();
+  await openMore(page);
   await page.getByRole("button", { name: "Next photo" }).click();
   await expect.poll(shownSrc).not.toBe(before);
 
@@ -415,6 +425,7 @@ test("opening shows the ground, then the list, and the photo fades in without mo
   const item = page.locator("li.item", { hasText: "Scales" });
   await expect(item).toBeVisible();
   await expect(page.locator("#bg .slide")).toHaveCount(0);
+  await openMore(page);
   await expect(page.getByRole("button", { name: "Next photo" })).toBeVisible();
   await expectNoViolations(page);
   const was = await item.boundingBox();
@@ -437,6 +448,7 @@ test("opening shows the ground, then the list, and the photo fades in without mo
     }).observe(bg, { childList: true });
   });
   const src = await page.locator("#bg .slide .img").getAttribute("src");
+  await openMore(page);
   await page.getByRole("button", { name: "Next photo" }).click();
   await expect(page.locator("#bg .slide:last-child .img")).not.toHaveAttribute("src", src ?? "");
   await settled(page);
@@ -445,6 +457,7 @@ test("opening shows the ground, then the list, and the photo fades in without mo
 
 // Ryan, 2026-12-18, after trying M6: the fade is a choice, and so is one photo a day.
 test("one photo a day, and no fade, when chosen; both are kept on this device", async ({ page }) => {
+  test.slow(); // many opens and fades, one after another
   await page.clock.install({ time: new Date(2026, 11, 18, 12, 0) });
   await page.goto("./");
   await addItem(page, "Scales");
@@ -456,6 +469,7 @@ test("one photo a day, and no fade, when chosen; both are kept on this device", 
   }
   const shownId = (): Promise<string> =>
     page.evaluate(() => /"id":"([^"]*)"/.exec(localStorage.getItem("cycle-in.backdrop-shown") ?? "")?.[1] ?? "");
+  await openMore(page);
   await page.getByRole("button", { name: "Background…" }).click();
   await expect(dialog.getByRole("radio", { name: "Each time I open cycle-in" })).toBeChecked();
   await expect(dialog.getByRole("checkbox", { name: "Fade photos in" })).toBeChecked();
@@ -487,22 +501,26 @@ test("one photo a day, and no fade, when chosen; both are kept on this device", 
     });
   });
   // Next photo still changes it, and that one is then today's.
+  await openMore(page);
   await page.getByRole("button", { name: "Next photo" }).click();
   await settled(page);
   await expect.poll(() => page.evaluate((): unknown => Reflect.get(window, "fades"))).toEqual([0]);
   // Turned back on, the next one fades; asking the device for less motion stops that too.
   const fadeChoice = dialog.getByRole("checkbox", { name: "Fade photos in" });
   const setFade = async (on: boolean): Promise<void> => {
+    await openMore(page);
     await page.getByRole("button", { name: "Background…" }).click();
     await fadeChoice.setChecked(on);
     await dialog.getByRole("button", { name: "Close" }).click();
   };
   const fades = (): Promise<unknown> => page.evaluate((): unknown => Reflect.get(window, "fades"));
   await setFade(true);
+  await openMore(page);
   await page.getByRole("button", { name: "Next photo" }).click();
   await expect.poll(fades).toEqual([0, 500]);
   await settled(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await openMore(page);
   await page.getByRole("button", { name: "Next photo" }).click();
   await expect.poll(fades).toEqual([0, 500, 0]);
   await settled(page);
@@ -513,6 +531,7 @@ test("one photo a day, and no fade, when chosen; both are kept on this device", 
   await settled(page);
   expect(await shownId()).toBe(next);
 
+  await openMore(page);
   await page.getByRole("button", { name: "Background…" }).click();
   await expect(dialog.getByRole("radio", { name: "Once a day" })).toBeChecked();
   await expect(dialog.getByRole("checkbox", { name: "Fade photos in" })).not.toBeChecked();
@@ -526,6 +545,7 @@ test("one photo a day, and no fade, when chosen; both are kept on this device", 
 
 test("a tap or key straight after Peek ends it, however busy the page is", async ({ page }) => {
   await page.goto("./");
+  await openMore(page);
   await page.getByRole("button", { name: "Background…" }).click();
   const dialog = page.locator("dialog.bgd");
   await dialog.locator('input[data-bg="upload"]').setInputFiles("public/backgrounds/animal-3.jpg");
@@ -548,10 +568,38 @@ test("a tap or key straight after Peek ends it, however busy the page is", async
 
   // Opened from the keyboard, the key that opened it doesn't end it.
   for (const key of ["Enter", "Space"]) {
-    await page.getByRole("button", { name: "Peek" }).press(key);
+    await openMore(page);
+    await page.getByRole("button", { name: "Peek at the photo" }).press(key);
     await expect(page.locator("#app")).toHaveCSS("opacity", "0");
     await expect(page.locator("html")).toHaveClass(/peek/);
     await page.keyboard.press("Escape");
     await expect(page.locator("html")).not.toHaveClass(/peek/);
   }
+});
+
+test("More opens in front of the page over a photo, stays open through a redraw, and closes on Escape or a tap elsewhere", async ({ page }) => {
+  await page.goto("./");
+  await addItem(page, "Scales");
+  await upload(page, "sky-1");
+  const dialog = page.getByRole("dialog", { name: "Background" });
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await settled(page);
+  const more = page.locator("details.more-menu");
+  await openMore(page);
+  await expectNoViolations(page);
+  // Every one of them can be tapped: nothing on the page is in front.
+  const hidden = await more.locator(".more-list :is(a, button)").evaluateAll((all) =>
+    all.filter((b) => b.getClientRects().length > 0).filter((b) => {
+      const r = b.getBoundingClientRect();
+      const at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return at !== null && !b.contains(at);
+    }).map((b) => b.textContent)
+  );
+  expect(hidden).toEqual([]);
+  await more.locator("summary").press("Escape");
+  await expect(more).not.toHaveAttribute("open");
+  await openMore(page);
+  await page.mouse.click(12, 400); // the page's own edge, clear of the menu
+  await expect(more).not.toHaveAttribute("open");
 });
