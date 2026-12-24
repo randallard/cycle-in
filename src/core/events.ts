@@ -154,6 +154,9 @@ export type CycleEvent = EventBase &
     | { kind: "share-declined"; itemId: string }
     /** Story S2 (ADR-0058): something someone else said about a shared item. */
     | { kind: "shared-received"; shared: SharedEvent }
+    /** Story J2 (ADR-0080): kept out of demo mode. The last one wins; a category's covers what's under it. */
+    | { kind: "item-private"; itemId: string; private: boolean }
+    | { kind: "category-private"; category: string; private: boolean }
   );
 
 /** Deterministic total order: primary `at` (ISO strings sort chronologically),

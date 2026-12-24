@@ -426,6 +426,9 @@ dialog.bgd {
   color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 0.75rem;
   padding: 1.25rem 1.5rem;
 }
+/* At its end, scrolling stops there: the page behind stays put. */
+dialog.bgd { overscroll-behavior: contain; }
+@media (pointer: coarse) { html:has(dialog.bgd[open]) { overflow: hidden; } }
 dialog.bgd::backdrop { background: rgb(0 0 0 / 0.55); }
 .bgd h2 { margin: 0; font-size: 1.15rem; }
 .bgd h3 { margin: 1.1rem 0 0.5rem; font-size: 0.95rem; }
@@ -457,15 +460,19 @@ dialog.bgd::backdrop { background: rgb(0 0 0 / 0.55); }
 .bgd-link input::placeholder { color: var(--ink-3); opacity: 1; }
 .bgd .status { margin-top: 0.75rem; }
 .bgd .status:empty { display: none; }
-.bgd-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); }
-.bgd-list li { display: grid; gap: 0.35rem; align-content: start; }
+.bgd-photos { scroll-margin-top: 4.5rem; }
+.bgd .qs-hint a { color: inherit; text-underline-offset: 2px; }
+.bgd-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0 0.75rem; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); }
+/* Subgrid, so each row of photos lines up its ticks and buttons, however long what's said is. */
+.bgd-list li { display: grid; grid-template-columns: minmax(0, 1fr); grid-row: span 4; grid-template-rows: subgrid; row-gap: 0.35rem; margin-bottom: 0.75rem; }
 .bgd-list img { width: 100%; aspect-ratio: 3 / 2; height: auto; object-fit: cover; border-radius: 0.4rem; border: 1px solid var(--line); }
 .bgd-list li.shown img { outline: 3px solid #1f62b8; outline-offset: 1px; }
-.bgd-what { font-size: 0.8rem; color: var(--ink-2); }
+.bgd-what { font-size: 0.8rem; color: var(--ink-2); overflow-wrap: anywhere; }
 .bgd-what b { display: block; color: var(--ink); font-weight: 600; }
 .bgd-what small { display: block; color: var(--overdue); }
-.bgd-acts { display: flex; gap: 0.4rem; }
-.bgd-acts .do { font-size: 0.78rem; padding: 0.35rem 0.6rem; }
+.bgd-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
+.bgd-list + *, .bgd p.qs-hint + .bgd-list { margin-top: 0.75rem; }
+.bgd-acts .do { font-size: 0.78rem; padding: 0.35rem 0.2rem; min-height: 2.25rem; }
 .bgd-edit { margin-top: 1rem; padding: 0.85rem; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--panel-2); }
 .bgd-edit h3 { margin-top: 0; }
 .bgd-pick { position: relative; display: block; margin: 0.75rem auto; padding: 0; border: 0; background: none; cursor: crosshair; line-height: 0; }
@@ -984,3 +991,36 @@ html[data-bg="frost"] .synced { background: color-mix(in srgb, var(--panel) var(
 .category .opened > p { margin: 0 0 0.9rem; color: var(--ink-2); }
 .category .opened > p:last-child { margin: 0.9rem 0 0; }
 .linkish { background: none; border: 0; padding: 0.35rem 0; font: inherit; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+
+/* Story J2: demo mode's bar, above the app on every page. The blue of whatever is switched on. */
+.demo-bar { position: relative; z-index: 1; background: #1f62b8; }
+.demo-bar a { display: flex; justify-content: center; align-items: center; gap: 0.9rem; min-height: 2.5rem; padding: 0.25rem 1.25rem; font-size: 0.875rem; color: #fff; text-decoration: none; }
+.demo-bar span { text-decoration: underline; text-underline-offset: 3px; }
+.demo-bar a:focus-visible { outline-color: #fff; outline-offset: -4px; }
+html.peek .demo-bar { visibility: hidden; }
+
+/* The Demo mode page. Each top-level category is a block, in columns where there's room. */
+.private .panel { padding: 1.25rem; margin-top: 0.75rem; }
+.private h2 { font-size: 1.15rem; }
+.private h3 { font-size: 1rem; margin: 1.75rem 0 0.4rem; }
+.private .panel p, .private .kept-list { max-width: 65ch; }
+.private .panel > p { margin: 0.4rem 0 0; }
+.private .kept-list { padding-left: 1.2rem; margin: 0; }
+.private .kept-list li { margin: 0.35rem 0; }
+.demo-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; margin: 1rem 0 0; }
+.demo-switch p { margin: 0; color: var(--ink-2); }
+.private button.do { min-height: 2.75rem; padding: 0.5rem 1.1rem; font-size: 0.95rem; }
+.private .demo-switch + h3 { padding-top: 1.25rem; border-top: 1px solid var(--line); margin-top: 1.25rem; }
+.marks, .marks ul { list-style: none; margin: 0; padding: 0; }
+.marks { columns: 2 21rem; column-gap: 2.5rem; }
+.marks .mark-group { break-inside: avoid; padding: 0.35rem 0 0.35rem 0.85rem; margin: 0.5rem 0; border-left: 3px solid var(--c); }
+.marks .cat { padding-left: calc(var(--depth) * 1.75rem); }
+.marks .cat > .mark .name { font-weight: 600; }
+.marks .cat > ul { padding-left: 1.75rem; }
+/* A tick for "private", here and under each photo: the whole row takes the tap. */
+.mark { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 0.6rem; min-height: 2.5rem; padding: 0.3rem 0; cursor: pointer; }
+.mark:has(:disabled) { cursor: default; }
+.mark input { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: #1f62b8; }
+.mark .name { overflow-wrap: anywhere; }
+.mark small { grid-column: 2; color: var(--ink-2); font-size: 0.85rem; }
+.bgd-list .mark { font-size: 0.875rem; }

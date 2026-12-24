@@ -59,7 +59,10 @@ export interface PostPhotoSource {
 
 export interface Backdrop {
   usePostPhotos(source: PostPhotoSource): void;
-  open(): void;
+  /** `toPhotos` starts at the photos already here, not at adding one. */
+  open(toPhotos?: boolean): void;
+  /** Story J2: how many photos there are, and how many are private. */
+  photoCount(): { all: number; private: number };
   peek(): void;
   /** Story M2: show another photo now. */
   next(): void;
@@ -97,6 +100,8 @@ const STYLE_HINT: Record<BackdropStyle, string> = {
   none: "No photo on this device.",
 };
 const NUDGE = 0.05;
+/** The shape of a photo in the dialog's list, as `.bgd-list img` in style.css. */
+const THUMB = { width: 3, height: 2 };
 const SHOWN_KEY = "cycle-in.backdrop-shown";
 /** This device's choices: when the photo changes by itself, and "off" when it shouldn't fade in. */
 const CHANGE_KEY = "cycle-in.backdrop-change";
@@ -140,7 +145,7 @@ function readStyle(): BackdropStyle {
 }
 
 /** Story M6: returns at once, so the board never waits for the photos; they load behind it. */
-export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
+export function startBackdrop(opening: Promise<PhotoStore>, demo = false): Backdrop {
   const html = document.documentElement;
   const store: PhotoStore = {
     all: async () => (await opening).all(),
@@ -148,6 +153,8 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
     remove: async (id) => (await opening).remove(id),
   };
   let photos: StoredPhoto[] = [];
+  /** Story J2 (ADR-0080): the photos that may show. In demo mode, not the private ones. */
+  const showable = (): StoredPhoto[] => (demo ? photos.filter((p) => p.private !== true) : photos);
   let loaded = false;
   let style = readStyle();
   /** Whether this device has ever chosen a style (M4's question offers all three if not). */
@@ -173,16 +180,16 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
     if (!loaded) return;
     try {
       if (shown === undefined) localStorage.removeItem(SHOWN_KEY);
-      else localStorage.setItem(SHOWN_KEY, JSON.stringify({ id: shown, day: shownDay, ...(photos.length > 1 ? { many: true } : {}) }));
+      else localStorage.setItem(SHOWN_KEY, JSON.stringify({ id: shown, day: shownDay, ...(showable().length > 1 ? { many: true } : {}) }));
     } catch {
       /* private mode: it holds until the page closes */
     }
   }
   /** Any photo but the one shown last. */
   function another(): void {
-    show(nextPhoto(photos.map((p) => p.id), shown, Math.random()));
+    show(nextPhoto(showable().map((p) => p.id), shown, Math.random()));
   }
-  const current = (): StoredPhoto | undefined => photos.find((p) => p.id === shown);
+  const current = (): StoredPhoto | undefined => showable().find((p) => p.id === shown);
   const last = parseShown(read(SHOWN_KEY) ?? null);
 
   const srcOf = (p: StoredPhoto): string => {
@@ -276,7 +283,7 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
       return;
     }
     html.dataset.bg = style;
-    if (photos.length > 1) html.dataset.bgMany = "";
+    if (showable().length > 1) html.dataset.bgMany = "";
     else delete html.dataset.bgMany;
     const src = srcOf(p);
     if (slide?.src === src) {
@@ -302,7 +309,7 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
   // A new day while the app is open brings a new photo (M2). Checked each minute, and on coming
   // back to the tab, since a phone may have slept through the change.
   function checkDay(): void {
-    if (dayKey(new Date()) !== shownDay && photos.length > 0) {
+    if (dayKey(new Date()) !== shownDay && showable().length > 0) {
       another();
       apply();
       if (dialog.open) render();
@@ -466,6 +473,7 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
         ...(p.link !== undefined ? { link: p.link } : {}),
         ...(p.credit !== undefined ? { credit: p.credit } : {}),
         ...(p.blob !== undefined ? { jpeg: await blobToBase64(p.blob) } : {}),
+        ...(p.private === true ? { private: true as const } : {}),
       });
     }
     const postRecords: PostPhotoRecord[] = [];
@@ -514,7 +522,7 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
     for (const r of m.add) {
       let p: StoredPhoto;
       try {
-        const base = { id: r.id, addedAt: r.addedAt || new Date().toISOString(), subject: r.subject, ...(r.credit !== undefined ? { credit: r.credit } : {}) };
+        const base = { id: r.id, addedAt: r.addedAt || new Date().toISOString(), subject: r.subject, ...(r.credit !== undefined ? { credit: r.credit } : {}), ...(r.private === true ? { private: true as const } : {}) };
         if (r.jpeg !== undefined) {
           const pic = await readPhoto(base64ToBlob(r.jpeg));
           p = { ...base, blob: pic.blob, width: pic.width, height: pic.height, tone: pic.tone, ...(r.link !== undefined ? { link: r.link } : {}) };
@@ -550,7 +558,7 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
       backedUp = inFile;
       write(BACKED_UP_KEY, inFile);
     }
-    if (shown === undefined || !photos.some((p) => p.id === shown)) another();
+    if (shown === undefined || !showable().some((p) => p.id === shown)) another();
     apply();
     const parts = [
       got > 0 ? `Added ${plural(got, "photo", "photos")}.` : gotPosts > 0 ? "" : "No new photos.",
@@ -565,15 +573,19 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
 
   function render(): void {
     const editing = ds.editing !== undefined ? photos.find((p) => p.id === ds.editing) : undefined;
-    const list = [...photos]
+    const mine = showable();
+    const list = [...mine]
       .sort((a, b) => (a.addedAt < b.addedAt ? 1 : -1))
       .map((p) => {
         const linkOnly = p.blob === undefined;
+        // Cropped around its subject, as it is behind the app.
+        const at = coverPosition(p.subject, p, THUMB);
         return `
           <li${shown === p.id ? ` class="shown"` : ""}>
-            <img src="${esc(srcOf(p))}" alt="" />
+            <img src="${esc(srcOf(p))}" alt="" style="object-position:${at.x.toFixed(2)}% ${at.y.toFixed(2)}%" />
             <span class="bgd-what">${shown === p.id ? `<b>Showing now</b>` : ""}<span>${esc(describe(p, true))}</span>
               ${linkOnly ? `<small>Shown from its link, so it may stop working. To keep it, save it and upload it.</small>` : ""}</span>
+            ${demo ? "" : `<label class="mark"><input type="checkbox" data-bg="private" data-id="${esc(p.id)}"${p.private === true ? " checked" : ""} aria-label="Private: the photo ${esc(describe(p))}" /><span class="name">Private</span></label>`}
             <span class="bgd-acts">
               <button type="button" class="do" data-bg="edit" data-id="${esc(p.id)}" aria-label="Set the subject of the photo ${esc(describe(p))}">Subject…</button>
               <button type="button" class="do" data-bg="remove" data-id="${esc(p.id)}" aria-label="Remove the photo ${esc(describe(p))}">Remove</button>
@@ -606,7 +618,7 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
         </form>
       </section>
       <p class="status${msg?.error === true ? " error" : ""}" role="status">${esc(msg?.text ?? "")}</p>
-      ${photos.length > 0 ? `<h3>Your photos <small>(${String(photos.length)} of ${String(MAX_PHOTOS)})</small></h3><ul class="bgd-list">${list}</ul>` : ""}
+      ${mine.length > 0 ? `<h3 class="bgd-photos">Your photos <small>(${String(mine.length)} of ${String(MAX_PHOTOS)})</small></h3>${demo ? "" : `<p class="qs-hint">Private photos don't show in <a href="#private" data-bg="to-demo">demo mode</a>.</p>`}<ul class="bgd-list">${list}</ul>` : ""}
       ${askHtml()}
       <section aria-labelledby="bgd-device-title" class="bgd-device">
         <h3 id="bgd-device-title">On this device</h3>
@@ -713,6 +725,19 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
     if (dialog.open) dialog.querySelector<HTMLElement>('[data-bg="pick"]')?.focus();
   }
 
+  /** Story J2: keep a photo out of demo mode, or let it back in. */
+  async function togglePrivate(id: string): Promise<void> {
+    const p = photos.find((x) => x.id === id);
+    if (p === undefined) return;
+    const { private: was, ...rest } = p;
+    const next: StoredPhoto = was === true ? rest : { ...rest, private: true };
+    await store.put(next);
+    photos = photos.map((x) => (x.id === id ? next : x));
+    render();
+    ofPosts?.backupChanged();
+    dialog.querySelector<HTMLElement>(`[data-bg="private"][data-id="${CSS.escape(id)}"]`)?.focus();
+  }
+
   /** The arrow keys' nudge to a subject, or undefined for any other key. */
   function nudged(s: Subject, key: string): Subject | undefined {
     const d: Record<string, [number, number]> = {
@@ -760,6 +785,12 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
           step({ type: "edit", id });
           dialog.querySelector<HTMLElement>('[data-bg="pick"]')?.focus();
         }
+        return;
+      case "private":
+        if (id !== undefined) void togglePrivate(id);
+        return;
+      case "to-demo":
+        dialog.close();
         return;
       case "remove":
         if (id !== undefined) {
@@ -854,7 +885,7 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
   const ready: Promise<void> = store.all().then((all) => {
     photos = [...all];
     loaded = true;
-    show(photoOnOpen(photos.map((p) => p.id), last, dayKey(new Date()), change, Math.random()));
+    show(photoOnOpen(showable().map((p) => p.id), last, dayKey(new Date()), change, Math.random()));
     apply();
     if (dialog.open) render();
     ofPosts?.backupChanged();
@@ -868,9 +899,11 @@ export function startBackdrop(opening: Promise<PhotoStore>): Backdrop {
     usePostPhotos: (source) => {
       ofPosts = source;
     },
-    open: () => {
+    open: (toPhotos) => {
       openDialog();
+      if (toPhotos === true) dialog.querySelector(".bgd-photos")?.scrollIntoView({ block: "start" });
     },
+    photoCount: () => ({ all: photos.length, private: photos.filter((p) => p.private === true).length }),
     peek,
     next: () => {
       if (!loaded) return;

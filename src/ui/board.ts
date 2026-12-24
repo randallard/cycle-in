@@ -46,6 +46,7 @@ export function boardTopHtml(o: TopOpts, dayBar: string): string {
                 <button data-action="peek" class="peek-btn">Peek at the photo</button>
                 <button data-action="next-photo" class="next-photo-btn">Next photo</button>
                 <button data-action="import-video">Import video…</button>
+                <a href="#private">Demo mode</a>
                 <button data-action="backup-now">Back up</button>
                 <button data-action="import">Import backup…</button>
               </div>

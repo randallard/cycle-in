@@ -25,6 +25,9 @@ import { DEVICE_STEPS, JOIN_STEPS, POST_STEPS, QUICK_STARTS, SHARE_STEPS, SITE_S
 import { FIRST_SLOT, MAX_AUTHOR, cleanAuthor, inviteMessage, joinFrom, newSlot, parseOwner, parseSite, pagesUrl, postUrl, repoUrl, sameSite, siteOfPost, type Site, type SiteEntry } from "../core/site";
 import { guideHtml, whatNextHtml, type WhatNextPlace } from "./whatnext";
 import { keptHtml } from "./kept";
+import { categoriesEver, demoEvents, privacyOf } from "../core/demo";
+import { demoHiddenHtml, demoOnHtml, privateHtml } from "./demo";
+import { setDemo } from "../shell/demo";
 import { MAX_HOWTO, cleanHowto } from "../core/howto";
 import { handOverHtml, handedHtml } from "./handover";
 import { handoverMessage, isHandover, listFrom, listOf } from "../core/handover";
@@ -321,12 +324,27 @@ export async function startApp(
   root: HTMLElement,
   backdrop?: Backdrop,
   /** Story W13: where the photos of the post being written are kept. */
-  postPhotos?: Promise<PostPhotoStore | undefined>
+  postPhotos?: Promise<PostPhotoStore | undefined>,
+  /** Story J2 (ADR-0081): this device is in demo mode. */
+  demo = false
 ): Promise<void> {
+  // Demo mode has an unfinished post and quick start of its own: the real ones may be about something
+  // private, so they're neither shown nor written over.
+  const postDraftKey = demo ? "cycle-in.demo-post-draft" : POST_DRAFT_KEY;
+  const guideKey = demo ? "cycle-in.demo-guide" : GUIDE_KEY;
   /** Story W15 (ADR-0053): set only on the copy left at an old address. */
   const movedTo = movedAddress(document.querySelector('meta[name="cycle-in-moved"]')?.getAttribute("content"));
   const events: CycleEvent[] = [...(await store.all())];
-  let state: State = reduce(events);
+  /** All of the log, and what's shown of it: the same, except in demo mode. What's drawn comes from
+   * `seen` and `state`; backups, syncing and tidying up read `events` and `full`. */
+  let full: State = reduce(events);
+  let seen: readonly CycleEvent[] = demo ? demoEvents(events, full) : events;
+  let state: State = demo ? reduce(seen) : full;
+  function refold(): void {
+    full = reduce(events);
+    seen = demo ? demoEvents(events, full) : events;
+    state = demo ? reduce(seen) : full;
+  }
   const ui: UiState = {
     addOpen: false,
     status: "",
@@ -381,7 +399,7 @@ export async function startApp(
       events.push(e);
       written.push(e);
     }
-    state = reduce(events);
+    refold();
     await followShares();
     render();
     syncIfChanged();
@@ -391,19 +409,20 @@ export async function startApp(
   /** Story S3 (ADR-0060): whatever just put an item in a shared category, share it; and add what joined a
    * category of theirs. Here, so no way of adding, moving or renaming can miss it. */
   async function followShares(): Promise<void> {
-    const next = shareFollowUps(state);
+    const next = shareFollowUps(full);
     if (next.length === 0) return;
     for (const input of next) {
       const e = mkEvent(input);
       await store.append(e);
       events.push(e);
     }
-    state = reduce(events);
+    refold();
     const names = next.flatMap((x) => (x.kind === "item-shared" && x.group !== undefined ? [x.name] : []));
-    if (names.length > 0) ui.sharedToo = names;
+    if (names.length > 0 && !demo) ui.sharedToo = names;
   }
 
-  /** Story S2: this device's key to the private repo, if it has one and may keep one. */
+  /** Story S2: this device's key to the private repo, if it has one and may keep one. In demo mode
+   * `state.sharing` is left out, so nothing syncs until it's off. */
   function shareKey(): string | undefined {
     const repo = state.sharing?.repo;
     return repo !== undefined && movedTo === undefined && !sameAddress(location.href, repo) ? keyFor(siteKeys, repo) : undefined;
@@ -463,7 +482,7 @@ export async function startApp(
             await store.append(e);
             events.push(e);
           }
-          state = reduce(events);
+          refold();
           await followShares();
         },
         () => (text = sharedFile())
@@ -499,7 +518,7 @@ export async function startApp(
   function recordOpened(itemId: string, now: Date): void {
     const item = state.items[itemId];
     if (item === undefined || item.archived || opening.has(itemId)) return;
-    if (visitedToday(deriveVisits(events).get(itemId), now)) return;
+    if (visitedToday(deriveVisits(seen).get(itemId), now)) return;
     opening.add(itemId);
     void dispatch({ kind: "item-started", itemId, via: "opened" }).finally(() => opening.delete(itemId));
   }
@@ -620,7 +639,13 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
 
   function focusCategory(): string | undefined {
     const m = /^#focus\/(.+)$/.exec(location.hash);
-    return m ? decodeURIComponent(m[1] ?? "") : undefined;
+    const name = m ? decodeURIComponent(m[1] ?? "") : undefined;
+    // Story J2: an address from before demo mode, or typed in it, mustn't show a private name.
+    if (demo && name !== undefined && privacyOf(events, full).hidesCategory(name)) {
+      history.replaceState(null, "", location.pathname);
+      return undefined;
+    }
+    return name;
   }
 
   function itemRoute(): string | undefined {
@@ -902,7 +927,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
   function focusHistory(cat: string, cats: readonly string[], now: Date): string {
     const within = withUnder(state.categories, cat);
     const posts = state.posts.filter((p) => p.itemId === undefined && p.category !== undefined && within.has(currentName(state.categories, p.category)));
-    const model = histWith(historyModel(state, cats, "year", "all", now, 1, deriveVisits(events), ui.histAll === true, ui.histKind, itemHistory(events, state), within));
+    const model = histWith(historyModel(state, cats, "year", "all", now, 1, deriveVisits(seen), ui.histAll === true, ui.histKind, itemHistory(seen, state), within));
     model.of = cat;
     const saved = state.savedPosts.filter((p) => p.itemId === undefined && p.category !== undefined && within.has(currentName(state.categories, p.category)));
     return `${fromSaved() ? publishPanel() : ""}${savedHtml(saved)}${entriesHtml(model)}${postsHtml(posts, postSite, state.sites.length > 1)}`;
@@ -1086,7 +1111,18 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
       renderHistory(now);
       return;
     }
+    if (location.hash === "#private") {
+      histModel = undefined;
+      const date = now.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+      root.innerHTML = demo ? demoOnHtml(date, statusHtml()) : privateHtml(date, statusHtml(), state, categoriesEver(events, full), privacyOf(events, full), backdrop?.photoCount() ?? { all: 0, private: 0 });
+      return;
+    }
     if (location.hash === "#sharing") {
+      if (demo) {
+        histModel = undefined;
+        root.innerHTML = demoHiddenHtml(now.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }), statusHtml());
+        return;
+      }
       renderSharing(now);
       return;
     }
@@ -1137,6 +1173,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
         }
         <footer class="page">
           <a href="#kept">Where your things are kept</a>
+          <a href="#private">Demo mode</a>
         </footer>
       </div>`;
 
@@ -1156,10 +1193,10 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
   function saveGuide(): void {
     const g = ui.guide;
     if (g === undefined) {
-      dropKey(GUIDE_KEY);
+      dropKey(guideKey);
       return;
     }
-    writeKey(GUIDE_KEY, JSON.stringify({ ...g, error: undefined, note: undefined }));
+    writeKey(guideKey, JSON.stringify({ ...g, error: undefined, note: undefined }));
   }
 
   /** Story W18 (ADR-0057): Join a shared site, with the site from a partner's link. One that's
@@ -1508,7 +1545,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
     if (entries.length === 0) {
       return `<p class="empty">Nothing logged against this yet.</p>`;
     }
-    const visits = deriveVisits(events).get(item.id) ?? [];
+    const visits = deriveVisits(seen).get(item.id) ?? [];
     const row = (l: LogEntryState): string => {
       const amount = entryAmount(l);
       const what = `<span class="what">${checkinHtml(checkinShows(l, visits))}</span>`;
@@ -1608,7 +1645,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
   function histEditForm(row: string): string {
     const entry = state.logEntries.find((l) => l.id === row);
     if (entry !== undefined) return editEntryForm(entry);
-    const done = itemHistory(events, state).find((r) => r.eventId === row);
+    const done = itemHistory(seen, state).find((r) => r.eventId === row);
     if (done === undefined || done.change.kind !== "done") return "";
     const entryId = done.change.entryId;
     const own = entryId !== undefined ? state.logEntries.find((l) => l.id === entryId) : undefined;
@@ -1778,7 +1815,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
         </section>
         <details class="panel item-visits">
           <summary><h2>Visits</h2> <span class="sub">when you opened, started or finished it</span></summary>
-          ${visitList(deriveVisits(events).get(item.id) ?? [])}
+          ${visitList(deriveVisits(seen).get(item.id) ?? [])}
         </details>
       </div>`;
   }
@@ -2068,7 +2105,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
   function forgetPublish(): void {
     if (!postKept) return;
     postKept = false;
-    dropKey(POST_DRAFT_KEY);
+    dropKey(postDraftKey);
     history.scrollRestoration = "auto";
   }
 
@@ -2086,15 +2123,15 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
   }
   /** Those of a post being let go of, unless a saved post has them. */
   function unsavedPhotos(ids: readonly string[]): string[] {
-    const saved = new Set(state.savedPosts.flatMap((x) => x.photos.map((ph) => ph.id)));
+    const saved = new Set(full.savedPosts.flatMap((x) => x.photos.map((ph) => ph.id)));
     return ids.filter((id) => !saved.has(id));
   }
   /** Story W10: let go of photos whose posts were published or deleted here or on another device, but
    * not those of a post being written, in this tab or another. Photos of posts this device doesn't
    * know yet stay: the photos file may be imported before the log. */
   function tidyPostPhotos(): void {
-    const inUse = new Set([...(ui.publish?.photos ?? []), ...(parseDraft(readKey(POST_DRAFT_KEY))?.photos ?? [])].map((x) => x.id));
-    removePostPhotos(state.droppedPostPhotos.filter((id) => photosHere.has(id) && !inUse.has(id)));
+    const inUse = new Set([...(ui.publish?.photos ?? []), ...(parseDraft(readKey(postDraftKey))?.photos ?? [])].map((x) => x.id));
+    removePostPhotos(full.droppedPostPhotos.filter((id) => photosHere.has(id) && !inUse.has(id)));
   }
 
   /** A post's photos from this device; one that isn't here comes back without its picture. */
@@ -2215,7 +2252,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
     postKept = true;
     const v = p.stage === "preview" ? p.preview : undefined;
     writeKey(
-      POST_DRAFT_KEY,
+      postDraftKey,
       serializeDraft({
         ...(p.postId !== undefined ? { postId: p.postId } : {}),
         ...(p.itemId !== undefined ? { itemId: p.itemId } : {}),
@@ -2233,7 +2270,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
 
   /** Story W13: after a reload, the post that was being written, with its photos and its preview. */
   async function restorePublish(): Promise<void> {
-    const d = parseDraft(readKey(POST_DRAFT_KEY));
+    const d = parseDraft(readKey(postDraftKey));
     const photos = await postPhotos?.catch(() => undefined);
     for (const id of (await photos?.ids().catch(() => [])) ?? []) photosHere.add(id);
     tidyPostPhotos();
@@ -2369,7 +2406,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
 
   function renderHistory(now: Date): void {
     const cats = categoriesOf(state);
-    const model = histWith(historyModel(state, cats, ui.histPeriod, ui.histFocus, now, 1, deriveVisits(events), ui.histAll === true, ui.histKind, itemHistory(events, state)));
+    const model = histWith(historyModel(state, cats, ui.histPeriod, ui.histFocus, now, 1, deriveVisits(seen), ui.histAll === true, ui.histKind, itemHistory(seen, state)));
     histModel = model;
     const dateStr = now.toLocaleDateString(undefined, {
       weekday: "short",
@@ -2391,8 +2428,9 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
         ${historyHtml(model)}
         ${state.sharedCheckins.length > 0 ? `<section class="panel" aria-labelledby="hist-others"><header><h2 id="hist-others">done by others</h2><span class="sub">on items you share; not in your totals</span></header>${othersHtml(state.sharedCheckins, now, (id) => state.items[id]?.name ?? "")}</section>` : ""}
         <footer class="page">
-          <span>${String(events.length)} events in the log</span>
+          <span>${String(seen.length)} events in the log</span>
           <a href="#kept">Where your things are kept</a>
+          <a href="#private">Demo mode</a>
           <span>same event log as the board — an entry's category is what balance weighs; tags are extra lenses</span>
         </footer>
       </div>`;
@@ -2443,7 +2481,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
         await store.append(imp);
         events.push(imp);
       }
-      state = reduce(events);
+      refold();
     })();
   }
 
@@ -2657,7 +2695,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
         events.push(e);
         added++;
       }
-      state = reduce(events);
+      refold();
       if (wasEmpty && backup === undefined && added > 0) {
         // Story W15: everything here just came from a backup, so there's nothing to ask about yet.
         backupPending = { notNow: dayKey(new Date()), restored: changeCount(events) };
@@ -2733,7 +2771,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
     if (action === "open-background" || action === "peek" || action === "next-photo") {
       if (action === "peek") backdrop?.peek();
       else if (action === "next-photo") backdrop?.next();
-      else backdrop?.open();
+      else backdrop?.open(target.dataset["to"] === "photos");
       return;
     }
     const itemId = target.dataset["item"];
@@ -2848,7 +2886,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
         render();
         break;
       case "remove-done": {
-        const row = itemHistory(events, state).find((r) => r.eventId === target.dataset["event"]);
+        const row = itemHistory(seen, state).find((r) => r.eventId === target.dataset["event"]);
         delete ui.removeDoneAsk;
         delete ui.histEdit;
         if (row === undefined || row.change.kind !== "done") {
@@ -2887,7 +2925,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
         // otherwise it logs the default minutes, unless some are logged already today.
         const it = itemId !== undefined ? state.items[itemId] : undefined;
         if (it === undefined) break;
-        const since = sinceStartMinutes(events, it.id, now, DEFAULT_CONFIG.sinceStartCapMinutes);
+        const since = sinceStartMinutes(seen, it.id, now, DEFAULT_CONFIG.sinceStartCapMinutes);
         const minutes = plainDoneMinutes(state.logEntries, it.id, dayKey(now), DEFAULT_CONFIG.doneMinutes, since);
         const already = minutesLogged(state.logEntries, it.id, dayKey(now));
         markDone(
@@ -3136,6 +3174,30 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
         closeForms();
         render();
         break;
+      case "demo-on":
+      case "demo-off": {
+        if (setDemo(action === "demo-on")) {
+          // Loaded again, so nothing said or open from before is left on the screen or in memory.
+          history.replaceState(null, "", location.pathname);
+          location.reload();
+        } else say("This browser won't keep settings, so demo mode can't be changed here.", true);
+        break;
+      }
+      case "mark-item":
+      case "mark-category": {
+        if (demo || !(target instanceof HTMLInputElement)) break;
+        const on = target.checked;
+        const id = target.dataset["item"];
+        const cat = target.dataset["cat"];
+        const name = cat ?? (id !== undefined ? state.items[id]?.name : undefined);
+        if (name === undefined) break;
+        ui.status = on ? `${name} is private now` : `${name} isn't private any more, so demo mode shows it`;
+        ui.statusError = false;
+        void dispatch(cat !== undefined ? { kind: "category-private", category: cat, private: on } : { kind: "item-private", itemId: id ?? "", private: on }).then(() => {
+          [...root.querySelectorAll<HTMLElement>(".mark input")].find((b) => b.dataset["cat"] === cat && b.dataset["item"] === id)?.focus();
+        });
+        break;
+      }
       case "backup-now":
         if (backup === undefined) {
           ui.backupPlanOpen = true;
@@ -4376,9 +4438,9 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
 
   // Story W10 (ADR-0051): saved posts' photos go in the photos backup, which the backdrop writes.
   backdrop?.usePostPhotos({
-    ids: () => [...new Set(state.savedPosts.flatMap((p) => p.photos.map((ph) => ph.id)))].filter((id) => photosHere.has(id)),
+    ids: () => [...new Set(full.savedPosts.flatMap((p) => p.photos.map((ph) => ph.id)))].filter((id) => photosHere.has(id)),
     get: async (id) => (await postPhotos)?.get(id),
-    wants: (id) => !photosHere.has(id) && !state.droppedPostPhotos.includes(id),
+    wants: (id) => !photosHere.has(id) && !full.droppedPostPhotos.includes(id),
     add: async (id, blob) => {
       await putPostPhoto(id, blob);
       const ph = ui.publish?.photos.find((x) => x.id === id);
@@ -4389,7 +4451,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
     },
     added: render,
     backupChanged: () => {
-      if (movedTo !== undefined) render();
+      if (movedTo !== undefined || (location.hash === "#private" && !demo)) render();
     },
   });
   // Story S2: hear what others did on opening, on coming back to it, and once there's a connection.
@@ -4400,15 +4462,15 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
   await restorePublish();
   void syncNow();
   // Story W18: a quick start left open picks up on the same step.
-  const kept = parseGuide(readKey(GUIDE_KEY));
+  const kept = parseGuide(readKey(guideKey));
   if (kept !== undefined && ui.guide === undefined) ui.guide = { ...kept, error: "" };
   // Story W18 (ADR-0057): a partner's link names the site to join; it's taken off the address.
   // Story S2: someone's link to share items; kept until it's set up, and taken off the address.
   const share = shareFrom(location.search);
   if (share !== undefined) {
-    const now = state.sharing?.repo;
+    const now = full.sharing?.repo;
     if (now === undefined) writeKey(JOINING_KEY, `${share.owner}/${share.repo}`);
-    else if (!sameSite(now, share)) {
+    else if (!demo && !sameSite(now, share)) {
       ui.status = `You already share through ${repoName(now)}. To use ${repoName(share)}, stop using that one first, then open the link again.`;
       ui.statusError = true;
     }

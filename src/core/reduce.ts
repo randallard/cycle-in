@@ -307,6 +307,9 @@ export function reduce(events: readonly CycleEvent[]): State {
       case "category-unshared":
       case "group-joined":
         break; // folded together below (ADR-0059)
+      case "item-private":
+      case "category-private":
+        break; // read by privacyOf (ADR-0080)
       case "site-set": {
         const repo: unknown = e.repo;
         siteSets.push({ repo, author: e.author, slot: e.slot });

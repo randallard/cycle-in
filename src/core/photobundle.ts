@@ -27,6 +27,8 @@ export interface PhotoRecord {
   readonly link?: string;
   readonly credit?: Credit;
   readonly jpeg?: string;
+  /** Story J2 (ADR-0080). Ignored by copies older than it. */
+  readonly private?: true;
 }
 
 /** Story W10 (ADR-0051): a saved post's photo, by the id the post knows it by. Apart from the
@@ -126,6 +128,7 @@ export function recordOf(v: unknown): PhotoRecord | undefined {
     ...(link !== undefined ? { link } : {}),
     ...(credit !== undefined ? { credit } : {}),
     ...(jpeg !== undefined ? { jpeg } : {}),
+    ...(Reflect.get(v, "private") === true ? { private: true as const } : {}),
   };
 }
 
@@ -198,10 +201,10 @@ export function mergePhotos<T extends { readonly id: string }>(here: readonly st
   return { add, already, over };
 }
 
-/** What a set of photos looks like, for "changed since the last backup": which photos, and where
- * each one's subject is. Derived, never stored as a flag that could drift. */
-export function photosFingerprint(photos: readonly { readonly id: string; readonly subject: Subject }[], postPhotoIds: readonly string[] = []): string {
-  return [...photos.map((p) => `${p.id}@${p.subject.x.toFixed(3)},${p.subject.y.toFixed(3)}`), ...postPhotoIds.map((id) => `post:${id}`)]
+/** What a set of photos looks like, for "changed since the last backup": which photos, where each
+ * one's subject is, and which are private. Derived, never stored as a flag that could drift. */
+export function photosFingerprint(photos: readonly { readonly id: string; readonly subject: Subject; readonly private?: true }[], postPhotoIds: readonly string[] = []): string {
+  return [...photos.map((p) => `${p.id}@${p.subject.x.toFixed(3)},${p.subject.y.toFixed(3)}${p.private === true ? ",private" : ""}`), ...postPhotoIds.map((id) => `post:${id}`)]
     .sort()
     .join("|");
 }
