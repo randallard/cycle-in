@@ -1,7 +1,7 @@
 # 2026-12-13 (30): M2, a new photo on each open and each day
 
 Story [M2](../stories.md), on `m-what-moves-me`, after M1 (`159ef2f`). Numbered 30 because the
-court laptop's session holds 2026-12-13-18 to -29 for Epic T today; Epic M takes -30 to -39.
+other session holds 2026-12-13-18 to -29 for Epic T today; Epic M takes -30 to -39.
 
 **What it does.** A photo is chosen when the app opens, never the one shown last, when there's
 another. It stays while moving around inside the app (board, History, an item's page), since only a

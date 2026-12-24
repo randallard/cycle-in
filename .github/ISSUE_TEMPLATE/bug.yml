@@ -1,0 +1,23 @@
+name: Something's wrong or confusing
+description: It broke, or you got stuck.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Please don't attach a backup file, and check screenshots for anything private.
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you got instead.
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: What were you using?
+      placeholder: Chrome on an Android phone
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?

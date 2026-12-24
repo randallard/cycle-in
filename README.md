@@ -51,6 +51,8 @@ The list items are called **time-options**. Most of this is built; what isn't sa
   backups in Gmail, Outlook or iCloud. *(built)*
 - **A photo behind the app:** your own, an example, or one found on Openverse, frosted so text
   stays readable, a different one each day. *(built)*
+- **Private things and demo mode:** mark items, categories and background photos private, and demo mode
+  leaves them out everywhere, for showing someone cycle-in or streaming it. It hides; it doesn't lock. *(built)*
 - **Fix and undo:** a logged entry can be corrected or removed, and the last Done undone. *(built)*
 - **Your public site:** a site of your own on GitHub Pages, from the
   [cycle-in-site-starter](https://github.com/rk-cycle-in/cycle-in-site-starter) template, its
@@ -84,6 +86,11 @@ research ends in decisions with skills and tasks to bring back here.
 cycle-in, your [public site](https://github.com/rk-cycle-in/cycle-in-site) and research sites fit
 together, and the path between them. research-kit is new and still being verified:
 [issues and pull requests are welcome](https://github.com/randallard/research-kit/blob/main/CONTRIBUTING.md).
+
+## Join in
+
+Ideas, bug reports and pull requests are welcome: [`CONTRIBUTING.md`](CONTRIBUTING.md) says how, and how
+decisions get made. Found a security problem? [Report it privately](SECURITY.md).
 
 ## Fork it
 
@@ -123,6 +130,7 @@ allowed. See [`docs/adr/0002-npm-supply-chain-discipline.md`](docs/adr/0002-npm-
 
 - [`docs/SETUP.md`](docs/SETUP.md) — set up, run, and deploy your own copy (start here).
 - [`docs/PROGRESS.md`](docs/PROGRESS.md) — current status, immediate next steps, open questions.
+- [`docs/GOING-LIVE.md`](docs/GOING-LIVE.md) — what to do before streaming, Discord and an announcement.
 - [`docs/adr/`](docs/adr/README.md) — Architecture Decision Records (the *why*).
 - [`docs/journal/`](docs/journal/README.md) — dated narrative worklog.
 - [`docs/reviews/`](docs/reviews/README.md) — monthly stance-review records.

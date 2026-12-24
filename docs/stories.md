@@ -1532,7 +1532,7 @@ anything.*
   too: until then the account's other sites can read cycle-in's storage.
 - **Quick starts:** none, since it's hidden.
 
-### J2. Mark things private, for a demo mode and for imports: Proposed 2026-12-19, an idea to think through
+### J2. Mark things private, for a demo mode and for imports: demo mode Built 2026-12-24, passed by Ryan; imports still Proposed ([ADR-0080](adr/0080-whats-private-is-marked-in-the-log-and-covers-what-goes-with-it.md), [ADR-0081](adr/0081-demo-mode-filters-the-log-before-anything-reads-it.md), both Accepted)
 *As Ryan, I want to mark what's private, so I can show someone cycle-in, or bring my log to another
 device, without it.*
 - Ryan, 2026-12-19: *"a private setting for items / categories photos and backgrounds so a demo mode
@@ -1558,6 +1558,42 @@ device, without it.*
 - **Related:** J1 is for things that are always locked away; this is for ordinary things hidden some of
   the time. Marking hides, and doesn't encrypt.
 - **Quick starts:** O10 (another device) would mention the import choice.
+
+## Epic G: let people in
+Ryan, 2026-12-24: *"I think we're ready to start streaming sessions and creating a community for
+contemplation and review"*, on Twitch, published to YouTube, with a Discord server for discussion. This
+brings D6's Discord group forward; its index of shared efforts still waits for D1–D3.
+
+**Nothing is decided on Discord or on a stream.** Talk there is hard to find later, so an idea worth
+keeping becomes a GitHub Discussion, then a story or a Proposed ADR, open for comments about a week,
+then Ryan decides.
+
+**Everything to do before going live is in one list: [GOING-LIVE.md](GOING-LIVE.md).**
+
+### G1. Ready for company: started 2026-12-24; what's left is in [the go-live list](GOING-LIVE.md)
+*As someone who finds cycle-in, I want to know how to help, and what's expected of me.*
+- Contributing guide, security policy, issue forms and a pull request template (done).
+- A code of conduct, once cycle-in has a contact address.
+- **On GitHub (Ryan):** private vulnerability reporting, Discussions, and topics on the repo.
+- Demo mode (J2), so Ryan's own cycle-in can be on a stream.
+
+### G2. Rehearse, then a soft launch: Proposed 2026-12-24
+- One unlisted recording, watched back for anything private.
+- Discord opens to a few people Ryan knows: rules, announcements, general, help, ideas. Moderators need
+  two-factor sign-in, and there's a second person to take a report about Ryan.
+- Weekly streams for four weeks, building one week and discussing the next. Recorded on Ryan's own
+  machine, since Twitch deletes past streams, then edited for YouTube with links to the story or ADR.
+- Anyone joining by voice is told first that it's recorded and published.
+- Sharing (S2) isn't promoted until a partner's own key has worked.
+
+### G3. Open up: Proposed 2026-12-24, after G2 and W9
+- The splash page (W9), a few issues labelled *good first issue*, then an announcement.
+
+### G4. Releases: Proposed 2026-12-24
+- Every merge still deploys. Every couple of weeks, a `v0.x` tag and a GitHub release say what changed
+  in a few plain lines, so a fork can choose where to update to.
+- **`v1.0.0`** when a few strangers have got through the QuickStart unaided, and sharing has worked for
+  a second pair of people.
 
 ## Epic S: shared with someone else
 

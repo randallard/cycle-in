@@ -3,7 +3,7 @@
 Ryan: *"go through the stories with the design skill and chrome, making sure, one by one, that each is designed
 well and looks good - I'm thinking of add item - that's not great - and the quick start isn't clear about skill and
 task and category what's being entered"*. Two sessions share it: this one has Add item and the QuickStart, and
-waed-7561 has History and the item's page.
+the other has History and the item's page.
 
 ## What was wrong with Add item
 

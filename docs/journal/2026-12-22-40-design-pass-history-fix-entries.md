@@ -1,11 +1,11 @@
 # 2026-12-22 (40): design pass on History; Fix entries
 
 Ryan asked two sessions to go through the stories one at a time with the design skill, making each easy to
-get right and good to look at. The split (agreed with the tenx session): waed-7561 takes History and fixing
+get right and good to look at. The split (agreed with the other session): this one takes History and fixing
 an entry (C3, C5, T2, T4, T5, T7, T8), then the item page and its ⋯ menu (C2, C4, S4); tenx takes Add item
 with How often, then the QuickStart. Journals 40–59 and ADRs 0070–0079 are this session's.
 
-**How it was looked at.** Claude in Chrome wasn't connected on 7561, so headless Chromium through the repo's
+**How it was looked at.** Claude in Chrome wasn't connected here, so headless Chromium through the repo's
 Playwright: made-up items, 390 px and 1280 px, light and dark, with a photo and without
 (scratchpad script, not committed).
 
