@@ -294,6 +294,8 @@ export function outgoing(events: readonly CycleEvent[], me: Person): SharedEvent
       case "shared-received":
       case "category-shared": // its items each say so, with its name
       case "category-unshared":
+      case "item-private": // yours to know (ADR-0080)
+      case "category-private":
       case "group-joined":
         break;
       default:

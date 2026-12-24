@@ -21,6 +21,8 @@ export interface StoredPhoto {
   readonly tone?: Tone;
   /** Who made it and where it's from, for an example or a search result (story M3). */
   readonly credit?: Credit;
+  /** Story J2 (ADR-0080): never shown in demo mode. */
+  readonly private?: true;
 }
 
 export interface PhotoStore {

@@ -146,6 +146,8 @@ export function itemHistory(events: readonly CycleEvent[], state: State): ItemRo
       case "group-joined":
       case "share-declined":
       case "shared-received":
+      case "item-private": // J2: said on the Private page
+      case "category-private":
       case "post-published": // W2: shown on the item's page as its posts, not as a change
         break;
       default:
