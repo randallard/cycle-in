@@ -1532,7 +1532,7 @@ anything.*
   too: until then the account's other sites can read cycle-in's storage.
 - **Quick starts:** none, since it's hidden.
 
-### J2. Mark things private, for a demo mode and for imports: demo mode Built 2026-12-24, passed by Ryan; imports still Proposed ([ADR-0080](adr/0080-whats-private-is-marked-in-the-log-and-covers-what-goes-with-it.md), [ADR-0081](adr/0081-demo-mode-filters-the-log-before-anything-reads-it.md), both Accepted)
+### J2. Mark things private, for a demo mode and for imports: demo mode Done 2026-12-24, #184; imports still Proposed ([ADR-0080](adr/0080-whats-private-is-marked-in-the-log-and-covers-what-goes-with-it.md), [ADR-0081](adr/0081-demo-mode-filters-the-log-before-anything-reads-it.md), both Accepted)
 *As Ryan, I want to mark what's private, so I can show someone cycle-in, or bring my log to another
 device, without it.*
 - Ryan, 2026-12-19: *"a private setting for items / categories photos and backgrounds so a demo mode
@@ -1542,7 +1542,8 @@ device, without it.*
 - **Demo mode,** switched on for this device, shows only what isn't private, everywhere: the board,
   History, the balance, focus pages, posts and backgrounds.
 - **Importing** can bring in only what isn't private, or bring in everything and show only that.
-- **To decide before building** (its own ADR):
+- **Decided for demo mode** (ADR-0080, ADR-0081): 1, private time is left out of the totals; 2, it says it's
+  on, with no PIN; 5 and 6. **Still to decide, for imports:** 3 and 4. The list as it was:
   1. **Totals in demo mode.** Leaving private time out of the balance and History's chart keeps it
      hidden but changes the numbers; keeping it in gives away that something's there.
   2. **Whether demo mode says it's on.** A sign stops Ryan logging into a half-hidden board by mistake,
@@ -1570,7 +1571,7 @@ then Ryan decides.
 
 **Everything to do before going live is in one list: [GOING-LIVE.md](GOING-LIVE.md).**
 
-### G1. Ready for company: started 2026-12-24; what's left is in [the go-live list](GOING-LIVE.md)
+### G1. Ready for company: started 2026-12-24, #184; what's left is in [the go-live list](GOING-LIVE.md)
 *As someone who finds cycle-in, I want to know how to help, and what's expected of me.*
 - Contributing guide, security policy, issue forms and a pull request template (done).
 - A code of conduct, once cycle-in has a contact address.
