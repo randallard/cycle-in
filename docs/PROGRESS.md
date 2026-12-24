@@ -9,7 +9,7 @@ _Last updated: 2026-12-23_
 **Pick up here (2026-12-23).** Everything built is merged and live at https://rk-cycle-in.github.io/cycle-in/, and nothing is half done. The design pass has covered every group of screens in cycle-in. Its journals and PRs are under *The design pass*, below.
 
 1. **Next: bring Ryan's partner in to private sharing** (S2, [ADR-0058](adr/0058-shared-items-sync-through-a-private-repo.md)). Ryan sets it up on the [Sharing page](https://rk-cycle-in.github.io/cycle-in/#sharing), sends the message from step 3, and approves the partner's key on GitHub. Two things are untried: a partner's own key, and whether **Open Pending requests** opens the right page. Fix whatever stops either of them.
-2. **The published site's look,** in `cycle-in-site`: the session on waed-7561 has it (Ryan, 2026-12-23).
+2. ~~**The published site's look,** in `cycle-in-site`~~: done 2026-12-23, from waed-7771 (not 7561 as first written). It has cycle-in's look without water.css, posts as a dated log, one Follow page and one share row (its ADRs 0017–0019). Merged as cycle-in-site #19 and #20, **released as `v1.2.0`** with `v1` moved, and the starter's site rebuilt on it ([its journal](https://github.com/rk-cycle-in/cycle-in-site/blob/main/docs/journal/2026-12-23-1-design-pass.md)).
 3. **Research:** cycle-in links to an effort's research ([ADR-0068](adr/0068-an-effort-links-to-its-research.md)). Reading its `research.json`, to offer the skills and tasks, waits until a research effort reaches a decision. The first one, research-flexibility, waits on Ryan's four answers.
 
 Waiting for Ryan (from the move on 2026-12-20, not confirmed done):
