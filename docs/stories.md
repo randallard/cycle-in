@@ -1268,7 +1268,7 @@ being forced on anyone who copies the template.*
 - Every theme's layouts keep the banner and ad slots, so switching theme never drops them
   (cycle-in-site's themes ADR).
 
-### W9. A "Made with cycle-in" credit, and a cycle-in splash page: Proposed 2026-12-13, with W4
+### W9. A "Made with cycle-in" credit, and a cycle-in splash page: credit Done with W4; splash page Built 2026-12-25 on `w9-splash-page`, passed by Ryan ([journal](journal/2026-12-25-1-w9-the-about-page.md))
 *As Ryan, I want readers of a site to be able to find cycle-in, without making the credit a
 condition of using it.*
 - Ryan, 2026-12-13: *"Maybe not required... but maybe -... a Simple link to a cycle in splash
@@ -1287,6 +1287,12 @@ condition of using it.*
   - **Make your own cycle-in** (fork the repo).
 - The app itself stays where it is; the splash is a separate page, so nobody's links to the app
   change.
+- **Reshaped 2026-12-25,** now that streams and Discord will send people here (Epic G): it's for someone who
+  has never seen cycle-in, not only a site's readers. One main button, **Open cycle-in** (Ryan's choice over
+  three equal ones); the public site, a copy of your own and helping out are small links lower down. Ryan's
+  headline: *"More of what matters, doing it all, one bit at a time"*. It's `public/about.html`.
+- **Still to do:** once the page is live, cycle-in-site's `DEFAULT_CREDIT_URL` points at it, in a release.
+- **Quick starts:** none walks this page.
 
 ### W10. Save a post for later, or just for me: Built 2026-12-19, passed by Ryan ([ADR-0051](adr/0051-a-saved-post-is-in-the-log-and-its-photos-in-the-photos-backup.md), Accepted)
 *As Ryan, I want to write a post when it happens and publish it later, or keep it in cycle-in

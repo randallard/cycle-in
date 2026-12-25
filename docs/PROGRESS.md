@@ -1,12 +1,14 @@
 # Progress & Status
 
-_Last updated: 2026-12-24_
+_Last updated: 2026-12-25_
 
 ## Status / next
 
 **Standards:** last compliance review 2026-12-16: mostly compliant, 4 gaps (ADRs 1026–1035 not copied in; stance review 46 days old; no ADR answering ADR-1019 now that it calls Openverse; PROGRESS date line) ([note](compliance/2026-12-16.md))
 
-**Pick up here (2026-12-24).** What's merged is live at https://rk-cycle-in.github.io/cycle-in/. **J2's demo mode** and the contributor files are built and passed by Ryan ([journal](journal/2026-12-24-1-demo-mode-and-letting-people-in.md)), merged (#184) and live. ADR-0080 and ADR-0081 are Accepted. Nothing is half done. **Next: the [go-live list](GOING-LIVE.md),** for streaming and Discord (Epic G in the [stories](stories.md)). First on it is a contact address for cycle-in, which the code of conduct waits for. Soonest: Ryan turns on private vulnerability reporting, since the link in `SECURITY.md` doesn't work until then. Still to see: on Ryan's iPhone, that the page behind Background… stays put (tested in Chromium only). The marks Ryan made on the test copy aren't on the live one, which keeps its own data.
+**Pick up here (2026-12-25).** **W9's splash page is built** on `w9-splash-page` ([journal](journal/2026-12-25-1-w9-the-about-page.md)), passed by Ryan. Once it's merged: check https://rk-cycle-in.github.io/cycle-in/about.html, and in cycle-in-site point `DEFAULT_CREDIT_URL` at it and release that, `v1` moved. Tick it on the go-live list once it's live. After that, the list below.
+
+**Before that (2026-12-24).** What's merged is live at https://rk-cycle-in.github.io/cycle-in/. **J2's demo mode** and the contributor files are built and passed by Ryan ([journal](journal/2026-12-24-1-demo-mode-and-letting-people-in.md)), merged (#184) and live. ADR-0080 and ADR-0081 are Accepted. Nothing is half done. **Next: the [go-live list](GOING-LIVE.md),** for streaming and Discord (Epic G in the [stories](stories.md)). First on it is a contact address for cycle-in, which the code of conduct waits for. Soonest: Ryan turns on private vulnerability reporting, since the link in `SECURITY.md` doesn't work until then. Still to see: on Ryan's iPhone, that the page behind Background… stays put (tested in Chromium only). The marks Ryan made on the test copy aren't on the live one, which keeps its own data.
 
 **Before that (2026-12-23).** The design pass has covered every group of screens in cycle-in. Its journals and PRs are under *The design pass*, below.
 
