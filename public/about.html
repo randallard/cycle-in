@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<!-- Story W9: what cycle-in is, for someone who has never seen it. ADR-0052: no scripts here at all.
+     The pictures come from scripts/about-pictures.ts, and everything in them is made up. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>cycle-in: more of what matters, one bit at a time</title>
+<meta name="description" content="cycle-in shows you a few things worth doing today, so what matters to you keeps coming back around. Free, no account, and what you log stays on your device." />
+<!-- What a chat app shows for a link here. These need whole addresses, so a fork changes them to its own. -->
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://rk-cycle-in.github.io/cycle-in/about.html" />
+<meta property="og:title" content="cycle-in" />
+<meta property="og:description" content="More of what matters, doing it all, one bit at a time. Free, no account, and what you log stays on your device." />
+<meta property="og:image" content="https://rk-cycle-in.github.io/cycle-in/about/link.jpg" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="cycle-in on a phone, beside the words: More of what matters, doing it all, one bit at a time" />
+<meta name="twitter:card" content="summary_large_image" />
+<style>
+  /* The app's own colours (src/ui/style.css). */
+  :root { color-scheme: light dark; --ground: #eef0f2; --panel: #fff; --line: #dce0e5; --ink: #1b2129; --ink-2: #57616c; --go: #1f62b8; }
+  @media (prefers-color-scheme: dark) {
+    :root { --ground: #14181d; --panel: #1c222a; --line: #2b333d; --ink: #e8ebee; --ink-2: #9aa4ae; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 1.0625rem/1.55 system-ui, sans-serif; }
+  main, footer { max-width: 62rem; margin: 0 auto; padding: 0 1.25rem; }
+  main { padding-top: 2rem; }
+  a { color: inherit; text-underline-offset: 0.2em; }
+  a:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 0.3rem; }
+  .name { margin: 0 0 1rem; font-weight: 700; color: var(--ink-2); }
+  h1 { margin: 0 0 1rem; font-size: clamp(2.1rem, 1.5rem + 3vw, 3.4rem); line-height: 1.12; letter-spacing: -0.02em; text-wrap: balance; }
+  .lead { margin: 0 0 1.5rem; font-size: 1.2rem; max-width: 32rem; }
+  .go { display: inline-block; background: var(--go); color: #fff; font-weight: 700; text-decoration: none; padding: 0.8rem 1.5rem; border-radius: 0.6rem; }
+  .go:hover { text-decoration: underline; }
+  .small { color: var(--ink-2); font-size: 0.95rem; margin: 0.8rem 0 0; }
+  .hero img { display: block; width: min(100%, 19rem); height: auto; margin: 2.25rem auto 0; border-radius: 1.6rem; border: 6px solid var(--line); }
+  h2 { font-size: 1.15rem; margin: 0 0 0.3rem; }
+  .points { display: grid; gap: 1.5rem; margin: 3rem 0; }
+  .points p { margin: 0; color: var(--ink-2); }
+  .more { border-top: 1px solid var(--line); padding-top: 1.75rem; }
+  .more ul { margin: 0.5rem 0 0; padding: 0; list-style: none; }
+  .more li { padding: 0.45rem 0; color: var(--ink-2); }
+  .more a { color: var(--ink); font-weight: 600; }
+  footer { padding-top: 1.5rem; padding-bottom: 3rem; color: var(--ink-2); font-size: 0.9rem; }
+  @media (min-width: 48rem) {
+    main { padding-top: 4rem; }
+    .hero { display: grid; grid-template-columns: 1fr 19rem; gap: 4rem; align-items: center; }
+    .hero img { margin-top: 0; }
+    .points { grid-template-columns: repeat(3, 1fr); gap: 2rem; margin: 4rem 0 3.5rem; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="hero">
+    <div>
+      <p class="name">cycle-in</p>
+      <h1>More of what matters, doing it all, one bit at a time</h1>
+      <p class="lead">Music, languages, the garden, the people you love. cycle-in shows you a few things worth
+        doing today, and brings each one back around so nothing you care about gets forgotten.</p>
+      <a class="go" href="./">Open cycle-in</a>
+      <p class="small">Free, with no account. It works in your browser, on a phone or a computer.</p>
+    </div>
+    <picture>
+      <source srcset="about/board-dark.jpg" media="(prefers-color-scheme: dark)" />
+      <img src="about/board-light.jpg" width="780" height="1560" alt="cycle-in on a phone, with a short list of things to do today and a photo of a lake behind it" />
+    </picture>
+  </div>
+
+  <div class="points">
+    <section>
+      <h2>A short list, not a backlog</h2>
+      <p>Say what you'd like to keep up with and how often. cycle-in picks what to show you now, and leans
+        toward what's had the least of your time lately.</p>
+    </section>
+    <section>
+      <h2>See where your time goes</h2>
+      <p>Press Done and it counts. Look back over a day, a month or a year, and see how it all fits
+        together.</p>
+    </section>
+    <section>
+      <h2>Yours, on your device</h2>
+      <p>What you log stays in your browser, and in the backups you make. There's no cycle-in server.
+        <a href="./#kept">Where your things are kept</a></p>
+    </section>
+  </div>
+
+  <section class="more" aria-labelledby="more">
+    <h2 id="more">When you want more</h2>
+    <ul>
+      <li><a href="https://github.com/rk-cycle-in/cycle-in-site-starter">Start your own public site</a>, for posts about what you're working on.</li>
+      <li><a href="https://github.com/rk-cycle-in/cycle-in/blob/main/docs/SETUP.md">Make your own cycle-in</a>, a copy you can change.</li>
+      <li><a href="https://github.com/rk-cycle-in/cycle-in/blob/main/CONTRIBUTING.md">Help build it</a>. The code and the plans are open.</li>
+    </ul>
+  </section>
+</main>
+<footer>cycle-in is still growing. It doesn't send reminders yet, so open it to see what's due.</footer>
+</body>
+</html>

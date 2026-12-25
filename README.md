@@ -4,7 +4,7 @@ A personal skill-cycling tracker — surfaces **what to practice or revisit righ
 old skills back in (so they don't atrophy) and pulling new ones into regular rotation (so they
 build momentum), instead of relying on memory or a stale mental list.
 
-**Use it here:** https://rk-cycle-in.github.io/cycle-in/
+**Use it here:** https://rk-cycle-in.github.io/cycle-in/ ([what it is, on one page](https://rk-cycle-in.github.io/cycle-in/about.html))
 
 It moved there on 2026-12-20. If you used it at `randallard.github.io/cycle-in/`, open that address once
 more: it walks you through bringing your data over.

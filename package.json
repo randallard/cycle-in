@@ -18,6 +18,7 @@
     "lint": "eslint . --max-warnings 0",
     "casts": "node scripts/any-registry-check.ts",
     "progress-check": "node scripts/progress-check.ts",
+    "about-pictures": "pnpm build && node scripts/about-pictures.ts",
     "e2e": "pnpm build && playwright test"
   },
   "devDependencies": {

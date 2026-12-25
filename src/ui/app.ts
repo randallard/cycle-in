@@ -1174,6 +1174,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
         <footer class="page">
           <a href="#kept">Where your things are kept</a>
           <a href="#private">Demo mode</a>
+          <a href="about.html">About</a>
         </footer>
       </div>`;
 
@@ -2431,6 +2432,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
           <span>${String(seen.length)} events in the log</span>
           <a href="#kept">Where your things are kept</a>
           <a href="#private">Demo mode</a>
+          <a href="about.html">About</a>
           <span>same event log as the board — an entry's category is what balance weighs; tags are extra lenses</span>
         </footer>
       </div>`;
