@@ -977,6 +977,14 @@ html[data-bg="frost"] .category > :is(header, .cat-time, .includes, .acts) { bac
 .mine li { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0; border-top: 1px solid var(--line); }
 .mine li:first-child { border-top: 0; }
 .mine .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* Story A1: the whole row takes the tick, and Change is beside it. */
+.proposed li { display: block; }
+.proposed textarea { font: inherit; width: 100%; color: var(--ink); background: var(--panel-2); border: 1px solid var(--ink-3); border-radius: 0.5rem; padding: 0.6rem 0.75rem; }
+.offer { display: flex; align-items: center; gap: 0.75rem; }
+.offer label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; cursor: pointer; }
+.offer input { width: 1.15rem; height: 1.15rem; margin: 0; flex: none; accent-color: #1f62b8; }
+.offer:has(input) ~ .howto { margin-left: 1.9rem; }
+.offer label:has(input:not(:checked)) b { color: var(--ink-2); font-weight: 500; }
 .mine small { display: block; color: var(--ink-2); font-size: 0.85rem; }
 .mine .do { min-height: 2.5rem; padding: 0 0.8rem; font-size: 0.85rem; }
 html[data-bg="frost"] .synced { background: color-mix(in srgb, var(--panel) var(--frost-alpha), transparent); -webkit-backdrop-filter: blur(3px) var(--frost-shift); backdrop-filter: blur(3px) var(--frost-shift); border: 1px solid var(--line); border-radius: 0.75rem; padding: 0.6rem 0.9rem; }
