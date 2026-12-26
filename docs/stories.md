@@ -391,16 +391,19 @@ exist.*
   (B3). That's done through the existing import, which merges events, or by hand.
 - Each item moved is struck in `personal-backlog/PROGRESS.md` with a pointer here.
 
-## Epic A: ask cycle-in, a helper with your own key
+## Epic A: ask cycle-in, a helper
 Ryan, 2026-12-25: *"helping folks set up a key to use haiku as a chat agent to walk them through using the app
 to the utmost, especially like - hey will this help me remember to floss - or: I'm not sure but I've heard a
 glass of water in the morning is super healthy - and having the agent walk them through setting up a research
 project to explore - maybe having well honed instructions for the model, letting them choose their model and
 set up cost limits"*. It comes before the rest of Epic R, which it makes easier to reach.
 
-**It replaces O4,** which waited for a server to hold a key. It doesn't need one: Claude's API answers a web page
-directly when the request carries the person's own key, as GitHub's does (ADR-0046). So each person brings
-their own key and pays for their own use, and cycle-in still has no server (ADR-0043).
+**It replaces O4,** which waited for a server to hold a key. With the person's own key it doesn't need one: Claude's
+API answers a web page directly, as GitHub's does (ADR-0046).
+
+**And a free sample first** (Ryan, 2026-12-25, choosing $5 a month and no paid credit for now): one short chat on
+Ryan's key, so people see what it does before they're asked to make an account and buy credit (A6). That part
+does need a small server.
 
 **What stays true:**
 - **Everything works without it.** Every step has its by-hand way, and nobody is asked for a key to begin.
@@ -413,7 +416,7 @@ their own key and pays for their own use, and cycle-in still has no server (ADR-
 
 **"Hey, will this help me remember to floss?"**
 > Partly. cycle-in can keep flossing on your list every day and show how often you've done it. It can't
-> buzz your phone, so you'd need to open it. What helps most is tying it to something you already do at
+> buzz your phone yet, so you'd need to open it. What helps most is tying it to something you already do at
 > night. When do you brush your teeth?
 
 Then one proposal: *Floss, after brushing · every day · part of Health*. Change it, add it, or don't.
@@ -470,7 +473,7 @@ I pay anything.*
 - **Before building:** walk the five steps on a real phone with a new account. That's most of this story's
   risk, and people will give up at step 2 if they give up anywhere.
 
-### A3. Ask cycle-in: Proposed 2026-12-25, after A1 and A2
+### A3. Ask cycle-in: Proposed 2026-12-25, after A1
 *As someone with a half-formed idea, I want to say it in my own words and end up with something small I'll
 actually do.*
 - **Ask…** opens a chat: from the welcome, from What next?, and from the board's menu.
@@ -526,6 +529,38 @@ it.*
   Claude Code on the web, with nothing installed. If it does, the walkthrough gets a second, shorter way in. If it
   doesn't, the helper has to say *"this next part needs a computer"* before they start.
 
+### A6. A free sample, on Ryan's key: Accepted in outline 2026-12-25, after A3 has been tried
+*As someone curious, I want to try the helper once without an account or a card.*
+- **One short chat for each device,** about 12 messages, on Haiku. Then: *carry on with a key of your own* (A2).
+- **$5 a month at the most,** set on a workspace of its own at Anthropic, so nothing in cycle-in can go past it. By the
+  estimate in A4 that's about 500 chats. When it's gone: *the free sample is used up until next month*.
+- **A small server holds the key** and adds the instructions itself, so it can't be used as a general chatbot. It
+  limits how long a message is, how many there are, and how often one address asks.
+- **It keeps nothing anyone says.** The words do pass through it, on the way to Anthropic, and the first screen says
+  so. It counts chats and cost, and nothing else.
+- **On a hosted service, not Ryan's home machine,** so strangers never connect to the home network.
+- **Shared with reminders:** if the push trial (H1) passes, that needs a server too. One can do both.
+- **Not now: paid credit.** From $1, card fees take about a third, and it brings balances, refunds, sales tax and,
+  for Ryan, work's outside-activity rules. Looked at again only if people run out and ask.
+
+### A7. Rules that hold: Accepted in outline 2026-12-25, built with A3
+Ryan, 2026-12-25: *"we'll have good rules set up for the model right?"* What it's told can slip, so whatever matters is
+also held by the code:
+
+| Rule | It's told | The code makes sure |
+|---|---|---|
+| It doesn't change your log | Yes | It has no way to. It can only fill in A1's screen |
+| What it proposes is well formed | Yes | Every field is checked as a stranger's link is; anything else is dropped |
+| Private things stay private | – | They're taken out before it's sent anything |
+| It costs what you agreed | – | Limits on length and number of messages, and Anthropic's own spend limit |
+| A web page can't steer it | Yes | Links show where they go; pictures never load |
+| It's straight about reminders | Yes | – so it's tested |
+| It isn't a doctor | Yes | – so it's tested |
+| A guess isn't called a fact | Yes | – so it's tested |
+
+**The test questions** are in [helper-instructions.md](helper-instructions.md#test-questions). A change to the
+instructions isn't merged until they've been run and read.
+
 ### What this changes in Epics R, B and D
 | Story | As written | With the helper |
 |---|---|---|
@@ -536,12 +571,12 @@ it.*
 | **D1–D4** effort repos | A recipe to take on | D3 uses A1's screen |
 | **O12** share an effort | Walks R2, which was withdrawn | Rewrite after D1 |
 
-**Order:** A1 → A2 → A3 with A4 → A5 → R5 → R3 → reading `research.json` with B2a → D1–D4 → R4 and O12. **R5 can go
+**Order** (Ryan, 2026-12-25): A1 → A3 on Ryan's own key and phone, to see whether it's any good and what it costs → A6 → A2 and A4 → A5 → R5 → R3 → reading `research.json` with B2a → D1–D4 → R4 and O12. **R5 can go
 anywhere,** since it depends on nothing here.
 
 **To decide, each its own ADR once this settles:**
-1. **A key in the browser at all,** given Anthropic's guidance. The other way is a server that holds keys, which
-   means accounts, and people's words passing through something Ryan runs.
+1. **A person's own key in the browser,** given Anthropic's guidance. The other way is A6's server keeping everyone's
+   keys, which is worse to lose.
 2. **Anthropic's code library, or plain requests.** cycle-in ships no outside code today. The library handles
    streaming and retries; plain requests keep the page small.
 3. **What it may see,** and whether *Let it see my list?* is asked each time or remembered.
@@ -1428,7 +1463,7 @@ being forced on anyone who copies the template.*
 - Every theme's layouts keep the banner and ad slots, so switching theme never drops them
   (cycle-in-site's themes ADR).
 
-### W9. A "Made with cycle-in" credit, and a cycle-in splash page: credit Done with W4; splash page Built 2026-12-25 on `w9-splash-page`, passed by Ryan ([journal](journal/2026-12-25-1-w9-the-about-page.md))
+### W9. A "Made with cycle-in" credit, and a cycle-in splash page: credit Done with W4; splash page Done 2026-12-25, #186 ([journal](journal/2026-12-25-1-w9-the-about-page.md))
 *As Ryan, I want readers of a site to be able to find cycle-in, without making the credit a
 condition of using it.*
 - Ryan, 2026-12-13: *"Maybe not required... but maybe -... a Simple link to a cycle in splash
@@ -1451,7 +1486,7 @@ condition of using it.*
   has never seen cycle-in, not only a site's readers. One main button, **Open cycle-in** (Ryan's choice over
   three equal ones); the public site, a copy of your own and helping out are small links lower down. Ryan's
   headline: *"More of what matters, doing it all, one bit at a time"*. It's `public/about.html`.
-- **Still to do:** once the page is live, cycle-in-site's `DEFAULT_CREDIT_URL` points at it, in a release.
+- **The credit points at it** since cycle-in-site `v1.2.1`.
 - **Quick starts:** none walks this page.
 
 ### W10. Save a post for later, or just for me: Built 2026-12-19, passed by Ryan ([ADR-0051](adr/0051-a-saved-post-is-in-the-log-and-its-photos-in-the-photos-backup.md), Accepted)
