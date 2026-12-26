@@ -391,6 +391,166 @@ exist.*
   (B3). That's done through the existing import, which merges events, or by hand.
 - Each item moved is struck in `personal-backlog/PROGRESS.md` with a pointer here.
 
+## Epic A: ask cycle-in, a helper with your own key
+Ryan, 2026-12-25: *"helping folks set up a key to use haiku as a chat agent to walk them through using the app
+to the utmost, especially like - hey will this help me remember to floss - or: I'm not sure but I've heard a
+glass of water in the morning is super healthy - and having the agent walk them through setting up a research
+project to explore - maybe having well honed instructions for the model, letting them choose their model and
+set up cost limits"*. It comes before the rest of Epic R, which it makes easier to reach.
+
+**It replaces O4,** which waited for a server to hold a key. It doesn't need one: Claude's API answers a web page
+directly when the request carries the person's own key, as GitHub's does (ADR-0046). So each person brings
+their own key and pays for their own use, and cycle-in still has no server (ADR-0043).
+
+**What stays true:**
+- **Everything works without it.** Every step has its by-hand way, and nobody is asked for a key to begin.
+- **It proposes, you decide.** It never writes to the log. It fills in one screen, *Here's what I'd add*, and
+  what you agree to is written as the same events Add item writes.
+- **It says what cycle-in can't do.** Someone who counts on a reminder that never comes is worse off than
+  before they asked.
+
+### Two conversations it has to get right
+
+**"Hey, will this help me remember to floss?"**
+> Partly. cycle-in can keep flossing on your list every day and show how often you've done it. It can't
+> buzz your phone, so you'd need to open it. What helps most is tying it to something you already do at
+> night. When do you brush your teeth?
+
+Then one proposal: *Floss, after brushing · every day · part of Health*. Change it, add it, or don't.
+
+**"I'm not sure, but I've heard a glass of water in the morning is super healthy."**
+> That's worth a question before a habit, and it's cheap to try either way. Which would you like?
+
+1. **Just try it:** *A glass of water after getting up · every day.*
+2. **A quick look:** it searches, and says what it found, how sure it is, and links each source. It's labelled *a
+   quick look, not research*, and nothing from it is kept unless you say so.
+3. **Research it properly:** together they sharpen the question ("healthier than what, for whom?"), then go to
+   A5.
+
+Any two can go together: try it now, and research it later.
+
+### A1. One screen for what's proposed: Proposed 2026-12-25
+*As someone being offered things to add, I want to see them all, change them, and pick, before anything is added.*
+- *Here's what I'd add*: each item with its name, how often, what it's part of and its how-to, each one
+  editable and tickable. **Add these** writes them.
+- **Built from what's there:** S1's page for a list someone handed over already shows items and asks first, and
+  already checks every field, because anyone can write that link.
+- **Why it's first:** five things need this same screen, and only one is the helper: a handed-over list (S1),
+  the helper (A3), a research site's tasks (`research.json`), an effort broken into small steps (B2a), and
+  someone else's effort (D3).
+- It needs no key and no AI, so it's useful alone.
+
+### A2. Set up a key, with a limit you choose: Proposed 2026-12-25
+*As someone who has never made an API key, I want to be walked through it, and to know what it can cost me, before
+I pay anything.*
+- **A quick start on What next?, *Set up the helper*.** Its first screen says what it costs, who gets the money
+  (Anthropic, not cycle-in), what is sent, and that cycle-in works without it.
+- **The steps, as Anthropic's site has them now:**
+  1. Make a Claude Console account. It's separate from a Claude subscription. Max, Ultra and Team plans
+     include some monthly credit that can be claimed for it; Free and Pro don't.
+  2. Buy credit. The least is $5.
+  3. Make a workspace called *cycle-in*, so the limit and the key touch nothing else.
+  4. Set that workspace's **monthly spend limit**.
+  5. Make a key **for that workspace only**, with an expiry date. Paste it here.
+- **Three limits, from hardest to softest,** and the screen says which is which:
+  | Limit | Who enforces it | What happens |
+  |---|---|---|
+  | The credit you bought | Anthropic | It stops when it's gone, if automatic top-up is off |
+  | The workspace's monthly limit | Anthropic | Requests are refused until next month |
+  | *Warn me* and *stop* amounts in cycle-in | This device | It stops asking. Another device doesn't know |
+- **cycle-in shows the cost as it goes:** each answer reports what it used, so a chat shows its own cost
+  and the month's, on this device. It's an estimate from a price list that ships with the app; the Console
+  has the real figure.
+- **The key** is kept as a site's key is (ADR-0046): this device only, never in the log or a backup, with **Forget
+  key**. It's checked once when it's saved.
+- **What needs saying plainly:** Anthropic's guidance is to call its API from a server, not a browser, because a
+  key in a web page's code can be copied by anyone who opens the page. Here the key is never in the page's
+  code. Each person's own key sits in their own browser. But anything that managed to run in cycle-in's page
+  could read it, which is why the workspace, the limit and the expiry date matter.
+- **Before building:** walk the five steps on a real phone with a new account. That's most of this story's
+  risk, and people will give up at step 2 if they give up anywhere.
+
+### A3. Ask cycle-in: Proposed 2026-12-25, after A1 and A2
+*As someone with a half-formed idea, I want to say it in my own words and end up with something small I'll
+actually do.*
+- **Ask…** opens a chat: from the welcome, from What next?, and from the board's menu.
+- **It can do four things,** and nothing else:
+  - propose items or an effort, on A1's screen;
+  - open a part of cycle-in, such as Background… or Backups;
+  - look something up in cycle-in's own help, so it answers from what's true now;
+  - ask to see your list.
+- **It sees only what you type,** until you say yes to *Let it see my list?*. Then it gets the names, how often, and
+  when each was last done. Never notes, photos, keys or people you share with, and never anything marked private
+  (J2). In demo mode it isn't there.
+- **It keeps proposals small:** one thing at a time, and the smallest version that counts.
+- **The chat isn't kept** once it's closed, unless you save a line of it as a note.
+- **Its instructions are a file in the repo,** drafted in [helper-instructions.md](helper-instructions.md), so
+  anyone can read what it's told and suggest better.
+- **Its instructions are tested.** A set of real questions, starting with the two above, each with what a good
+  answer must and mustn't do ("says it can't buzz the phone"; "doesn't claim water is proven healthy"). It's
+  run by hand when the file changes, since each run costs money.
+- *Where your things are kept* (O15) gains Anthropic, and what's sent.
+
+### A4. Choose the model: Proposed 2026-12-25, with A3
+*As someone paying for it, I want to choose how good and how costly the helper is.*
+- Three choices, named by what they're for, with the cost beside each. **Quick is the default.**
+
+  | Choice | Model | Price per million tokens, in / out | A 12-message chat, about |
+  |---|---|---|---|
+  | **Quick** | Claude Haiku 5.5 | $0.10 / $0.50 | 1¢ |
+  | **Thoughtful** | Claude Sonnet 5.6 | $2 / $10 | 16¢ |
+  | **Deepest** | Claude Opus 5.6 | $4 / $20 | 32¢ |
+
+- A quick look (A5) adds 1¢ for each web search, plus the cost of reading what it finds.
+- **The chat costs are estimates, not measured:** 8,000 tokens of instructions and help, most of it reused
+  between messages, 3,000 tokens of conversation on average, and 500 tokens an answer. Measure them in A3.
+- At those estimates, $5 is about 500 Quick chats, or 30 Thoughtful ones.
+- Prices were read from [Anthropic's pricing page](https://platform.claude.com/docs/en/about-claude/pricing) on
+  2026-12-25. They change, so the app's list carries its date and links there.
+
+### A5. From "I've heard that…" to a research project: Proposed 2026-12-25, after A3
+*As someone who heard a claim, I want help turning it into a question worth answering, and a way to go and answer
+it.*
+- **The quick look:** a few web searches, capped, then what it found, how sure it is, and links. It follows
+  [research-kit's rules](https://github.com/randallard/research-kit/blob/main/RULES.md) as far as a chat can: an
+  article is a claim and not evidence, and "we don't know" is an answer.
+- **The hand-off:** the helper drafts the question, what it's for, and what's already been said. Then cycle-in:
+  1. adds the effort, if there isn't one;
+  2. opens GitHub's *new repo from this template* page with research-kit filled in, as O11 does for a site;
+  3. gives the drafted question to paste as the research partner's first message;
+  4. keeps the research's address on the effort (ADR-0068, built).
+- **The research stays in research-kit.** The notebook inside cycle-in was withdrawn on 2026-12-15, and this
+  doesn't bring it back.
+- **The gap to close:** research-kit's walkthrough needs a computer, a terminal, uv and Claude Code. Someone who
+  asked about a glass of water on their phone will stop there. **To try first:** whether the research partner works in
+  Claude Code on the web, with nothing installed. If it does, the walkthrough gets a second, shorter way in. If it
+  doesn't, the helper has to say *"this next part needs a computer"* before they start.
+
+### What this changes in Epics R, B and D
+| Story | As written | With the helper |
+|---|---|---|
+| **R5** spend a few free minutes | The app picks, by rules | **Still by rules, and needs no key.** Useful every day, so it's first. The helper can talk it over |
+| **R3** where I left off | Read from the in-app notebook | Read from the log and each effort's research link; a research site's stage once `research.json` says it |
+| **B2a** small daily steps | From items picked in the notebook | From the research's tasks, or a chat. Shown on A1's screen, added one at a time |
+| **R4** review an effort | Checks the notebook's sources | research-kit already does the six-month review; cycle-in only says one is due |
+| **D1–D4** effort repos | A recipe to take on | D3 uses A1's screen |
+| **O12** share an effort | Walks R2, which was withdrawn | Rewrite after D1 |
+
+**Order:** A1 → A2 → A3 with A4 → A5 → R5 → R3 → reading `research.json` with B2a → D1–D4 → R4 and O12. **R5 can go
+anywhere,** since it depends on nothing here.
+
+**To decide, each its own ADR once this settles:**
+1. **A key in the browser at all,** given Anthropic's guidance. The other way is a server that holds keys, which
+   means accounts, and people's words passing through something Ryan runs.
+2. **Anthropic's code library, or plain requests.** cycle-in ships no outside code today. The library handles
+   streaming and retries; plain requests keep the page small.
+3. **What it may see,** and whether *Let it see my list?* is asked each time or remembered.
+4. **Links in its answers.** A web page it reads could try to steer it. Links should show where they go, and
+   pictures should never load by themselves, since loading one can send words out.
+5. **Health questions.** It isn't a doctor. When does it say *ask someone qualified* and stop there?
+6. **A way in with no key.** cycle-in could copy a prompt to paste into any AI chat, then read the answer back onto
+   A1's screen. It's free for people who already use one, but clumsier.
+
 ## Epic R: look into an effort, at your own pace
 Ryan, 2026-12-13: *"a concern I'd like to work toward taking care of ( or something maybe improve
 that phrasing ) then start a research project take some time looking through the sources and
@@ -671,7 +831,7 @@ full show and might have to option to use a part of full show?"*
   open question comes with it: a show's link only plays anywhere once the show is committed to
   branching-video's `public/live/`.
 
-### O4. A helper that understands plain answers (Haiku): Proposed 2026-12-12, after O1–O3
+### O4. A helper that understands plain answers (Haiku): Replaced 2026-12-25 by Epic A (Proposed), which needs no server
 *As someone new, I want to answer in a sentence ("I'm learning cello and have a backing track on
 YouTube") and have the walkthrough fill in its steps for me.*
 - **Opt-in, with a full path without it:** the scripted walkthrough (O1–O3) is the experience for
