@@ -30,7 +30,9 @@ import { demoHiddenHtml, demoOnHtml, privateHtml } from "./demo";
 import { setDemo } from "../shell/demo";
 import { MAX_HOWTO, cleanHowto } from "../core/howto";
 import { handOverHtml, handedHtml } from "./handover";
+import { addLabel } from "./proposed";
 import { handoverMessage, isHandover, listFrom, listOf } from "../core/handover";
+import { change, changing, picked, propose, tick, type Proposed } from "../core/proposed";
 import { lastDoneText, othersHtml, sharingHtml, whenDone } from "./sharing";
 import { addInputs, outgoing, receive, shareFollowUps, shareInput, takeInputs, type SharedOffer } from "../core/shared";
 import { deviceFile, shareFrom, shareMessage, sharedFileText, syncTrouble } from "../core/sharesync";
@@ -182,6 +184,8 @@ interface UiState {
   /** ADR-0068: the effort whose research is being looked at, and what was wrong with its address. */
   researchCat?: string;
   researchError?: string;
+  /** Story A1: what a link offers, as it's been changed so far, for as long as that link is open. */
+  proposed?: { readonly from: string; readonly what: Proposed };
   /** Story S1: the category being handed over. */
   handCat?: string;
   /** Story W15: clearing the old address's copy was asked for, and waits for a yes. */
@@ -952,6 +956,24 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
   }
 
   /** The entry a form describes, as it's filled in; or how often, on the form for that alone. */
+  /** Story A1: what the open link offers, with the changes made to it. */
+  function offered(): Proposed | undefined {
+    if (ui.proposed?.from !== location.hash) {
+      const list = listFrom(location.hash);
+      if (list === undefined) return undefined;
+      ui.proposed = { from: location.hash, what: propose(list) };
+    }
+    return ui.proposed.what;
+  }
+
+  /** Redraws it changed, with the category typed so far, and `focus` where they were. */
+  function offer(what: Proposed, focus: string): void {
+    const typed = root.querySelector<HTMLInputElement>('form[data-form="handed"] [name="category"]')?.value;
+    ui.proposed = { from: location.hash, what: { ...what, ...(typed !== undefined ? { into: typed } : {}) } };
+    render();
+    root.querySelector<HTMLElement>(focus)?.focus();
+  }
+
   function previewEntry(form: HTMLFormElement): void {
     const d = new FormData(form);
     const text = (name: string): string => {
@@ -1071,7 +1093,7 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
     if (isHandover(location.hash)) {
       // Story S1 (ADR-0061): over everything too, since it may be the first thing they see of cycle-in.
       histModel = undefined;
-      root.innerHTML = handedHtml(listFrom(location.hash), new Set(Object.keys(state.items)));
+      root.innerHTML = handedHtml(offered(), new Set(Object.keys(state.items)));
       return;
     }
     if (location.hash === "#kept") {
@@ -3417,6 +3439,14 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
         render();
         root.querySelector<HTMLElement>('[data-action^="hand-"]')?.focus();
         break;
+      case "proposed-change":
+      case "proposed-cancel": {
+        const p = offered();
+        if (p === undefined || itemId === undefined) break;
+        const open = action === "proposed-change";
+        offer(changing(p, open ? itemId : undefined), open ? 'form[data-form="proposed"] [name="name"]' : `[data-action="proposed-change"][data-item="${CSS.escape(itemId)}"]`);
+        break;
+      }
       case "hand-close":
         delete ui.handCat;
         render();
@@ -3724,6 +3754,20 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
       if (pf) void addBackground("upload", (b) => b.addFile(pf));
       return;
     }
+    if (input.dataset["proposed"] !== undefined) {
+      const p = offered();
+      const id = input.dataset["proposed"];
+      const add = root.querySelector<HTMLButtonElement>('form[data-form="handed"] [type="submit"]');
+      if (p === undefined || add === null) return;
+      // Only the button changes, so the box being tapped stays put.
+      const what = tick(p, id, input.checked);
+      ui.proposed = { from: location.hash, what };
+      const have = new Set(Object.keys(state.items));
+      const n = picked(what, have).length;
+      add.disabled = n === 0;
+      add.textContent = addLabel(n, what.items.filter((i) => !have.has(i.id)).length);
+      return;
+    }
     if (input.id === "video-file") {
       const vf = input.files?.[0];
       input.value = ""; // let the same file be re-picked later
@@ -3902,10 +3946,12 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
 
     if (kind === "handed") {
       // Story S1 (ADR-0061): theirs from here on. Each keeps its id, for if it's shared through a repo later.
-      const list = listFrom(location.hash);
+      const list = offered();
       const category = categoryName(matchCategory(str("category"), categoriesOf(state)));
       if (list === undefined || category === undefined) return;
-      const fresh = list.items.filter((i) => state.items[i.id] === undefined);
+      const fresh = picked(list, new Set(Object.keys(state.items)));
+      if (fresh.length === 0) return;
+      delete ui.proposed;
       if (changeCount(events) === 0) {
         // New to cycle-in: the chores first. Backups are asked about once there's something of theirs to
         // lose, and the quick starts stay under What next?.
@@ -3919,6 +3965,26 @@ const done = u?.kind === "done" && u.status === ui.status && !ui.statusError ? u
       ui.statusError = false;
       history.replaceState(null, "", "#"); // the board, and Back doesn't come here again
       void dispatch(...fresh.flatMap((i): EventInput[] => addInputs(i, category)));
+      return;
+    }
+
+    if (kind === "proposed") {
+      const p = offered();
+      const id = form.dataset["item"];
+      const cadKind = str("kind");
+      const howto = cleanHowto(str("howto"));
+      if (p === undefined || id === undefined || !isCadenceKind(cadKind)) return;
+      const made = oftenFrom(cadKind, str, data.getAll("day").map(Number));
+      if (!made.ok) {
+        sayOnForm(form, cadenceRefusal(made.reason));
+        return;
+      }
+      const next = howto !== undefined ? change(p, { id, name: str("name"), cadence: made.cadence, ...(howto !== "" ? { howto } : {}) }) : undefined;
+      if (next === undefined) {
+        sayOnForm(form, "Say what it is, in a few words.");
+        return;
+      }
+      offer(next, `[data-action="proposed-change"][data-item="${CSS.escape(id)}"]`);
       return;
     }
 

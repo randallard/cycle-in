@@ -432,7 +432,7 @@ Then one proposal: *Floss, after brushing · every day · part of Health*. Chang
 
 Any two can go together: try it now, and research it later.
 
-### A1. One screen for what's proposed: Proposed 2026-12-25
+### A1. One screen for what's proposed: Built 2026-12-25, passed by Ryan ([journal](journal/2026-12-25-4-a1-pick-and-change.md))
 *As someone being offered things to add, I want to see them all, change them, and pick, before anything is added.*
 - *Here's what I'd add*: each item with its name, how often, what it's part of and its how-to, each one
   editable and tickable. **Add these** writes them.
@@ -442,6 +442,9 @@ Any two can go together: try it now, and research it later.
   the helper (A3), a research site's tasks (`research.json`), an effort broken into small steps (B2a), and
   someone else's effort (D3).
 - It needs no key and no AI, so it's useful alone.
+- **Built** on S1's page: each thing has a tick and **Change…**, which opens Add item's own questions for it. *Part of* is
+  one answer for all of them, as before; the helper may need one each.
+- **Quick starts:** none walks it.
 
 ### A2. Set up a key, with a limit you choose: Proposed 2026-12-25
 *As someone who has never made an API key, I want to be walked through it, and to know what it can cost me, before

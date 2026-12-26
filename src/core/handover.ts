@@ -20,7 +20,7 @@ export interface HandedList {
 
 const START = "#list=";
 /** The longest item name Add item takes, and the most items a link is read for. */
-const MAX_NAME = 120;
+export const MAX_NAME = 120;
 const MAX_ITEMS = 200;
 /** Longer than this, some apps cut a link short, and the list with it. */
 export const MAX_LINK = 6_000;
