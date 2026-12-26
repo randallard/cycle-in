@@ -37,6 +37,6 @@ belongs to is Epic G in the [stories](stories.md). Tick things off here as they'
 ## Before it's announced
 
 - [ ] **Sharing works for a second person:** a partner's own key, which nobody has tried (S2).
-- [ ] The splash page (W9).
+- [x] The splash page (W9): [about.html](https://rk-cycle-in.github.io/cycle-in/about.html), 2026-12-25.
 - [ ] The first release, `v0.x`, with a few plain lines on what's in it (G4).
 - [ ] A few issues labelled *good first issue*.

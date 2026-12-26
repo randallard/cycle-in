@@ -17,3 +17,12 @@ Written up as Epic A in the [stories](../stories.md), with a first draft of
   in Claude Code on the web.
 
 **Next:** Ryan reads it. Then try the key steps on a phone, and the research partner on the web, before building.
+
+**Later the same day,** talking it over with Ryan:
+- **A free sample comes before setting up a key** (A6): one short chat on Ryan's key, capped at $5 a month. It needs a
+  small server, hosted and not at home, that keeps nothing said.
+- **Paying $1 for credit** was looked at and left: the fees and the upkeep are out of proportion to a chat that costs
+  about a cent.
+- **Rules in two layers** (A7): what the helper is told, and what the code won't let it do. The ones only the
+  telling can hold have test questions.
+- **The order:** A1, then the helper on Ryan's own key and phone, then the sample.
